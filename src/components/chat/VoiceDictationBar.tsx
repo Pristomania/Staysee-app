@@ -6,6 +6,19 @@ import {
 } from '../../lib/voiceDictationContract';
 
 const BAR_MULTIPLIERS = [0.48, 0.72, 0.9, 0.62, 1, 0.62, 0.9, 0.72, 0.48] as const;
+const LOWEST_BAR = 0.15;
+/** Quieter than this is shown as silence, louder than LOUDEST as full height (decibels below the maximum). */
+const SILENCE_DB = -55;
+const LOUDEST_DB = -10;
+
+/**
+ * How tall the loudness is shown. By decibels, the way the ear hears: speech into a phone is only 0.01–0.1 of the
+ * maximum, and shown as it is the bars did not move at all.
+ */
+function shownHeight(level: number): number {
+  if (level <= 0) return 0;
+  return Math.min(1, Math.max(0, (20 * Math.log10(level) - SILENCE_DB) / (LOUDEST_DB - SILENCE_DB)));
+}
 
 /**
  * The control strip below the growing composer textarea while recording:
@@ -37,7 +50,10 @@ export function VoiceDictationBar(props: {
       aria-live="polite"
       aria-label={phase === 'starting' ? 'Голосовой ввод запускается' : recognising ? 'Распознаю запись' : 'Идёт голосовой ввод'}
     >
-      <Mic className="h-4 w-4 shrink-0 text-[#c9a96e]" strokeWidth={1.6} />
+      {/* Blinks while it records, so that it is seen even when the person is silent. */}
+      <span data-voice-mic="mic" className={`flex shrink-0 ${phase === 'listening' ? 'animate-pulse' : ''}`}>
+        <Mic className="h-4 w-4 text-[#c9a96e]" strokeWidth={1.6} />
+      </span>
       <span className={`shrink-0 text-sm font-light ${textClass}`}>
         {phase === 'starting' ? 'Подготавливаю…' : recognising ? 'Распознаю…' : 'Слушаю…'}
       </span>
@@ -47,7 +63,7 @@ export function VoiceDictationBar(props: {
         aria-hidden="true"
       >
         {BAR_MULTIPLIERS.map((multiplier, index) => {
-          const scale = fallback ? multiplier * 0.5 : Math.max(0.22, normalizedLevel * multiplier);
+          const scale = fallback ? multiplier * 0.5 : Math.max(LOWEST_BAR, shownHeight(normalizedLevel) * multiplier);
           return (
             <span
               key={index}

@@ -87,4 +87,27 @@ assert(
   'zero level uses calm fallback animation',
 );
 
+// The bars must be seen to move with an ordinary voice. The level is the loudness of the sound (0..1), and speech into a
+// phone is only about 0.01–0.1 of it: shown as it is, every bar stayed at its lowest and nobody could see it recording.
+function barScales(level: number, phase: 'listening' | 'starting' = 'listening'): number[] {
+  const shown = VoiceDictationBar({ elapsedMs: 0, level, phase, onStop: () => undefined, textClass: 't', mutedClass: 'm' });
+  return Array.from({ length: 9 }, (_, index) => {
+    const style = findByProp(shown, 'data-voice-bar', `bar-${index}`).props.style as { transform: string };
+    return Number(/scaleY\(([\d.]+)\)/.exec(style.transform)?.[1]);
+  });
+}
+const tallest = (level: number) => Math.max(...barScales(level));
+assert(tallest(0.0005) <= 0.2, 'silence stays low');
+assert(tallest(0.01) >= 0.3, `quiet speech is seen: ${tallest(0.01)}`);
+assert(tallest(0.04) >= 0.55, `ordinary speech stands clearly higher: ${tallest(0.04)}`);
+assert(tallest(0.12) >= 0.75, `loud speech is tall: ${tallest(0.12)}`);
+assert(tallest(0.005) < tallest(0.02) && tallest(0.02) < tallest(0.08) && tallest(1) <= 1, 'louder is taller, never over the top');
+
+const micClass = (phase: 'listening' | 'starting') => {
+  const shown = VoiceDictationBar({ elapsedMs: 0, level: 0.02, phase, onStop: () => undefined, textClass: 't', mutedClass: 'm' });
+  return String(findByProp(shown, 'data-voice-mic', 'mic').props.className);
+};
+assert(micClass('listening').includes('animate-pulse'), 'the microphone blinks while it records, even in silence');
+assert(!micClass('starting').includes('animate-pulse'), 'and not before it records');
+
 console.log('VoiceDictationBar.cases.test.ts — all passed');
