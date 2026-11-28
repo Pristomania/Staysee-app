@@ -24,6 +24,8 @@ import {
   browserVoiceConsentStorage,
   forgetVoiceDownloadConsent,
 } from '../../lib/voiceDownloadConsent';
+import { downloadAllConversations } from '../../lib/conversationDownloadBrowser';
+import { DeleteChoices } from '../DeleteChoices';
 import {
   VOICE_ENGINE_CREDITS,
   VOICE_ENGINE_LICENCE_NOTE,
@@ -71,6 +73,7 @@ function DeleteAction({
   onStart,
   onCancel,
   onConfirm,
+  onDownload,
 }: {
   title: string;
   description: string;
@@ -79,6 +82,8 @@ function DeleteAction({
   onStart: () => void;
   onCancel: () => void;
   onConfirm: () => void;
+  /** Offers the conversations as a file before they go: cancel, download and delete, or just delete. */
+  onDownload?: () => Promise<boolean>;
 }) {
   const { theme } = useTheme();
   return (
@@ -91,6 +96,13 @@ function DeleteAction({
         <p className={`${theme.textMuted} text-xs font-light`}>{doneText}</p>
       ) : state === 'error' ? (
         <p className="text-red-400/60 text-xs font-light">Что-то пошло не так. Попробуйте позже.</p>
+      ) : state === 'confirming' && onDownload ? (
+        <DeleteChoices
+          onDownload={onDownload}
+          onDelete={onConfirm}
+          onCancel={onCancel}
+          deleteLabel="Да, удалить"
+        />
       ) : state === 'confirming' ? (
         <div className="flex gap-2">
           <button
@@ -340,7 +352,8 @@ export function PrivacyScreen() {
               <>
               <DeleteAction
                 title="Удалить все беседы"
-                description="Все сообщения и беседы будут удалены навсегда. Это действие нельзя отменить."
+                description="Все беседы, сообщения и взятые из них факты памяти будут удалены навсегда. Это действие нельзя отменить."
+                onDownload={() => (user ? downloadAllConversations(user.id, () => lease?.isCurrent() !== false) : Promise.resolve(false))}
                 doneText="Беседы удалены."
                 state={deleteAllState}
                 onStart={handleDeleteAllConversations}

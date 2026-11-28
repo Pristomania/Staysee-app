@@ -15,7 +15,7 @@ function bodyOf(source: string, header: string): string {
 }
 
 describe("the 'Запомнила' line in the chat screen", () => {
-  const send = bodyOf(screen, "async function handleSend()");
+  const send = bodyOf(screen, "async function handleSend(");
 
   it("no longer writes the sentence into the old, switched-off conversation summary", () => {
     assert.doesNotMatch(screen, /appendToConversationMemory/);

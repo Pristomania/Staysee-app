@@ -1,5 +1,6 @@
 import type {Conversation} from '../types';
 import {parseServerTimestamp} from './serverTime';
+import {parseConversationExport,type ConversationExport} from './conversationDownload';
 export {checkConversationAccess} from '../../supabase/functions/_shared/conversationAccess';
 export type {ConversationAccess} from '../../supabase/functions/_shared/conversationAccess';
 export type ListedConversation=Conversation&{can_read:boolean};
@@ -35,6 +36,13 @@ export function createConversationClient(rpc:Rpc){
    const {data,error}=await rpc('list_my_conversations',{},signal);
    const rows=error?null:parseConversationList(data,owner);
    if(!rows)throw Error('conversation_list_unavailable');return rows;
+  },
+  /** The person's own conversation as data for the file they take away; also a conversation closed by the plan. */
+  async exportOne(id:string):Promise<ConversationExport>{
+   if(!uuid.test(id))throw Error('conversation_export_failed');
+   const {data,error}=await rpc('export_my_conversation',{p_conversation_id:id});
+   const taken=error?null:parseConversationExport(data);
+   if(!taken)throw Error('conversation_export_failed');return taken;
   },
   remove:(id:string)=>mutate('delete_my_conversation',id),
   rename:(id:string,title:string)=>{

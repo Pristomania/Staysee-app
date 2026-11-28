@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { deleteAccountData } from '../lib/deleteAccountData';
 import { supabaseAccountDataDeps } from '../lib/deleteAccountDataDeps';
+import { downloadAllConversations } from '../lib/conversationDownloadBrowser';
 import { ROOM_COPY } from '../lib/roomCopy';
 
 /**
@@ -22,6 +23,7 @@ export function DeleteAccountDataSection() {
       doneText={ROOM_COPY.deleteDataDone}
       confirmGoes={ROOM_COPY.deleteDataConfirmGoes}
       confirmStays={ROOM_COPY.deleteDataConfirmStays}
+      onDownload={() => (user ? downloadAllConversations(user.id) : Promise.resolve(false))}
       onRun={async () => {
         if (!user) return false;
         const ok = await deleteAccountData(supabaseAccountDataDeps);

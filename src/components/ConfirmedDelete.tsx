@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTheme } from '../context/ThemeContext';
+import { DeleteChoices } from './DeleteChoices';
 
 type State = 'idle' | 'confirming' | 'loading' | 'done' | 'error';
 
@@ -14,6 +15,7 @@ export function ConfirmedDelete({
   doneText,
   confirmGoes,
   confirmStays,
+  onDownload,
   onRun,
 }: {
   title?: string;
@@ -24,6 +26,8 @@ export function ConfirmedDelete({
   confirmGoes?: readonly string[];
   /** ... and what stays. */
   confirmStays?: string;
+  /** Offers the conversations as a file before they go: cancel, download and delete, or just delete. */
+  onDownload?: () => Promise<boolean>;
   onRun: () => Promise<boolean>;
 }) {
   const { theme } = useTheme();
@@ -75,6 +79,15 @@ export function ConfirmedDelete({
               {confirmStays && <p className={`${theme.textSecondary} text-xs font-light leading-relaxed`}>{confirmStays}</p>}
             </div>
           )}
+          {onDownload ? (
+            <DeleteChoices
+              onDownload={onDownload}
+              onDelete={() => void confirm()}
+              onCancel={() => setState('idle')}
+              downloadLabel="Скачать беседы и удалить"
+              deleteLabel="Да, удалить"
+            />
+          ) : (
           <div className="flex gap-2">
             <button
               type="button"
@@ -91,6 +104,7 @@ export function ConfirmedDelete({
               Да, удалить
             </button>
           </div>
+          )}
         </>
       ) : (
         <button
