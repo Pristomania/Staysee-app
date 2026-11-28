@@ -454,7 +454,7 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
             >
               <p className={`${theme.textPrimary} text-base font-light mb-2`}>Удалить беседу?</p>
               <p className={`${theme.textSecondary} text-sm font-light mb-6 leading-[1.75]`}>
-                Все сообщения и взятые из них факты памяти будут удалены навсегда. Без возможности восстановления.
+                Все сообщения и взятые из них факты памяти будут удалены навсегда. Без возможности восстановления. Но вы можете скачать всю беседу.
               </p>
               <DeleteChoices
                 key={modal.conv.id}
