@@ -51,7 +51,9 @@ assert(JSON.stringify([...wiped].sort()) === JSON.stringify([...DATA_TABLES].sor
 // (ON DELETE CASCADE from auth.users). The admin log has no user_id column on purpose: it outlives the person and holds ids only.
 // Test-payment and purchase records are deliberately kept; auth deletion nulls their owner (SQL integration test proves it).
 const kept = [
-  "user_usage_tiers", "message_packs", "user_consents", "ai_usage_logs", "ai_usage_log", "profiles",
+  "user_usage_tiers", "message_packs", "voice_packs",
+  // The count of files of the period holds no content; wiping it would give the files back.
+  "file_uses", "user_consents", "ai_usage_logs", "ai_usage_log", "profiles",
   "admin_users", "account_label_assignments",
   "robokassa_test_orders", "billing_live_orders",
 ];

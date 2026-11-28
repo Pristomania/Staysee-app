@@ -90,21 +90,17 @@ const deps: VoiceDeps = {
       socket.close();
     }
   },
+  // The database writes the cost and takes the seconds above the plan's minutes from the bought ones (migration 117).
   async writeCost(cost) {
-    const row = {
-      user_id: cost.userId,
-      conversation_id: cost.conversationId,
-      model: cost.model,
-      cost: cost.costUsd,
-      audio_seconds: cost.audioSeconds,
-      call_kind: cost.callKind,
-      cost_category: "automatic",
-      latency_ms: cost.latencyMs,
-    };
-    const svc = makeServiceClient();
-    let { error } = await svc.from("ai_usage_logs").insert(row);
-    // A conversation number that no longer exists must not lose the cost.
-    if (error && row.conversation_id) ({ error } = await svc.from("ai_usage_logs").insert({ ...row, conversation_id: null }));
+    const { error } = await makeServiceClient().rpc("record_voice_usage", {
+      p_user_id: cost.userId,
+      p_conversation_id: cost.conversationId,
+      p_call_kind: cost.callKind,
+      p_model: cost.model,
+      p_cost: cost.costUsd,
+      p_seconds: cost.audioSeconds,
+      p_latency_ms: cost.latencyMs,
+    });
     if (error) console.error("[voice] cost not written:", error.code);
   },
   async refused() {

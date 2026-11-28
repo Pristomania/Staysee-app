@@ -2,7 +2,9 @@ import { type BillingSnapshot, parseBillingSnapshot } from "./billingSnapshot";
 import { paymentOutcomeCopy } from "./paymentOutcome";
 import { parseServerTimestampMicros as stamp } from "./serverTime";
 
-type Product = "basic" | "premium" | "pack100";
+type Product = "basic" | "premium" | "pack100" | "voice60";
+/** A bought pack changes no plan and gives no term. */
+const isPack = (product: unknown) => product === "pack100" || product === "voice60";
 type Status = "pending" | "expired" | "applied" | "paid_unfulfilled";
 export interface LivePaymentStatus {
   version: 1;
@@ -59,7 +61,7 @@ export function parseLivePaymentStatus(
   if (
     Object.keys(o).length !== keys.length || keys.some((k) => !(k in o)) ||
     !uuid(o.id) || o.id.toLowerCase() !== orderId ||
-    !["basic", "premium", "pack100"].includes(o.productId as string) ||
+    !["basic", "premium", "pack100", "voice60"].includes(o.productId as string) ||
     !["new_period", "upgrade"].includes(o.purchaseKind as string) ||
     (o.purchaseKind === "upgrade" && o.productId !== "premium") ||
     typeof o.amountKopecks !== "number" ||
@@ -97,14 +99,14 @@ export function parseLivePaymentStatus(
     } else {
       if (applied === null || applied !== paid) return bad();
       if (
-        o.productId === "pack100"
+        isPack(o.productId)
           ? o.paidUntil !== null
           : until === null || until !== applied + term
       ) return bad();
     }
   }
   const u = billing.usage;
-  const matches = o.status === "applied" && o.productId !== "pack100" &&
+  const matches = o.status === "applied" && !isPack(o.productId) &&
     u.access_source === "purchase" && !u.unlimited_usage &&
     u.tier === o.productId && stamp(u.period_started_at) === applied &&
     stamp(u.paid_access_until) === until && until !== null && until > now;
@@ -164,7 +166,7 @@ export function paymentStatusCopy(
       benefits: [],
     };
   }
-  if (result.currentGrant && o.productId !== "pack100") {
+  if (result.currentGrant && (o.productId === "basic" || o.productId === "premium")) {
     return {
       kind: "active",
       ...paymentOutcomeCopy({
@@ -181,6 +183,8 @@ export function paymentStatusCopy(
     title: "Этот платёж обработан",
     body: o.productId === "pack100"
       ? "Пакет сообщений был добавлен. Актуальный остаток и срок сообщений смотрите в кабинете."
+      : o.productId === "voice60"
+      ? "Пакет минут голоса был добавлен. Актуальный остаток смотрите в кабинете."
       : "Это запись об обработанном платеже, а не новое подключение тарифа. Текущий доступ смотрите в кабинете.",
     benefits: [],
   };

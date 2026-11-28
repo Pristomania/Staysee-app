@@ -25,7 +25,10 @@ export interface VoiceAllowance {
   allowed: boolean;
   reason: string | null;
   limit_seconds: number | null;
+  /** Of the plan's minutes: what came from bought packs is not counted here. */
   used_seconds: number;
+  /** Bought minutes left (migration 117). */
+  pack_seconds_left?: number;
 }
 
 export interface VoiceCost {
@@ -72,8 +75,16 @@ function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...VOICE_CORS, "Content-Type": "application/json" } });
 }
 
-function remaining(allowance: VoiceAllowance): number | null {
+function planLeft(allowance: VoiceAllowance): number | null {
   return allowance.limit_seconds === null ? null : Math.max(0, Math.floor(allowance.limit_seconds - allowance.used_seconds));
+}
+
+const packLeft = (allowance: VoiceAllowance) => Math.max(0, Math.floor(allowance.pack_seconds_left ?? 0));
+
+/** Everything that can still be used: the plan's minutes and the bought ones. null: no limit. */
+function remaining(allowance: VoiceAllowance): number | null {
+  const left = planLeft(allowance);
+  return left === null ? null : left + packLeft(allowance);
 }
 
 function reportRefusal(deps: VoiceDeps, error: unknown): void {
@@ -205,6 +216,7 @@ export async function handleVoice(req: Request, deps: VoiceDeps): Promise<Respon
     return json(200, {
       dictation: { available: false, reason: "not_enabled", remainingSeconds: null, maxRecordingSeconds: MAX_DICTATION_SECONDS },
       speech: { available: false, reason: "not_enabled" },
+      minutes: null,
     });
   }
   const allowance = await deps.allowance(person.userId);
@@ -222,5 +234,12 @@ export async function handleVoice(req: Request, deps: VoiceDeps): Promise<Respon
       maxRecordingSeconds: Math.min(MAX_DICTATION_SECONDS, left ?? MAX_DICTATION_SECONDS),
     },
     speech: { available: premium && allowance.allowed, reason: premium ? allowance.reason : "not_in_plan" },
+    // For the counter in the cabinet and the notice before the end. A plan without voice has no counter.
+    minutes: allowance.limit_seconds === 0 ? null : {
+      unlimited: allowance.limit_seconds === null,
+      limitSeconds: allowance.limit_seconds,
+      planSecondsLeft: planLeft(allowance),
+      packSecondsLeft: packLeft(allowance),
+    },
   });
 }

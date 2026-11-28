@@ -134,8 +134,8 @@ test("remaining initial trial survives a pack but no future free50 is promised",
       voided_at: null,
     }],
   );
-  assert.equal(counter?.remaining, 33);
-  assert.equal(counter?.available, 133);
+  assert.equal(counter?.remaining, 13);
+  assert.equal(counter?.available, 113);
   assert.equal(counter?.renewsAt, null);
   assert.equal(renewalLine(counter!, "free"), "");
   const empty = messageCounter({

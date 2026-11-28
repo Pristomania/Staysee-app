@@ -58,9 +58,10 @@ describe("every page carries what a buyer and the payment service must see", () 
 
   it("the tariffs page states the price, the amount of messages and the terms", () => {
     const html = pages["pricing.html"];
-    assert.ok(html.includes("1 990"), "price 1 990");
-    assert.match(html, /400 сообщений на 30 дней/);
-    assert.match(html, /50 сообщений/);
+    assert.match(html, /2(?:\s|&nbsp;)490/, "price 2 490");
+    assert.match(html, /300 сообщений на 30 дней/);
+    assert.match(html, /30 сообщений/);
+    assert.match(html, /бета-тестирование[^<]*могут измениться/);
     assert.match(html, /Робокасса/);
     assert.match(html, /Возврат/);
     assert.match(html, /href="https:\/\/app\.stayseeai\.online\/"/, "the way into the app");
@@ -68,13 +69,14 @@ describe("every page carries what a buyer and the payment service must see", () 
     assert.ok(pages["offer.html"].includes('id="sec-6"'), "the refund section the tariffs page links to exists");
   });
 
-  it("the tariffs page sells basic and packs, without the premium plan or unbuilt AI voice", () => {
+  it("the tariffs page sells basic and the two packs, without the premium plan", () => {
     const html = pages["pricing.html"];
-    assert.doesNotMatch(html, /data-plan="premium"|4 900|1 000 сообщений|6 бесед/);
-    // the AI voice input of premium is not built: the site must not promise it
-    assert.doesNotMatch(html, /ввод[а-я]* с ИИ|распознавани[а-я]* с ИИ|ИИ-ввод/i);
+    assert.doesNotMatch(html, /data-plan="premium"|4(?:\s|&nbsp;)990|700 сообщений|6 бесед|«Слушать»/);
     assert.match(html, /data-product="pack100"/);
-    assert.match(html, /590 ₽/);
+    assert.match(html, /990(?:\s|&nbsp;)₽/);
+    assert.match(html, /data-product="voice60"/);
+    assert.match(html, /390(?:\s|&nbsp;)₽/);
+    assert.match(html, /Cloud\.ru: 60 минут в месяц, одна запись до 5 минут/);
   });
 
   it("each card shows what the plan gives and, marked closed, what it does not", () => {
@@ -82,7 +84,9 @@ describe("every page carries what a buyer and the payment service must see", () 
     const free = card("free");
     for (const closed of ["Сквозная память", "Динамика бесед", "Прикрепление файлов", "Голосовой ввод"]) {
       assert.match(free, new RegExp(`<li class="off">${closed}</li>`), `free: ${closed} is shown closed`);
-      assert.match(card("basic"), new RegExp(`<li class="on">${closed}</li>`), `basic: ${closed}`);
+    }
+    for (const open of ["Сквозная память", "Динамика бесед", "До 10 файлов и 30 картинок в месяц", "Голосовой ввод: 60 минут в месяц"]) {
+      assert.match(card("basic"), new RegExp(`<li class="on">${open}</li>`), `basic: ${open}`);
     }
     assert.match(free, /<li class="on">1 беседа<\/li>/);
     assert.match(card("basic"), /<li class="on">3 беседы<\/li>/);
@@ -102,17 +106,16 @@ describe("every page carries what a buyer and the payment service must see", () 
 });
 
 describe("the site and the app agree on the numbers", () => {
-  it("the tariffs match the limits the database enforces (migration 085)", () => {
+  it("the tariffs match the limits the database enforces (migrations 085 and 117)", () => {
     const dir = new URL("../supabase/migrations/", import.meta.url);
-    const file = readdirSync(dir).find((name) => name.endsWith("_085_usage_limits.sql"));
-    assert.ok(file, "migration 085 exists");
-    const sql = readFileSync(new URL(file, dir), "utf8");
-    const free = /\(\s*'free'\s*,\s*'lifetime'\s*,\s*(\d+)\s*,/.exec(sql);
-    const basic = /\(\s*'basic'\s*,\s*'month'\s*,\s*(\d+)\s*,/.exec(sql);
-    assert.equal(Number(free?.[1]), TARIFFS.free.messages, "free messages");
-    assert.equal(Number(basic?.[1]), TARIFFS.basic.messages, "basic messages");
+    const read = (suffix) => readFileSync(new URL(readdirSync(dir).find((name) => name.endsWith(suffix)), dir), "utf8");
+    const sql = read("_117_tariffs_2026_11.sql");
+    for (const id of ["free", "basic"]) {
+      const row = new RegExp(`SET period_request_limit = (\\d+),[^;]*WHERE tier = '${id}'`).exec(sql);
+      assert.equal(Number(row?.[1]), TARIFFS[id].messages, `${id} messages`);
+    }
     assert.equal(TARIFFS.basic.periodDays, 30, "the month plan renews after 30 days in the database");
-    assert.match(sql, /interval\s+'30 days'/);
+    assert.match(read("_085_usage_limits.sql"), /interval\s+'30 days'/);
   });
 
   it("the free messages come back after the same number of months in the page, the offer and the database (migration 086)", () => {

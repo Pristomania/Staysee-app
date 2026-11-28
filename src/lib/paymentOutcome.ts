@@ -1,5 +1,5 @@
 import { planRows } from "./planCopy";
-import { PACK, PLANS } from "./plans";
+import { PACK, PLANS, VOICE_PACK } from "./plans";
 import { parseServerTimestamp, parseServerTimestampMicros } from "./serverTime";
 
 /** Internal, server-confirmed state, NOT a decoder for provider redirects or raw API JSON.
@@ -8,7 +8,7 @@ import { parseServerTimestamp, parseServerTimestampMicros } from "./serverTime";
  */
 export type PaymentOutcome =
   | { mode: "test"; status: "test_paid" }
-  | { mode: "live"; status: "paid"; productId: "basic" | "premium" | "pack100" }
+  | { mode: "live"; status: "paid"; productId: "basic" | "premium" | "pack100" | "voice60" }
   | {
     mode: "live";
     status: "applied";
@@ -17,7 +17,8 @@ export type PaymentOutcome =
     /** Time of a fresh server entitlement check, not device time or a historical callback. */
     verifiedAt: string;
   }
-  | { mode: "live"; status: "applied"; productId: "pack100" };
+  | { mode: "live"; status: "applied"; productId: "pack100" }
+  | { mode: "live"; status: "applied"; productId: "voice60" };
 
 export interface PaymentOutcomeCopy {
   title: string;
@@ -38,9 +39,19 @@ export function paymentOutcomeCopy(result: PaymentOutcome): PaymentOutcomeCopy {
     return {
       title: result.productId === "pack100"
         ? "Добавляем сообщения…"
+        : result.productId === "voice60"
+        ? "Добавляем минуты голоса…"
         : "Подключаем ваш тариф…",
       body:
         "Оплата подтверждена. Обновляем доступ — повторно платить не нужно.",
+      benefits: [],
+    };
+  }
+  if (result.productId === "voice60") {
+    return {
+      title: `Добавлено ${VOICE_PACK.seconds / 60} минут голоса`,
+      body:
+        "Они расходуются после минут тарифа. Тариф и срок его действия не изменились.",
       benefits: [],
     };
   }

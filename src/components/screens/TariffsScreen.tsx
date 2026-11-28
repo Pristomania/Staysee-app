@@ -4,11 +4,13 @@ import { usePlan } from '../../context/PlanContext';
 import { useTheme } from '../../context/ThemeContext';
 import { PAYMENT_AVAILABLE } from '../../lib/payments';
 import { counterLine, renewalLine } from '../../lib/messageCounter';
-import { PACK_TITLE, PAYMENT_STATUS_LINE, packPriceLine, packRows, planRows, priceLine } from '../../lib/planCopy';
+import { BETA_NOTE, PACK_TITLE, PAYMENT_STATUS_LINE, VOICE_PACK_TITLE, packPriceLine, packRows, planRows, priceLine, voicePackPriceLine, voicePackRows } from '../../lib/planCopy';
 import { PLANS, type PlanId } from '../../lib/plans';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
 import { PaymentTestEntry } from '../payments/PaymentTestEntry';
 import { BillingCheckNotice } from '../payments/BillingCheckNotice';
+import { VoiceMinutesLine } from '../VoiceMinutesLine';
+import { useAuth } from '../../context/AuthContext';
 
 const ORDER: PlanId[] = ['free', 'basic', 'premium'];
 
@@ -18,6 +20,7 @@ const ORDER: PlanId[] = ['free', 'basic', 'premium'];
  */
 export function TariffsScreen() {
   const { navigateBack } = useApp();
+  const { user } = useAuth();
   const { theme } = useTheme();
   const { tier, plan: current, counter, loaded, freeRenewable, verificationError, checking, refresh } = usePlan();
 
@@ -44,8 +47,10 @@ export function TariffsScreen() {
           {renewalLine(counter, tier) && (
             <p className={`${theme.textSecondary} mt-1 text-xs font-light`}>{renewalLine(counter, tier)}</p>
           )}
+          <VoiceMinutesLine userId={user?.id ?? null} className={`${theme.textSecondary} mt-1 text-xs font-light`} />
         </div>
       )}
+      <p data-beta className={`${theme.textSecondary} mb-4 px-1 text-xs font-light leading-relaxed`}>{BETA_NOTE}</p>
 
       <div className="space-y-4 pb-8">
         <PaymentTestEntry />
@@ -99,6 +104,25 @@ export function TariffsScreen() {
           <p className={`${theme.textSecondary} mb-4 text-sm font-light`}>{packPriceLine()}</p>
           <ul className="mb-4 space-y-2">
             {packRows().map((text) => (
+              <li key={text} className="flex items-start gap-2.5">
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#c9a96e]" strokeWidth={1.8} />
+                <span className={`${theme.textSecondary} text-sm font-light`}>{text}</span>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            disabled
+            className={`w-full rounded-xl border py-3 text-sm font-light transition-all duration-200 disabled:opacity-50 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`}
+          >
+            Оплата скоро
+          </button>
+        </section>
+        <section data-pack-voice className={`${card} px-5 py-5`}>
+          <p className={`${theme.textPrimary} mb-1 text-base font-light`}>{VOICE_PACK_TITLE}</p>
+          <p className={`${theme.textSecondary} mb-4 text-sm font-light`}>{voicePackPriceLine()}</p>
+          <ul className="mb-4 space-y-2">
+            {voicePackRows().map((text) => (
               <li key={text} className="flex items-start gap-2.5">
                 <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#c9a96e]" strokeWidth={1.8} />
                 <span className={`${theme.textSecondary} text-sm font-light`}>{text}</span>

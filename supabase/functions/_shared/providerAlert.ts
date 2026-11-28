@@ -116,35 +116,40 @@ export function resetProviderAlertsForTests(): void {
   lastSentAt.clear();
 }
 
+/** The ways to the owner that are set up (Telegram, e-mail) for one text; empty when there is none. */
+export function ownerChannels(text: string, options: ProviderAlertOptions = {}): Array<() => Promise<boolean>> {
+  const botToken = options.botToken ?? (typeof Deno !== "undefined" ? Deno.env.get("STAYSEE_MEMORY_V3_ALERT_TELEGRAM_BOT_TOKEN") : undefined);
+  const chatId = options.chatId ?? (typeof Deno !== "undefined" ? Deno.env.get("STAYSEE_MEMORY_V3_ALERT_TELEGRAM_CHAT_ID") : undefined);
+  const telegram = typeof botToken === "string" && BOT_TOKEN.test(botToken) && typeof chatId === "string" && CHAT_ID.test(chatId);
+  const mailer = options.mailer === undefined ? ownerAlertMailer() : options.mailer;
+  const channels: Array<() => Promise<boolean>> = [];
+  if (telegram) {
+    const send = options.fetchImpl ?? ((url, init) => fetch(url, init));
+    channels.push(async () => {
+      const response = await send(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text }),
+        signal: AbortSignal.timeout(3000),
+      });
+      return response.ok === true;
+    });
+  }
+  if (mailer) channels.push(() => mailer(text));
+  return channels;
+}
+
 export async function sendProviderAlertSafely(kind: ProviderAlertKind, options: ProviderAlertOptions = {}): Promise<boolean> {
   try {
     const now = options.now ?? Date.now();
     const previous = lastSentAt.get(kind);
     if (previous !== undefined && now - previous < PROVIDER_ALERT_WINDOW_MS) return false;
 
-    const botToken = options.botToken ?? (typeof Deno !== "undefined" ? Deno.env.get("STAYSEE_MEMORY_V3_ALERT_TELEGRAM_BOT_TOKEN") : undefined);
-    const chatId = options.chatId ?? (typeof Deno !== "undefined" ? Deno.env.get("STAYSEE_MEMORY_V3_ALERT_TELEGRAM_CHAT_ID") : undefined);
-    const telegram = typeof botToken === "string" && BOT_TOKEN.test(botToken) && typeof chatId === "string" && CHAT_ID.test(chatId);
-    const mailer = options.mailer === undefined ? ownerAlertMailer() : options.mailer;
-    if (!telegram && !mailer) return false;
+    const channels = ownerChannels(textOf(kind, now), options);
+    if (channels.length === 0) return false;
 
     // Marked before the call: a second failure in the same moment must not send a second alert.
     lastSentAt.set(kind, now);
-    const text = textOf(kind, now);
-    const channels: Array<() => Promise<boolean>> = [];
-    if (telegram) {
-      const send = options.fetchImpl ?? ((url, init) => fetch(url, init));
-      channels.push(async () => {
-        const response = await send(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chat_id: chatId, text }),
-          signal: AbortSignal.timeout(3000),
-        });
-        return response.ok === true;
-      });
-    }
-    if (mailer) channels.push(() => mailer(text));
     await deliverToOwner(channels);
     return true;
   } catch {

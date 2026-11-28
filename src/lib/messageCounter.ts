@@ -95,7 +95,8 @@ export function messageCounter(
   const expired = purchased && (!purchasedEnd || purchasedEnd.getTime() <= now.getTime());
   const plan = planFor(expired ? 'free' : row.tier);
   const total = plan.messages;
-  const stored = expired ? 50 : Math.max(0, Math.floor(Number(row.period_requests_used ?? 0)) || 0);
+  // A paid term that is over leaves nothing of the free messages.
+  const stored = expired ? plan.messages : Math.max(0, Math.floor(Number(row.period_requests_used ?? 0)) || 0);
   const periodStart = parseDate(row.period_started_at);
   const lastRequest = parseDate(row.last_request_at);
 

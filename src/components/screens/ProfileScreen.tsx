@@ -19,6 +19,7 @@ import {
 import { ThemePicker } from '../ThemePicker';
 import { usePlan } from '../../context/PlanContext';
 import { counterLine, renewalLine } from '../../lib/messageCounter';
+import { VoiceMinutesLine } from '../VoiceMinutesLine';
 import { BillingCheckNotice } from '../payments/BillingCheckNotice';
 import { ROOM_COPY } from '../../lib/roomCopy';
 import { DeleteAccountDataSection } from '../DeleteAccountDataSection';
@@ -87,7 +88,7 @@ function CabinetRow({
 }
 
 export function ProfileScreen() {
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
   const {
     navigateTo,
     navigateBack,
@@ -143,6 +144,7 @@ export function ProfileScreen() {
           {renewalLine(counter, tier) && (
             <p className={`${theme.textMuted} mt-1.5 pl-7 text-xs font-light opacity-85`}>{renewalLine(counter, tier)}</p>
           )}
+          <VoiceMinutesLine userId={user?.id ?? null} className={`${theme.textMuted} mt-1.5 pl-7 text-xs font-light opacity-85`} />
         </div>
       )}
 

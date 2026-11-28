@@ -16,7 +16,7 @@ describe("the message length limit reaches the input box", () => {
 
   it("measures the text in the input box", () => {
     assert.match(screen, /from '\.\.\/\.\.\/lib\/messageLimits'/);
-    assert.match(screen, /messageLengthState\(inputValue\)/);
+    assert.match(screen, /messageLengthState\(inputValue/);
   });
 
   it("does not send a text that is too long, by button, Enter or voice", () => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createSpeechPlayer, type PlayerAudioContext } from '../lib/voice/speechPlayer';
 import type { VoiceStatus } from '../lib/voice/voiceClient';
+import { afterDictation } from '../lib/voice/voiceMinutes';
 import { browserVoiceClient } from '../lib/voice/voiceClientDeps';
 
 /**
@@ -39,6 +40,7 @@ export function useCloudVoice(userId: string | null, conversationId: string | nu
       setStatus((before) => before && result.remainingSeconds !== null
         ? {
           ...before,
+          ...(before.minutes ? { minutes: afterDictation(before.minutes, result.remainingSeconds) } : {}),
           dictation: {
             ...before.dictation,
             remainingSeconds: result.remainingSeconds,
@@ -62,6 +64,19 @@ export function useCloudVoice(userId: string | null, conversationId: string | nu
   const speech = useSyncExternalStore(player.subscribe, player.getState, player.getState);
   // Leaving the conversation ends the listening.
   useEffect(() => () => player.stop(), [player, conversationId]);
+  // After listening the minutes are asked again, a moment later: the server writes them when the sound is over.
+  const listening = speech.phase !== 'idle';
+  const listened = useRef(false);
+  useEffect(() => {
+    if (listening) {
+      listened.current = true;
+      return;
+    }
+    if (!listened.current) return;
+    listened.current = false;
+    const timer = setTimeout(refresh, 3000);
+    return () => clearTimeout(timer);
+  }, [listening, refresh]);
 
   return {
     dictation,
@@ -69,6 +84,7 @@ export function useCloudVoice(userId: string | null, conversationId: string | nu
     dictationOnServer: !failedRef.current && status?.dictation.available === true,
     remainingSeconds: status?.dictation.remainingSeconds ?? null,
     canListen: status?.speech.available === true,
+    minutes: status?.minutes ?? null,
     speech,
     toggleListen: player.toggle,
   };

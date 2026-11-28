@@ -69,9 +69,10 @@ test("money accepts documented 2/6 decimals without floats and rejects hidden fr
 });
 
 test("catalog never accepts client supplied prices or prototype properties", () => {
-  assert.equal(getPaymentProduct("basic").amountKopecks, 199000);
-  assert.equal(getPaymentProduct("premium").amountKopecks, 490000);
-  assert.equal(getPaymentProduct("pack100").amountKopecks, 59000);
+  assert.equal(getPaymentProduct("basic").amountKopecks, 249000);
+  assert.equal(getPaymentProduct("premium").amountKopecks, 499000);
+  assert.equal(getPaymentProduct("pack100").amountKopecks, 99000);
+  assert.equal(getPaymentProduct("voice60").amountKopecks, 39000);
   for (
     const id of ["free", "constructor", "__proto__", "toString", null, {
       id: "basic",
@@ -95,7 +96,7 @@ test("checkout is always test-only, signed for POST with a complete receipt and 
   );
   assert.equal(checkout.method, "POST");
   assert.equal(checkout.fields.IsTest, "1");
-  assert.equal(checkout.fields.OutSum, "1990.00");
+  assert.equal(checkout.fields.OutSum, "2490.00");
   assert.equal(checkout.fields.Shp_mode, "test");
   assert.equal(checkout.fields.Shp_shop, "StayseeAI");
   const receipt = JSON.parse(decodeURIComponent(checkout.fields.Receipt));
@@ -104,14 +105,14 @@ test("checkout is always test-only, signed for POST with a complete receipt and 
     items: [{
       name: "StaySee AI: Базовый, 30 дней",
       quantity: 1,
-      sum: 1990,
+      sum: 2490,
       payment_method: "full_prepayment",
       payment_object: "service",
       tax: "none",
     }],
   });
   const raw =
-    `StayseeAI:1990.00:123:${checkout.fields.Receipt}:not-returned-secret:Shp_mode=test:Shp_shop=StayseeAI`;
+    `StayseeAI:2490.00:123:${checkout.fields.Receipt}:not-returned-secret:Shp_mode=test:Shp_shop=StayseeAI`;
   assert.equal(
     checkout.fields.SignatureValue,
     createHash("sha256").update(raw).digest("hex"),

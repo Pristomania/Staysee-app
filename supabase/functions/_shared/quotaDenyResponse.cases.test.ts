@@ -29,7 +29,7 @@ function assertExactBody(
   }
 }
 
-const calm = { suspended: "S", rateLimit: "R", freeUsedUp: "F", monthUsedUp: "M" };
+const calm = { suspended: "S", rateLimit: "R", freeUsedUp: "F", monthUsedUp: "M", ceiling: "C" };
 
 {
   const r = mapQuotaDenyResponse("suspended", calm);
@@ -77,8 +77,8 @@ const calm = { suspended: "S", rateLimit: "R", freeUsedUp: "F", monthUsedUp: "M"
   console.log("✓ undefined → 503 { error: service_unavailable }");
 }
 
-// The message limit and the hidden spending ceiling look exactly the same to the person: one text per plan.
-for (const reason of ["period_limit", "cost_cap"]) {
+// The message limit: one text per plan.
+for (const reason of ["period_limit"]) {
   {
     const r = mapQuotaDenyResponse(reason, calm, "free");
     assert(r.status === 429, `7.${reason}.free: status`);
@@ -97,5 +97,13 @@ for (const reason of ["period_limit", "cost_cap"]) {
   }
   console.log(`✓ ${reason} → 429, free text for free, month text for paid`);
 }
+
+// The spending ceiling while messages are left is a beta pause with a way to ask for support (29.11.2026).
+for (const tier of ["free", "basic", "premium", undefined]) {
+  const r = mapQuotaDenyResponse("cost_cap", calm, tier);
+  assert(r.status === 429, `8.cost_cap.${tier}: status`);
+  assertExactBody(r.body, { content: "C", supportReport: true }, `8.cost_cap.${tier}`);
+}
+console.log("✓ cost_cap → 429, the beta pause with «Сообщить в поддержку»");
 
 console.log("=== quotaDenyResponse.cases.test.ts OK ===");

@@ -12,6 +12,9 @@ import { ensureConversationEmbeddings } from "../_shared/messageEmbeddings.ts";
 import { logEmbeddingUsage } from "../_shared/embeddingUsage.ts";
 import { embeddingAccess, type EmbeddingHostOutcome } from "../_shared/embeddings.ts";
 import { buildContextPacket, buildContextPrompt, stampMemoryUsed } from "../_shared/context.ts";
+import { claimFileUse, readAttachmentAllowance } from "../_shared/attachmentAllowance.ts";
+import { trimHistoryByChars } from "../_shared/historyWindow.ts";
+import { sendSpendCeilingAlertSafely } from "../_shared/spendCeilingAlert.ts";
 import { fetchConversationCrossMemoryEnabled } from "../_shared/profilePrefs.ts";
 import {
   buildMemoryContinuityPrompt,
@@ -134,7 +137,7 @@ import {
 } from "../_shared/cost.ts";
 import { resolveVerifiedChatUser } from "../_shared/authUser.ts";
 import { mapQuotaDenyResponse } from "../_shared/quotaDenyResponse.ts";
-import { crossMemoryActive, isFeatureAvailable } from "../_shared/plans.ts";
+import { crossMemoryActive, isFeatureAvailable, messageCharsLimit, normalizeInputKind, planFor } from "../_shared/plans.ts";
 import { parseAndStripProtocolSignals } from "../_shared/protocolSignalParser.ts";
 import { logProtocolSignals } from "../_shared/protocolEvents.ts";
 import { isProtocolSignalsEnabled } from "../_shared/protocolSignalMode.ts";
@@ -200,6 +203,9 @@ import {
   isReplyPipelineTraceEnabled,
   recordReplyPipelineStage,
 } from "../_shared/replyPipelineTrace.ts";
+
+/** The function runtime keeps the work given to it going after the response has left. */
+declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -323,8 +329,13 @@ interface RequestBody {
   timeGap?: TimeGapMeta;
   /** Up to three small JPEGs (base64) sent with the message; see imageAttachments.ts */
   images?: unknown;
-  /** "images": the site asks whether this person may attach pictures (see the answer below); no message needed. */
+  /**
+   * "images": the site asks whether this person may attach pictures (see the answer below); "report_limit": the person
+   * stopped by the spending ceiling presses «Сообщить в поддержку». Neither needs a message.
+   */
   capabilities?: unknown;
+  /** "typed" (default), "dictated" or "file": how the message came to be, which decides how long it may be. */
+  inputKind?: unknown;
 }
 
 type MemoryV3LifecycleReadDiagnostic =
@@ -619,12 +630,13 @@ Deno.serve(async (req: Request) => {
     // The text the whole turn works on. Pictures add their description lines to it (see the picture step below).
     let message = typedMessage;
     const isImagesCapabilityCheck = body.capabilities === "images";
+    const isLimitReport = body.capabilities === "report_limit";
     const hasImages =
       body.images !== undefined &&
       body.images !== null &&
       !(Array.isArray(body.images) && body.images.length === 0);
 
-    if (!isImagesCapabilityCheck && (typeof message !== "string" || (message.trim() === "" && !hasImages))) {
+    if (!isImagesCapabilityCheck && !isLimitReport && (typeof message !== "string" || (message.trim() === "" && !hasImages))) {
       return new Response(
         JSON.stringify({ error: "message is required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -633,7 +645,7 @@ Deno.serve(async (req: Request) => {
 
     // One message is at most MAX_MESSAGE_CHARS (the input box enforces it too). Checked before any
     // model, memory or database work, so an oversized request costs nothing.
-    if (isMessageTooLong(message)) {
+    if (typeof message === "string" && isMessageTooLong(message)) {
       return new Response(
         JSON.stringify({ error: "message_too_long", maxChars: MAX_MESSAGE_CHARS }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -733,6 +745,14 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    if (isLimitReport) {
+      // Sent once in ten minutes for a person; a failure is said, so that the person can write by e-mail instead.
+      const sent = await sendSpendCeilingAlertSafely(userId, "asked");
+      return new Response(JSON.stringify({ reported: sent }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // Legacy rolling summary ("ПАМЯТЬ БЕСЕДЫ") and its phrase-catcher corrections.
     // ON unless STAYSEE_LEGACY_SUMMARY_OFF says otherwise (see legacySummaryMode.ts).
     const legacySummaryOff = isLegacySummaryDisabled(
@@ -781,6 +801,7 @@ Deno.serve(async (req: Request) => {
         rateLimit: CALM_ERRORS.rateLimit,
         freeUsedUp: CALM_ERRORS.freeUsedUp,
         monthUsedUp: CALM_ERRORS.monthUsedUp,
+        ceiling: CALM_ERRORS.ceiling,
       }, rateLimitResult.tier);
       console.warn(
         `[staysee-chat] preliminary rate limit for user ${userId}: ${rateLimitResult.reason}`,
@@ -789,6 +810,28 @@ Deno.serve(async (req: Request) => {
         status: mapped.status,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    // ── Length by plan, and files of the period (plans.ts, approved 28.11.2026) ─────
+    // Before any paid work and before the message is taken, so a refused message costs the person nothing.
+    const unlimited = rateLimitResult.unlimited === true;
+    const inputKind = normalizeInputKind(body.inputKind);
+    const maxChars = messageCharsLimit(userTier, inputKind, unlimited);
+    if (typeof typedMessage === "string" && typedMessage.trim().length > maxChars) {
+      return new Response(JSON.stringify({ error: "message_too_long", maxChars }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const takesFile = inputKind === "file" && !unlimited && isFeatureAvailable(userTier, "fileAttachments");
+    if (takesFile) {
+      const check = await claimFileUse(makeServiceClient(), userId, requestId, false);
+      if (!check?.allowed) {
+        return new Response(JSON.stringify(check
+          ? { error: "files_month_limit", limit: check.filesLimit }
+          : { error: "files_unavailable" }), {
+          status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
     }
 
     // ── Photos and screenshots (imageAttachments.ts, imageDescriber.ts) ─────────────
@@ -838,6 +881,13 @@ Deno.serve(async (req: Request) => {
         return unprocessable("images_unavailable");
       }
       if (describedToday + turnImages.length > MAX_IMAGES_PER_DAY) return unprocessable("images_daily_limit");
+      if (!unlimited) {
+        const period = await readAttachmentAllowance(imageClient, userId);
+        if (!period) return unprocessable("images_unavailable");
+        if (period.picturesUsed + turnImages.length > period.picturesLimit) {
+          return unprocessable("images_month_limit", { limit: period.picturesLimit, left: Math.max(0, period.picturesLimit - period.picturesUsed) });
+        }
+      }
 
       const imageModel = Deno.env.get("STAYSEE_IMAGE_DESCRIBE_MODEL")?.trim() || IMAGE_DESCRIBE_MODEL;
       // Short codes of why a try failed (never the answer or the picture) and the usage of failed tries the
@@ -907,7 +957,10 @@ Deno.serve(async (req: Request) => {
         rateLimit: CALM_ERRORS.rateLimit,
         freeUsedUp: reserveResult.canRenewMessages === false ? CALM_ERRORS.balanceUsedUp : CALM_ERRORS.freeUsedUp,
         monthUsedUp: reserveResult.canRenewMessages === false ? CALM_ERRORS.balanceUsedUp : CALM_ERRORS.monthUsedUp,
+        ceiling: CALM_ERRORS.ceiling,
       }, reserveResult.tier);
+      // Stopped by money while messages are left: the owner is told at once.
+      if (reserveResult.reason === "cost_cap") EdgeRuntime.waitUntil(sendSpendCeilingAlertSafely(userId, "hit"));
       console.warn(
         `[staysee-chat] atomic reserve deny for user ${userId}: ${reserveResult.reason}`,
       );
@@ -919,6 +972,9 @@ Deno.serve(async (req: Request) => {
 
     // The atomic guard may have settled expiry after the preliminary check.
     userTier = reserveResult.tier;
+
+    // The message is taken, so its file is taken too.
+    if (takesFile) await claimFileUse(quotaServiceClient, userId, requestId, true);
 
     // Durable memory corrections by word patterns were removed here on 20.11.2026 (owner's rule: no decisions by words in app code).
     // The table memory_corrections never got a single row; a wrong remembered fact is the job of the memory itself (Memory V3).
@@ -1184,12 +1240,17 @@ Deno.serve(async (req: Request) => {
         }
 
         // L7: Trim messages and memory to tier limits
-        const trimmed = trimContextForTier(
+        const byCount = trimContextForTier(
           packet.recentMessages.map((m) => ({ role: m.role, content: m.content })),
           // The profile facts follow the person between conversations: a plan without that memory gets none.
           crossMemoryActive(userTier, true) ? packet.memoryItems : [],
           userTier
         );
+        // The plan's share of the past: whole pairs from the end (historyWindow.ts); an account without a limit keeps all.
+        const trimmed = {
+          ...byCount,
+          messages: trimHistoryByChars(byCount.messages, message, unlimited ? null : planFor(userTier).historyChars),
+        };
 
         const embedUsageClient = makeServiceClient();
         const recallGate = await recallGatePromise;

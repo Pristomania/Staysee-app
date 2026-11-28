@@ -11,7 +11,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../lib/supabase';
-import { getImagesCapability, isAiRequestAborted, isAiSendSuccess, sendAiMessage } from '../../lib/ai/client';
+import { getImagesCapability, isAiRequestAborted, isAiSendSuccess, reportSpendLimit, sendAiMessage } from '../../lib/ai/client';
 import { resolveTurnId, type PendingTurn } from '../../lib/chatTurn';
 import { buildClientTimeGap } from '../../lib/timeGap';
 import { Send, Square, X, Brain, Feather, Activity, Search, ChevronUp, ChevronDown, Shield, Mic, Plus, Lock, Image as ImageIcon } from 'lucide-react';
@@ -85,7 +85,12 @@ import {
   shouldStopVoiceDictation,
   voiceComposerMode,
 } from '../../lib/chatVoiceIntegration';
-import { messageLengthHint, messageLengthState } from '../../lib/messageLimits';
+import { MAX_MESSAGE_CHARS, messageLengthHint, messageLengthState } from '../../lib/messageLimits';
+import { messageCharsLimit } from '../../lib/plans';
+import { useInputKind } from '../../hooks/useInputKind';
+import { fetchAttachmentUsage } from '../../lib/attachmentUsage';
+import { SupportReport, type SupportReportState } from '../chat/SupportReport';
+import { VoiceMinutesNotice } from '../chat/VoiceMinutesNotice';
 import { reportOverLimit, shouldReportOverLimit } from '../../lib/overLimitReport';
 import { FileTextError, fileProblemMessage, messageFromFileText, readFileAsText } from '../../lib/fileText';
 import {
@@ -173,8 +178,12 @@ export function ChatScreen() {
 
   const [inputValue, setInputValue] = useState(()=>currentConversation?lease?.getDraft(currentConversation.id)??'':'');
   useEffect(()=>{if(currentConversation)lease?.setDraft(currentConversation.id,inputValue);},[lease,currentConversation?.id,inputValue]);
-  // One message is at most 10,000 characters: the count shows near the limit, and a longer text is not sent.
-  const lengthState = messageLengthState(inputValue);
+  // How long a message may be depends on the plan and on how it came to be; a longer text is not sent.
+  const { kind: inputKind, mark: markInputKind } = useInputKind(currentConversation?.id ?? '', inputValue);
+  const lengthState = messageLengthState(inputValue, counter ? messageCharsLimit(tier, inputKind, counter.unlimited) : MAX_MESSAGE_CHARS);
+  /** «Это 4-й файл из 10 в этом месяце», while the box holds the file. */
+  const [fileNote, setFileNote] = useState<string | null>(null);
+  const [supportReport, setSupportReport] = useState<SupportReportState>('none');
   // Each time the text goes over the maximum, its length (never the text) is reported once, so that over
   // time we can see whether people need a longer limit.
   const wasTooLongRef = useRef(false);
@@ -233,7 +242,10 @@ export function ChatScreen() {
   const voice = useVoiceDictation({
     disabled: sending,
     draft: inputValue,
-    onDraftChange: setInputValue,
+    onDraftChange: (value: string) => {
+      if (value.trim().length > inputValue.trim().length) markInputKind('dictated');
+      setInputValue(value);
+    },
     conversationId: currentConversation?.id ?? null,
     server: cloudVoice.dictation,
   });
@@ -243,6 +255,7 @@ export function ChatScreen() {
   const [activeMatchIndex, setActiveMatchIndex] = useState(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const pendingDraftRef = useRef('');
+  const pendingKindRef = useRef(inputKind);
   /** Stable turn id for submit + retry until success or Stop. */
   const pendingTurnRef = useRef<PendingTurn | null>(null);
   // Pictures: who may attach them, what is attached, what is on its way (to give back if sending is stopped).
@@ -682,7 +695,10 @@ export function ChatScreen() {
         (m) => !isPendingTurnMessage(m.id) && !drop.has(m.id),
       );
     });
-    if (draft) restoreDraftToInput(draft);
+    if (draft) {
+      restoreDraftToInput(draft);
+      markInputKind(pendingKindRef.current);
+    }
     if (pendingImagesRef.current.length > 0) setAttachedImages(pendingImagesRef.current);
     pendingImagesRef.current = [];
     pendingDraftRef.current = '';
@@ -695,6 +711,7 @@ export function ChatScreen() {
     patchMessages,
     isPendingTurnMessage,
     restoreDraftToInput,
+    markInputKind,
     rollbackPersistedTurn,
   ]);
 
@@ -786,6 +803,10 @@ export function ChatScreen() {
     lease?.signal.addEventListener('abort',revoke,{once:true});
 
     pendingDraftRef.current = content;
+    const sentKind = inputKind;
+    pendingKindRef.current = sentKind;
+    setSupportReport('none');
+    setFileNote(null);
     setSendError(null);
     setCaptureNudge(null);
     setInputValue('');
@@ -815,6 +836,7 @@ export function ChatScreen() {
       setSendError(userMessage);
       patchMessages((prev) => prev.filter((m) => m.id !== tempId));
       restoreDraftToInput(content);
+      markInputKind(sentKind);
       setAttachedImages(sentImages);
     };
 
@@ -869,6 +891,7 @@ export function ChatScreen() {
           requestId: turnId,
           timeGap,
           images: sentImages.map((image) => ({ mime: image.mime, data: image.data })),
+          inputKind: sentKind,
           signal: abortController.signal,
         });
 
@@ -885,6 +908,7 @@ export function ChatScreen() {
               aiResult.userMessage ??
               'Сейчас не могу ответить. Попробуй ещё раз.',
           );
+          if (aiResult.supportReport) setSupportReport('offer');
           return;
         }
 
@@ -1116,6 +1140,17 @@ export function ChatScreen() {
         setSendError(fileProblemMessage(built.problem, built.length));
         return;
       }
+      // The files of the month are counted by messages; the server is the guard, this says it before the sending.
+      if (counter && !counter.unlimited) {
+        const usage = await fetchAttachmentUsage();
+        if (operation !== fileOperationRef.current) return;
+        if (usage && usage.filesUsed >= usage.filesLimit) {
+          setSendError(`Файлы на этот месяц закончились: ${usage.filesLimit} из ${usage.filesLimit}.`);
+          return;
+        }
+        setFileNote(usage ? `Это ${usage.filesUsed + 1}-й файл из ${usage.filesLimit} в этом месяце.` : null);
+      }
+      markInputKind('file');
       setInputValue((current) => (current.trim() ? `${current.trim()}
 
 ${built.message}` : built.message));
@@ -1593,10 +1628,22 @@ ${built.message}` : built.message));
             {counter && counter.warn && !counter.unlimited && (
               <LowMessagesNotice counter={counter} />
             )}
+            {user && <VoiceMinutesNotice userId={user.id} minutes={cloudVoice.minutes} />}
             {sendError && (
               <p className={`text-xs font-light mb-2 px-1 leading-relaxed ${theme.textSecondary}`} role="status">
                 {sendError}
               </p>
+            )}
+
+            <SupportReport
+              state={supportReport}
+              onPress={() => {
+                setSupportReport('sending');
+                void reportSpendLimit().then((sent) => setSupportReport(sent ? 'sent' : 'failed'));
+              }}
+            />
+            {fileNote && inputKind === 'file' && (
+              <p role="status" className={`mb-2 px-1 text-xs font-light ${theme.textMuted}`}>{fileNote}</p>
             )}
 
             {voice.snapshot.errorCode && (

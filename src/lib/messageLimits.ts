@@ -9,11 +9,14 @@ export interface MessageLengthState {
   overBy: number;
 }
 
-/** Measures what will be sent: the text without leading and trailing blanks. */
-export function messageLengthState(text: string): MessageLengthState {
+/**
+ * Measures what will be sent: the text without leading and trailing blanks. `max` is the longest message of this kind
+ * for the person (messageCharsLimit in plans.ts), never more than the app takes at all.
+ */
+export function messageLengthState(text: string, max: number = MAX_MESSAGE_CHARS): MessageLengthState {
   const length = text.trim().length;
-  const overBy = Math.max(0, length - MAX_MESSAGE_CHARS);
-  return { length, max: MAX_MESSAGE_CHARS, tooLong: overBy > 0, overBy };
+  const overBy = Math.max(0, length - max);
+  return { length, max, tooLong: overBy > 0, overBy };
 }
 
 // Groups digits with a non-breaking space: 10 340.

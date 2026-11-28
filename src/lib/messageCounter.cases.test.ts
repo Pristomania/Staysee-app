@@ -29,34 +29,34 @@ function must(row: Parameters<typeof messageCounter>[0], now: Date): MessageCoun
 }
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
 
-// ── free: 50 messages; they return 3 months after the last answered message ───────────────────────────────
+// ── free: 30 messages; they return 3 months after the last answered message ───────────────────────────────
 {
   const c = must({ tier: 'free', period_requests_used: 13, period_started_at: daysAgo(5), last_request_at: daysAgo(1) }, NOW);
-  assert(!c.unlimited && c.total === 50 && c.used === 13 && c.remaining === 37, 'free: 13 of 50 used, 37 left');
-  assert(!c.warn, 'no warning with 37 left');
-  assert(counterLine(c) === 'Осталось 37 из 50 сообщений', `counter line: ${counterLine(c)}`);
+  assert(!c.unlimited && c.total === 30 && c.used === 13 && c.remaining === 17, 'free: 13 of 30 used, 17 left');
+  assert(!c.warn, 'no warning with 17 left');
+  assert(counterLine(c) === 'Осталось 17 из 30 сообщений', `counter line: ${counterLine(c)}`);
 }
 {
-  const c = must({ tier: 'free', period_requests_used: 40, period_started_at: daysAgo(30), last_request_at: daysAgo(2) }, NOW);
+  const c = must({ tier: 'free', period_requests_used: 20, period_started_at: daysAgo(30), last_request_at: daysAgo(2) }, NOW);
   assert(c.remaining === 10 && c.warn, `the warning starts at ${WARN_AT_REMAINING} left`);
   assert(lowMessagesLine(c) === 'Осталось 10 сообщений', lowMessagesLine(c));
 }
 {
-  const c = must({ tier: 'free', period_requests_used: 49, period_started_at: daysAgo(30), last_request_at: daysAgo(1) }, NOW);
+  const c = must({ tier: 'free', period_requests_used: 29, period_started_at: daysAgo(30), last_request_at: daysAgo(1) }, NOW);
   assert(c.remaining === 1 && c.warn, 'one left');
   assert(lowMessagesLine(c) === 'Остаётся 1 сообщение', lowMessagesLine(c));
 }
 {
-  const c = must({ tier: 'free', period_requests_used: 50, period_started_at: daysAgo(30), last_request_at: daysAgo(1) }, NOW);
+  const c = must({ tier: 'free', period_requests_used: 30, period_started_at: daysAgo(30), last_request_at: daysAgo(1) }, NOW);
   assert(c.remaining === 0 && c.warn, 'none left');
   assert(counterLine(c) === 'Сообщения закончились', counterLine(c));
   // they return 3 calendar months after the last answered message
   assert(c.renewsAt?.toISOString().slice(0, 10) === '2027-02-01' || c.renewsAt?.toISOString().slice(0, 10) === '2027-01-31', `renews ${c.renewsAt?.toISOString()}`);
   // When they are gone, the person is told the day they come back, not "in three months" (they may look again in a month).
   assert(/^Сообщения закончились\. Новые будут доступны (31 января|1 февраля) 2027$/.test(lowMessagesLine(c, NOW)), lowMessagesLine(c, NOW));
-  assert(/^Новые 50 сообщений будут доступны (31 января|1 февраля) 2027$/.test(renewalLine(c, 'free', NOW)), renewalLine(c, 'free', NOW));
+  assert(/^Новые 30 сообщений будут доступны (31 января|1 февраля) 2027$/.test(renewalLine(c, 'free', NOW)), renewalLine(c, 'free', NOW));
   const reply = exhaustedReply(c, 'free', NOW);
-  assert(reply !== null && /^Бесплатные сообщения закончились\. Новые 50 сообщений будут доступны (31 января|1 февраля) 2027\. Чтобы продолжить раньше, нужен тариф\.$/.test(reply), String(reply));
+  assert(reply !== null && /^Бесплатные сообщения закончились\. Новые 30 сообщений будут доступны (31 января|1 февраля) 2027\. Чтобы продолжить раньше, нужен тариф\.$/.test(reply), String(reply));
   assert(!/₽|\$|руб|потол/i.test(String(reply)), 'the refusal says nothing about money');
 }
 {
@@ -67,45 +67,45 @@ const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).to
 }
 {
   // 3 months of silence: the count starts again, as the database does at the next message
-  const c = must({ tier: 'free', period_requests_used: 50, period_started_at: daysAgo(200), last_request_at: daysAgo(95) }, NOW);
-  assert(c.used === 0 && c.remaining === 50 && !c.warn, 'after 3 months the 50 are back');
+  const c = must({ tier: 'free', period_requests_used: 30, period_started_at: daysAgo(200), last_request_at: daysAgo(95) }, NOW);
+  assert(c.used === 0 && c.remaining === 30 && !c.warn, 'after 3 months the 30 are back');
   // 2 months of silence is not enough
-  const d = must({ tier: 'free', period_requests_used: 50, period_started_at: daysAgo(200), last_request_at: daysAgo(60) }, NOW);
+  const d = must({ tier: 'free', period_requests_used: 30, period_started_at: daysAgo(200), last_request_at: daysAgo(60) }, NOW);
   assert(d.remaining === 0, 'not yet');
   // nobody answered yet: counted from the period start
   const e = must({ tier: 'free', period_requests_used: 0, period_started_at: daysAgo(10), last_request_at: null }, NOW);
-  assert(e.remaining === 50, 'a new person has all 50');
+  assert(e.remaining === 30, 'a new person has all 30');
 }
 
-// ── basic: 400 per 30 days ───────────────────────────────────────────────────────────────────────────
+// ── basic: 300 per 30 days ───────────────────────────────────────────────────────────────────────────
 {
   const c = must({ tier: 'basic', period_requests_used: 100, period_started_at: daysAgo(10), last_request_at: daysAgo(1) }, NOW);
-  assert(c.total === 400 && c.remaining === 300 && !c.warn, 'basic: 300 of 400 left');
+  assert(c.total === 300 && c.remaining === 200 && !c.warn, 'basic: 200 of 300 left');
   assert(c.renewsAt?.toISOString().slice(0, 10) === '2026-11-21', `renews on day 30 of the period: ${c.renewsAt?.toISOString()}`);
   assert(/^Обновится 21 ноября/.test(renewalLine(c, 'basic')), renewalLine(c, 'basic'));
 }
 {
   // a paid plan with nothing left: the day the new limit opens (same year: no year written)
-  const c = must({ tier: 'basic', period_requests_used: 400, period_started_at: daysAgo(10), last_request_at: daysAgo(1) }, NOW);
+  const c = must({ tier: 'basic', period_requests_used: 300, period_started_at: daysAgo(10), last_request_at: daysAgo(1) }, NOW);
   assert(c.remaining === 0 && c.available === 0, 'basic: nothing left');
-  assert(renewalLine(c, 'basic', NOW) === 'Новые 400 сообщений будут доступны 21 ноября', renewalLine(c, 'basic', NOW));
+  assert(renewalLine(c, 'basic', NOW) === 'Новые 300 сообщений будут доступны 21 ноября', renewalLine(c, 'basic', NOW));
   assert(lowMessagesLine(c, NOW) === 'Сообщения закончились. Новые будут доступны 21 ноября', lowMessagesLine(c, NOW));
-  assert(exhaustedReply(c, 'basic', NOW) === 'Сообщения на этот месяц закончились. Новые 400 сообщений будут доступны 21 ноября.', String(exhaustedReply(c, 'basic', NOW)));
+  assert(exhaustedReply(c, 'basic', NOW) === 'Сообщения на этот месяц закончились. Новые 300 сообщений будут доступны 21 ноября.', String(exhaustedReply(c, 'basic', NOW)));
 }
 {
   // the period is over: a new one starts with the next message
-  const c = must({ tier: 'basic', period_requests_used: 400, period_started_at: daysAgo(31), last_request_at: daysAgo(31) }, NOW);
-  assert(c.used === 0 && c.remaining === 400, 'a new period: all 400');
+  const c = must({ tier: 'basic', period_requests_used: 300, period_started_at: daysAgo(31), last_request_at: daysAgo(31) }, NOW);
+  assert(c.used === 0 && c.remaining === 300, 'a new period: all 300');
 }
 {
-  const c = must({ tier: 'basic', period_requests_used: 395, period_started_at: daysAgo(3), last_request_at: daysAgo(0) }, NOW);
+  const c = must({ tier: 'basic', period_requests_used: 295, period_started_at: daysAgo(3), last_request_at: daysAgo(0) }, NOW);
   assert(c.remaining === 5 && c.warn && lowMessagesLine(c) === 'Осталось 5 сообщений', 'basic: five left warns');
 }
 
 // ── premium and the unlimited mark ───────────────────────────────────────────────────────────────────
 {
   const c = must({ tier: 'premium', period_requests_used: 10, period_started_at: daysAgo(1), last_request_at: daysAgo(0) }, NOW);
-  assert(c.total === 1000 && c.remaining === 990, 'premium: 1000');
+  assert(c.total === 700 && c.remaining === 690, 'premium: 700');
 }
 {
   const c = must({ tier: 'premium', period_requests_used: 5000, period_started_at: daysAgo(1), unlimited_usage: true }, NOW);
@@ -117,7 +117,7 @@ const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).to
 {
   assert(messageCounter(null, NOW) === null, 'no row: no counter');
   const c = must({ tier: 'free' }, NOW);
-  assert(c !== null && c.used === 0 && c.remaining === 50, 'a row from a database without the new columns counts from zero');
+  assert(c !== null && c.used === 0 && c.remaining === 30, 'a row from a database without the new columns counts from zero');
   const wrong = must({ tier: 'free', period_requests_used: -5 }, NOW);
   assert(wrong !== null && wrong.used === 0, 'a negative count is zero');
   const over = must({ tier: 'free', period_requests_used: 70, last_request_at: daysAgo(1), period_started_at: daysAgo(3) }, NOW);
@@ -128,7 +128,7 @@ const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).to
 {
   const future = new Date(NOW.getTime() + 100 * 86_400_000).toISOString();
   const past = daysAgo(1);
-  const free = { tier: 'free', period_requests_used: 30, last_request_at: daysAgo(1), period_started_at: daysAgo(5) };
+  const free = { tier: 'free', period_requests_used: 10, last_request_at: daysAgo(1), period_started_at: daysAgo(5) };
 
   // only packs that are not used up, not voided and not expired count
   assert(packMessagesLeft([{ messages_left: 60, expires_at: future }, { messages_left: 40, expires_at: future }], NOW) === 100, 'packs add up');
@@ -140,11 +140,11 @@ const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).to
 
   const none = must(free, NOW);
   assert(none.packRemaining === 0 && none.available === 20 && none.remaining === 20, 'without packs nothing changes');
-  assert(counterLine(none) === 'Осталось 20 из 50 сообщений', counterLine(none));
+  assert(counterLine(none) === 'Осталось 20 из 30 сообщений', counterLine(none));
 
   const withPack = messageCounter(free, NOW, [{ messages_left: 100, expires_at: future }]);
   assert(withPack !== null && withPack.remaining === 20 && withPack.packRemaining === 100 && withPack.available === 120, 'plan and bought messages are counted apart and together');
-  assert(counterLine(withPack) === 'Осталось 20 из 50 сообщений · докупленных 100', counterLine(withPack));
+  assert(counterLine(withPack) === 'Осталось 20 из 30 сообщений · докупленных 100', counterLine(withPack));
   assert(withPack.warn === false, 'no warning while the bought messages are plenty');
   assert(lowMessagesLine(withPack) === 'Осталось 120 сообщений', 'the warning line speaks of everything available');
 
@@ -166,14 +166,14 @@ const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).to
   assert(gone !== null && gone.available === 0 && counterLine(gone) === 'Сообщения закончились' && gone.warn, 'nothing left at all is the end');
   // the plan's own messages are out but the bought ones remain: no refusal, and the date of the plan's return is still shown
   assert(exhaustedReply(spent, 'free', NOW) === null, 'bought messages left: nothing is refused');
-  assert(/^Новые 50 сообщений будут доступны /.test(renewalLine(spent, 'free', NOW)), renewalLine(spent, 'free', NOW));
+  assert(/^Новые 30 сообщений будут доступны /.test(renewalLine(spent, 'free', NOW)), renewalLine(spent, 'free', NOW));
   // no date known (a fresh period): only the plain words
-  const noDate = must({ tier: 'basic', period_requests_used: 400 }, NOW);
+  const noDate = must({ tier: 'basic', period_requests_used: 300 }, NOW);
   assert(lowMessagesLine(noDate, NOW) === 'Сообщения закончились' && exhaustedReply(noDate, 'basic', NOW) === null, 'without a known date nothing is promised');
 
   // the free messages come back after three idle months, the bought ones are not touched by that
   const renewed = messageCounter({ tier: 'free', period_requests_used: 50, last_request_at: daysAgo(100), period_started_at: daysAgo(200) }, NOW, [{ messages_left: 100, expires_at: future }]);
-  assert(renewed !== null && renewed.remaining === 50 && renewed.packRemaining === 100, 'a renewal gives the plan back and keeps the pack');
+  assert(renewed !== null && renewed.remaining === 30 && renewed.packRemaining === 100, 'a renewal gives the plan back and keeps the pack');
 
   // an unlimited account has no counter of bought messages
   const unlimited = messageCounter({ tier: 'premium', unlimited_usage: true, period_requests_used: 5 }, NOW, [{ messages_left: 100, expires_at: future }]);

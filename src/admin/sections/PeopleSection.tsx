@@ -85,7 +85,7 @@ export function PeopleSection() {
         <input
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
-          placeholder="Почта (начало)"
+          placeholder="Почта или номер аккаунта (начало)"
           className="w-64 rounded border border-neutral-300 px-3 py-2 text-sm"
         />
         <select
@@ -176,6 +176,52 @@ export function PeopleSection() {
   );
 }
 
+/**
+ * A person stopped by the spending ceiling before their messages ran out writes to support: «Восстановить ресурс» lets
+ * them go on. Asked once more before it is done; every press is kept in the log.
+ */
+function RestoreResource({ userId }: { userId: string }) {
+  const { call } = useAdmin();
+  const [stage, setStage] = useState<'idle' | 'ask' | 'busy' | 'done'>('idle');
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function restore() {
+    setStage('busy');
+    const result = await call('restore_resource', { user_id: userId });
+    if (!result.ok) {
+      setProblem(describeAdminError(result.reason));
+      setStage('idle');
+      return;
+    }
+    setProblem(null);
+    setStage('done');
+  }
+
+  return (
+    <div className="mt-4 text-sm">
+      <SectionTitle>Предел расходов</SectionTitle>
+      {problem && <Notice tone="error">{problem}</Notice>}
+      {stage === 'done' ? (
+        <Notice tone="quiet">Ресурс восстановлен: человек может отправлять оставшиеся сообщения.</Notice>
+      ) : stage === 'ask' || stage === 'busy' ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-neutral-900">Расходы этого человека перестанут считаться в предел до этой минуты. Восстановить?</span>
+          <button type="button" disabled={stage === 'busy'} onClick={() => void restore()} className="rounded bg-neutral-900 px-3 py-1 text-white disabled:opacity-50">
+            {stage === 'busy' ? 'Восстанавливаем…' : 'Да, восстановить'}
+          </button>
+          <button type="button" disabled={stage === 'busy'} onClick={() => setStage('idle')} className="rounded border border-neutral-300 bg-white px-3 py-1">
+            Отмена
+          </button>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setStage('ask')} className="rounded border border-neutral-300 bg-white px-3 py-1">
+          Восстановить ресурс
+        </button>
+      )}
+    </div>
+  );
+}
+
 function PersonCardPanel(props: { userId: string; busy: boolean; onAsk(target: LabelTarget, toKey: string): void; onClose(): void }) {
   const { labels } = useAdmin();
   const card = useAdminLoad<AdminPersonCard>('person', { user_id: props.userId });
@@ -218,6 +264,8 @@ function PersonCardPanel(props: { userId: string; busy: boolean; onAsk(target: L
           ({costClassTitle(labels.find((label) => label.key === person.label_key)?.cost_class ?? 'user').toLowerCase()} расходы)
         </span>
       </div>
+
+      <RestoreResource userId={props.userId} />
 
       <SectionTitle>Согласия</SectionTitle>
       {card.data.consents.length === 0 ? (

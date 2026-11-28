@@ -11,7 +11,7 @@ describe('documents for the public storefront', () => {
     assert.match(html, /data-plan="basic"/);
     assert.doesNotMatch(html, /data-plan="premium"/);
     assert.match(html, /data-product="pack100"/);
-    assert.match(html, /590/);
+    assert.match(html, /990/);
     assert.match(html, /100 сообщений/);
     assert.match(html, /12 месяцев/);
   });
@@ -19,10 +19,11 @@ describe('documents for the public storefront', () => {
   it('contains the actual product prices in the offer itself, not just a link', () => {
     const offer = pages['offer.html'];
     assert.match(offer, /<table>/);
-    assert.match(offer, /1(?:\s|&nbsp;)*990/);
-    assert.match(offer, /400/);
-    assert.match(offer, /590/);
-    assert.doesNotMatch(offer, /4(?:\s|&nbsp;)*900/);
+    assert.match(offer, /2(?:\s|&nbsp;)*490/);
+    assert.match(offer, /300/);
+    assert.match(offer, /990/);
+    assert.match(offer, /390/);
+    assert.doesNotMatch(offer, /4(?:\s|&nbsp;)*990/);
     assert.doesNotMatch(offer, /\{\{[^}]+\}\}/);
   });
 

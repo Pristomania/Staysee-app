@@ -70,6 +70,7 @@ describe("who gets the voice", () => {
     assert.deepEqual(await (await handleVoice(call("status"), deps)).json(), {
       dictation: { available: true, reason: null, remainingSeconds: null, maxRecordingSeconds: 300 },
       speech: { available: true, reason: null },
+      minutes: { unlimited: true, limitSeconds: null, planSecondsLeft: null, packSecondsLeft: 0 },
     });
   });
 
@@ -78,7 +79,18 @@ describe("who gets the voice", () => {
     assert.deepEqual(await (await handleVoice(call("status"), deps)).json(), {
       dictation: { available: true, reason: null, remainingSeconds: 10, maxRecordingSeconds: 10 },
       speech: { available: false, reason: "not_in_plan" },
+      minutes: { unlimited: false, limitSeconds: 3600, planSecondsLeft: 10, packSecondsLeft: 0 },
     });
+  });
+
+  it("adds the bought minutes to what is left, and lets a recording go on into them", async () => {
+    const withPack = { ...BASIC, used_seconds: 3600, pack_seconds_left: 3600 };
+    const { deps } = setup({ allowanceIs: withPack });
+    const status = await (await handleVoice(call("status"), deps)).json();
+    assert.equal(status.dictation.remainingSeconds, 3600);
+    assert.deepEqual(status.minutes, { unlimited: false, limitSeconds: 3600, planSecondsLeft: 0, packSecondsLeft: 3600 });
+    const dictated = await handleVoice(call("transcribe", wav(20)), setup({ allowanceIs: { ...BASIC, pack_seconds_left: 60 } }).deps);
+    assert.deepEqual(await dictated.json(), { text: "Привет.", remainingSeconds: 50 });
   });
 
   it("gives the free plan nothing", async () => {
@@ -87,6 +99,7 @@ describe("who gets the voice", () => {
     assert.equal(status.dictation.available, false);
     assert.equal(status.dictation.reason, "no_voice_in_plan");
     assert.equal(status.speech.available, false);
+    assert.equal(status.minutes, null, "a plan without voice has no counter");
   });
 
   it("is open only to the accounts it is switched on for", async () => {
@@ -94,6 +107,7 @@ describe("who gets the voice", () => {
     assert.deepEqual(await (await handleVoice(call("status"), deps)).json(), {
       dictation: { available: false, reason: "not_enabled", remainingSeconds: null, maxRecordingSeconds: 300 },
       speech: { available: false, reason: "not_enabled" },
+      minutes: null,
     });
     for (const request of [call("transcribe", wav(1)), speak()]) {
       const response = await handleVoice(request, deps);

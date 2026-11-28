@@ -63,8 +63,12 @@ await runCase('the licence text is reachable and the promise is stated', () => {
   );
   assert(VOICE_ENGINE_NOTICE_TITLE.length > 0, 'the section has a heading');
   assert(
-    VOICE_ENGINE_NOTICE_BODY.includes('на твоём устройстве'),
+    VOICE_ENGINE_NOTICE_BODY.includes('на твоём устройстве') || VOICE_ENGINE_NOTICE_BODY.includes('прямо в браузере'),
     'the notice repeats the on-device promise where people will actually read it',
+  );
+  assert(
+    VOICE_ENGINE_NOTICE_BODY.includes('Cloud.ru') && VOICE_ENGINE_NOTICE_BODY.includes('запись не сохраняем'),
+    'a paid plan sends the recording to Cloud.ru, and the notice says so',
   );
 });
 

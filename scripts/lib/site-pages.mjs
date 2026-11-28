@@ -3,7 +3,7 @@
 // The legal pages are rendered from the same documents the app shows (docs/legal), so the two never drift apart.
 // The look copies the site's existing document page (privacy.html). Authored copy follows the site's rule: no long dash.
 
-import { PLANS, PACK, voiceInputFor } from '../../supabase/functions/_shared/plans.ts';
+import { PLANS, PACK, VOICE_PACK, DICTATED_CHARS_LIMIT, voiceInputFor } from '../../supabase/functions/_shared/plans.ts';
 
 export const SITE_URL = "https://stayseeai.online";
 export const APP_URL = "https://app.stayseeai.online/";
@@ -26,6 +26,10 @@ export const TARIFFS = Object.fromEntries(Object.entries(PLANS).map(([id, plan])
   messages: plan.messages,
   renewMonths: plan.renewAfterIdleMonths,
   conversations: plan.maxConversations,
+  typedChars: plan.typedCharsLimit,
+  files: plan.filesPerPeriod,
+  pictures: plan.picturesPerPeriod,
+  voiceMinutes: plan.voiceMinutes,
   features: { ...plan.features, voiceInput: voiceInputFor(id) !== 'none' },
 }]));
 
@@ -286,10 +290,11 @@ function planCard(plan, id) {
   const rows = [
     [messages, true],
     [`${plan.conversations} ${plural(plan.conversations, "беседа", "беседы", "бесед")}`, true],
+    [`Сообщение до ${formatRub(plan.typedChars)} знаков`, true],
     ["Сквозная память", plan.features.crossMemory],
     ["Динамика бесед", plan.features.conversationDynamics],
-    ["Прикрепление файлов", plan.features.fileAttachments],
-    ["Голосовой ввод", plan.features.voiceInput],
+    [plan.features.fileAttachments ? `До ${plan.files} файлов и ${plan.pictures} картинок в месяц` : "Прикрепление файлов", plan.features.fileAttachments],
+    [plan.voiceMinutes ? `Голосовой ввод: ${plan.voiceMinutes} минут в месяц` : "Голосовой ввод", plan.features.voiceInput],
   ];
   const note = plan.periodDays
     ? "неиспользованные сообщения не переносятся, автоматических списаний нет"
@@ -313,12 +318,18 @@ function pricingBody() {
       ${planCard(free, "free")}
       ${planCard(basic, "basic")}
     </div>
-    <p>На платном тарифе можно прикреплять документы .txt, .md, .docx, .pdf и картинки. Голосовой ввод использует возможности устройства; отдельное ИИ-распознавание сейчас не предлагается.</p>
+    <p>На платном тарифе можно прикреплять документы .txt, .md, .docx, .pdf (до ${basic.files} в месяц) и картинки (до ${basic.pictures} в месяц). Диктовка распознаётся моделью искусственного интеллекта провайдера Cloud.ru: ${basic.voiceMinutes} минут в месяц, одна запись до ${Math.round(DICTATED_CHARS_LIMIT / 900)} минут; когда минуты закончились, речь распознаётся на самом устройстве.</p>
+    <p class="note" data-beta>Сейчас идёт бета-тестирование. После его окончания цены и объём ресурсов в тарифах могут измениться. Изменения не затрагивают уже оплаченный период и купленные пакеты.</p>
     <section class="note" data-product="pack100">
       <h2>Дополнительные ${PACK.messages} сообщений</h2>
       <p class="price">${formatRub(PACK.priceRub)} ₽</p>
       <p>${PACK.messages} сообщений действуют ${PACK.validMonths} месяцев с покупки и расходуются после включённых сообщений тарифа. Пакет подходит и к бесплатному тарифу, не меняет тариф или его срок и не открывает дополнительные функции.</p>
       <p>После первой покупки тарифа или пакета бесплатные сообщения больше не возобновляются. При первой покупке только пакета первоначальный пробный остаток сохраняется; при покупке тарифа он завершается.</p>
+    </section>
+    <section class="note" data-product="voice60">
+      <h2>Дополнительные ${VOICE_PACK.seconds / 60} минут голоса</h2>
+      <p class="price">${formatRub(VOICE_PACK.priceRub)} ₽</p>
+      <p>Минуты действуют ${VOICE_PACK.validMonths} месяцев с покупки и расходуются после минут тарифа. Пакет работает на платном тарифе, не меняет тариф или его срок.</p>
     </section>
     <p><a class="btn" href="${APP_URL}">Открыть приложение</a></p>
 
@@ -378,7 +389,7 @@ function documentBody(md) {
 /** All pages as { file: html }. `docs` carries the markdown of the three legal documents. */
 export function buildSitePages(docs) {
   const description = {
-    "pricing.html": "Тарифы StaySee AI: бесплатный на 50 сообщений и тариф «Базовый». Стоимость, состав, оплата и возврат.",
+    "pricing.html": `Тарифы StaySee AI: бесплатный на ${TARIFFS.free.messages} сообщений и тариф «Базовый». Стоимость, состав, оплата и возврат.`,
     "offer.html": "Договор-оферта сервиса StaySee AI.",
     "app-privacy.html": "Политика обработки персональных данных приложения StaySee AI.",
     "consent.html": "Согласие на обработку персональных данных при использовании приложения StaySee AI.",

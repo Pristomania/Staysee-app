@@ -1,5 +1,5 @@
 /** Test payments only. No provider credentials, entitlement changes or trusted return flags. */
-export type TestProduct = "basic" | "premium" | "pack100";
+export type TestProduct = "basic" | "premium" | "pack100" | "voice60";
 export type TestCheckout = {
   action: string;
   method: "POST";
@@ -45,7 +45,7 @@ const invoice = (v: unknown): v is string =>
   typeof v === "string" && /^[1-9]\d{0,15}$/.test(v) &&
   BigInt(v) <= BigInt(Number.MAX_SAFE_INTEGER);
 const product = (v: unknown): v is TestProduct =>
-  v === "basic" || v === "premium" || v === "pack100";
+  v === "basic" || v === "premium" || v === "pack100" || v === "voice60";
 const uuid = (v: unknown): v is string =>
   typeof v === "string" &&
   /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);

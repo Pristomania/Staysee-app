@@ -1,6 +1,9 @@
 /** The requests of the app to the function «voice». Kept apart from the database client so they can be tested. */
+import type { VoiceMinutes } from './voiceMinutes';
 
 export interface VoiceStatus {
+  /** For the counter and the notice before the end; absent from an older server, null on a plan without voice. */
+  minutes?: VoiceMinutes | null;
   dictation: { available: boolean; reason: string | null; remainingSeconds: number | null; maxRecordingSeconds: number };
   speech: { available: boolean; reason: string | null };
 }
