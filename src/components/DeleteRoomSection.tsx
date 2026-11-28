@@ -3,6 +3,7 @@ import { Lock, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { requestRoomDeletion } from '../lib/requestRoomDeletion';
+import { downloadAllConversations } from '../lib/conversationDownloadBrowser';
 import { ROOM_COPY } from '../lib/roomCopy';
 import { supabase } from '../lib/supabase';
 
@@ -18,11 +19,20 @@ export function DeleteRoomSection({ cardClass, onDeleted }: DeleteRoomSectionPro
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState<'none' | 'working' | 'handed' | 'failed'>('none');
 
   function close() {
     setOpen(false);
     setPassword('');
     setError(null);
+    setFile('none');
+  }
+
+  async function download() {
+    if (!user || file === 'working') return;
+    setFile('working');
+    try { setFile((await downloadAllConversations(user.id)) ? 'handed' : 'none'); }
+    catch { setFile('failed'); }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -81,6 +91,20 @@ export function DeleteRoomSection({ cardClass, onDeleted }: DeleteRoomSectionPro
       <p className={`${theme.textMuted} text-xs font-light leading-relaxed`}>
         {ROOM_COPY.deleteRoomHint}
       </p>
+
+      <button
+        type="button"
+        onClick={() => void download()}
+        disabled={busy || file === 'working'}
+        className={`w-full py-2.5 rounded-xl border text-xs font-light ${theme.border} ${theme.textSecondary} disabled:opacity-50`}
+      >
+        {file === 'working' ? ROOM_COPY.deleteRoomDownloading : ROOM_COPY.deleteRoomDownload}
+      </button>
+      {(file === 'handed' || file === 'failed') && (
+        <p role="status" className={`${theme.textMuted} text-xs font-light leading-relaxed`}>
+          {file === 'handed' ? ROOM_COPY.deleteRoomDownloaded : ROOM_COPY.deleteRoomDownloadFailed}
+        </p>
+      )}
 
       <div className="relative">
         <Lock

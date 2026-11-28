@@ -45,6 +45,10 @@ export const ROOM_COPY = {
   deleteRoomPasswordWrong: 'Неверный пароль. Удаление отменено.',
   deleteRoomSubmit: 'Удалить без восстановления',
   deleteRoomCancel: 'Отмена',
+  deleteRoomDownload: 'Сначала скачать все беседы',
+  deleteRoomDownloading: 'Скачиваю…',
+  deleteRoomDownloaded: 'Файл отправлен в загрузки. Проверьте, что он сохранился.',
+  deleteRoomDownloadFailed: 'Не получилось скачать. Попробуйте ещё раз.',
   deleteRoomDone: 'Комната удалена. Новую на этот адрес можно будет создать через 3 месяца.',
   roomDeletedLogin:
     'Эта комната удалена, восстановить её нельзя. Новую комнату на этот email можно будет создать через 3 месяца после удаления.',

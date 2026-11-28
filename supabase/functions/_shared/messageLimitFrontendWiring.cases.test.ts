@@ -20,7 +20,7 @@ describe("the message length limit reaches the input box", () => {
   });
 
   it("does not send a text that is too long, by button, Enter or voice", () => {
-    const start = screen.indexOf("async function handleSend()");
+    const start = screen.indexOf("async function handleSend(");
     assert.ok(start > 0);
     assert.match(screen.slice(start, start + 700), /lengthState\.tooLong/);
     assert.match(screen, /disabled=\{\(!inputValue\.trim\(\) && attachedImages\.length === 0\) \|\| lengthState\.tooLong( \|\| fileReading)?( \|\| imagePreparing)?\}/);

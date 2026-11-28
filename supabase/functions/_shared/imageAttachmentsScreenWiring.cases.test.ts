@@ -17,7 +17,7 @@ function bodyOf(source: string, header: string): string {
 
 describe("pictures in the chat screen", () => {
   const picked = bodyOf(screen, "async function handleFilePicked(");
-  const send = bodyOf(screen, "async function handleSend()");
+  const send = bodyOf(screen, "async function handleSend(");
   const row = screen.slice(screen.indexOf("function MessageRow({"), screen.indexOf("function aiMessageStyle("));
 
   it("lets the file picker take pictures only for people the server says may attach them", () => {

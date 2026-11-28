@@ -9,6 +9,8 @@ import {conversationClient} from '../../lib/conversationAccessBrowser';
 import type {PlanId} from '../../lib/plans';
 import type {Message} from '../../types';
 import {ConversationOrderControls} from '../ConversationOrderControls';
+import { DeleteChoices } from '../DeleteChoices';
+import { downloadConversations } from '../../lib/conversationDownload';
 import type { Conversation } from '../../types';
 import { GREETING } from './ChatScreen';
 import { FIRST_CONTACT_MESSAGE, isFirstConversation } from '../../lib/firstContact';
@@ -122,7 +124,7 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
   }
 
   async function openRoom(conv: Conversation) {
-    if(conv.can_read!==true){setError('Ваши данные сохранены. Беседа будет доступна после оплаты.');return;}
+    if(conv.can_read!==true){setError('Ваши данные сохранены. Беседа будет доступна после оплаты, а скачать или удалить её можно в меню «···».');return;}
     navigateTo('chat', { conversation: conv });
   }
 
@@ -183,6 +185,20 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
     try{await client.rename(modal.conv.id,title);if(currentKey.current===key){setModal(null);await fetchConversations();}}
     catch{if(currentKey.current===key)setError('Не удалось переименовать беседу. Попробуйте ещё раз.');}
     finally{if(currentKey.current===key)setBusy(false);}
+  }
+
+  /** The conversation as a file, also a closed one. False when the account on the screen changed meanwhile. */
+  function takeAway(id: string) {
+    const key = identityKey;
+    return downloadConversations([id], (conversationId) => client.exportOne(conversationId), undefined, () => currentKey.current === key);
+  }
+
+  async function download(conv: Conversation) {
+    if (busy) return;
+    setOpenMenuId(null); setBusy(true); setError(''); const key = identityKey;
+    try { await takeAway(conv.id); }
+    catch { if (currentKey.current === key) setError('Не получилось скачать беседу. Попробуйте ещё раз.'); }
+    finally { if (currentKey.current === key) setBusy(false); }
   }
 
   async function confirmDelete() {
@@ -352,6 +368,14 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
                       >
                         Переименовать
                       </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void download(conv)}
+                        className={`w-full text-left px-4 py-3 text-sm font-light transition-colors duration-150 ${theme.textSecondary} ${theme.surfaceHover}`}
+                      >
+                        Скачать
+                      </button>
                       {canReorder&&conversations.length>1&&<button type="button" disabled={busy} onClick={()=>{setOrderingId(conv.id);setOpenMenuId(null);}} className={`w-full text-left px-4 py-3 text-sm ${theme.textSecondary}`}><ArrowUp className="inline w-3.5 h-3.5 mr-1"/>Изменить порядок</button>}
                       <div className={`h-px ${theme.divider}`} />
                       <button
@@ -430,24 +454,15 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
             >
               <p className={`${theme.textPrimary} text-base font-light mb-2`}>Удалить беседу?</p>
               <p className={`${theme.textSecondary} text-sm font-light mb-6 leading-[1.75]`}>
-                Все сообщения будут удалены навсегда. Без возможности восстановления.
+                Все сообщения и взятые из них факты памяти будут удалены навсегда. Без возможности восстановления.
               </p>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setModal(null)}
-                  disabled={busy} autoFocus
-                  className={`flex-1 py-2.5 rounded-lg border text-sm font-light transition-colors duration-200 ${theme.btnBg} ${theme.btnBorder} ${theme.textSecondary}`}
-                >
-                  Отмена
-                </button>
-                <button
-                  onClick={confirmDelete}
-                  disabled={busy}
-                  className={`flex-1 py-2.5 rounded-lg border text-sm font-light transition-colors duration-200 border-red-400/20 bg-red-400/5 hover:bg-red-400/10 text-red-400/70`}
-                >
-                  Удалить
-                </button>
-              </div>
+              <DeleteChoices
+                key={modal.conv.id}
+                busy={busy}
+                onDownload={() => takeAway(modal.conv.id)}
+                onDelete={() => void confirmDelete()}
+                onCancel={() => { if (!busy) setModal(null); }}
+              />
             </div>
           )}
         </ModalOverlay>

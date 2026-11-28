@@ -70,6 +70,8 @@ import {conversationClient} from '../../lib/conversationAccessBrowser';
 import {readIfCurrent,commitIfCurrent,requirePersistedTurn} from '../../lib/accessGeneration';
 import { usePaywall } from '../../context/PaywallContext';
 import { LowMessagesNotice } from '../LowMessagesNotice';
+import { ShortMessageNotice } from '../chat/ShortMessageNotice';
+import { useShortMessageGate } from '../../hooks/useShortMessageGate';
 import { exhaustedReply } from '../../lib/messageCounter';
 import { setAppBusy } from '../../lib/appBusy';
 import {
@@ -752,7 +754,15 @@ export function ChatScreen() {
 
   // ── Send handler ───────────────────────────────────────────────────────────────
 
-  async function handleSend() {
+  const shortGate = useShortMessageGate({
+    userId: user?.id ?? '',
+    conversationId: currentConversation?.id ?? '',
+    text: inputValue,
+    pictures: attachedImages.length,
+    counter,
+  });
+
+  async function handleSend(confirmedShort = false) {
     if (shouldStopVoiceDictation(voice.snapshot.phase)) {
       voice.stop();
       return;
@@ -760,6 +770,7 @@ export function ChatScreen() {
     if ((!inputValue.trim() && attachedImages.length === 0) || lengthState.tooLong || fileReading || imagePreparing || sending || sendLockRef.current || !user || !currentConversation) {
       return;
     }
+    if (shortGate.holds(confirmedShort)) return;
     const convId = currentConversation.id;
     const content = inputValue.trim();
     const sentImages = attachedImages;
@@ -1648,6 +1659,13 @@ ${built.message}` : built.message));
               </div>
             )}
 
+            {shortGate.open && !sending && (
+              <ShortMessageNotice
+                onAdd={(forGood) => { shortGate.close(forGood); inputRef.current?.focus(); }}
+                onSend={(forGood) => { shortGate.close(forGood); void handleSend(true); }}
+              />
+            )}
+
             {/* Input field */}
             <div className={`flex items-end gap-2 rounded-xl px-3 py-2.5 border transition-colors duration-200 ${theme.inputBg} ${theme.inputBorder}`}>
               {voiceComposer === 'preparing' ? (
@@ -1755,7 +1773,7 @@ ${built.message}` : built.message));
                   ) : (
                     <button
                       type="button"
-                      onClick={handleSend}
+                      onClick={() => void handleSend()}
                       disabled={(!inputValue.trim() && attachedImages.length === 0) || lengthState.tooLong || fileReading || imagePreparing}
                       aria-label="Отправить"
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-all duration-200 disabled:opacity-30 ${theme.surface} ${theme.surfaceHover}`}

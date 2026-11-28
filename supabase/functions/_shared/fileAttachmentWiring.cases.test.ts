@@ -19,7 +19,7 @@ function bodyOf(source: string, header: string): string {
 
 describe("attaching a file in the chat screen", () => {
   const picked = bodyOf(screen, "async function handleFilePicked(");
-  const send = bodyOf(screen, "async function handleSend()");
+  const send = bodyOf(screen, "async function handleSend(");
 
   it("has a paperclip that opens a file picker limited to the readable kinds", () => {
     assert.match(screen, /<input[\s\S]{0,200}type="file"/);
