@@ -9,6 +9,7 @@
  * that one. */
 
 import { deliverToOwner, ownerAlertMailer, type OwnerMailer } from "../ownerAlert.ts";
+import { composeOwnerAlert } from "../ownerAlertText.ts";
 
 export interface MemoryV3StaleConversationRow {
   userId: string;
@@ -63,13 +64,14 @@ export async function sendMemoryV3StaleAlertSafely(
     // Privacy-safe by design, matching telegramAlert.ts: never names which
     // account or conversation -- that detail lives only in the
     // memory_v3_stale_alerts table for authorized follow-up.
-    const text = [
-      "🔇 StaySEE Memory V3 — тишина",
-      `Память: ${scope === "dialogue" ? "по диалогу" : "сквозная"}`,
-      `Новых сообщений без запуска: ${newMessageCount}`,
-      "Подробности: таблица memory_v3_stale_alerts",
-      `Время: ${new Date().toISOString()}`,
-    ].join("\n");
+    const memory = scope === "dialogue" ? "память по диалогу (этой беседы)" : "сквозная память (общая для всех бесед)";
+    const text = composeOwnerAlert({
+      title: "память давно не запускалась в одной из бесед",
+      happened: `В одной беседе накопилось новых сообщений: ${newMessageCount}, а ${memory} ни разу не запускалась.`,
+      effect: "Ответы приходят, но новое из этих сообщений пока не запоминается.",
+      action: "Перешлите это сообщение разработчику. Чья это беседа, в оповещениях не пишется.",
+      marks: `память V3, тишина, scope=${scope}, таблица memory_v3_stale_alerts`,
+    }, new Date());
     const channels: Array<() => Promise<unknown>> = [];
     if (telegram) {
       channels.push(() =>

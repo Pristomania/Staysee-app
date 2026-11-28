@@ -85,7 +85,7 @@ describe("the model of the background memory (22.11.2026: gpt-oss-120b of the ow
     assert.equal(delivered, true);
     assert.match(sent[0], /фоновой памяти/);
     assert.match(sent[0], /OpenRouter/);
-    assert.match(sent[0], /Пополни Cloud\.ru/);
+    assert.match(sent[0], /Пополните Cloud\.ru/);
   });
 });
 

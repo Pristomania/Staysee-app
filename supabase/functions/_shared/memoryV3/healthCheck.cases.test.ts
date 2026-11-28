@@ -33,7 +33,7 @@ describe("Memory V3 health rules", () => {
     assert.equal(findings[0].alertKey, "health:failure_rate");
     assert.match(findings[0].line, /диалоговая/);
     assert.match(findings[0].line, /3 из 10/);
-    assert.match(findings[0].line, /extractor_transport_failed \(2\)/);
+    assert.match(findings[0].codes ?? "", /extractor_transport_failed \(2\)/);
   });
 
   it("does not flag too few failures, even when every run failed", () => {
@@ -54,8 +54,8 @@ describe("Memory V3 health rules", () => {
     }));
     assert.equal(findings.length, 1);
     assert.match(findings[0].line, /3 из 9/);
-    assert.match(findings[0].line, /extractor_transport_failed \(3\)/);
-    assert.doesNotMatch(findings[0].line, /state_conflict/);
+    assert.match(findings[0].codes ?? "", /extractor_transport_failed \(3\)/);
+    assert.doesNotMatch(`${findings[0].line} ${findings[0].codes}`, /state_conflict|пересеклись/);
   });
 
   it("counts runs stuck in 'reserved' as failures", () => {
@@ -158,7 +158,7 @@ describe("Memory V3 health check run", () => {
     assert.equal(h.sent.length, 1);
     assert.match(h.sent[0], /диалоговая/);
     assert.match(h.sent[0], /сквозная/);
-    assert.match(h.sent[0], /2026-10-18T12:00:00/);
+    assert.match(h.sent[0], /18\.10\.2026, 15:00 по Москве/);
   });
 
   it("stays quiet for a key already alerted this hour", async () => {

@@ -10,6 +10,9 @@
  * a conversation or a message.
  */
 
+import { composeOwnerAlert, moscowTime, type OwnerAlertParts } from "../ownerAlertText.ts";
+import { MEMORY_V3_DIAGNOSTIC_MEANING } from "./telegramAlert.ts";
+
 export const MEMORY_V3_HEALTH_ALERT_KEYS = ["health:failure_rate", "health:silent"] as const;
 export type MemoryV3HealthAlertKey = (typeof MEMORY_V3_HEALTH_ALERT_KEYS)[number];
 
@@ -38,7 +41,10 @@ export interface MemoryV3HealthSnapshot {
 
 export interface MemoryV3HealthFinding {
   alertKey: MemoryV3HealthAlertKey;
+  /** What happened, in plain words. */
   line: string;
+  /** The error codes behind it, for whoever repairs it. */
+  codes?: string;
 }
 
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
@@ -84,14 +90,17 @@ const windowLabel = (minutes: number): string => (minutes % 60 === 0 ? `${minute
 // A collision is therefore normal contention, not a sign the memory is broken.
 const BENIGN_CODE = "state_conflict";
 
-function topCodes(codes: Record<string, number>): string {
+function topCodes(codes: Record<string, number>): Array<[string, number]> {
   return Object.entries(codes)
     .filter(([code, count]) => count > 0 && code !== BENIGN_CODE)
     .sort((left, right) => right[1] - left[1] || (left[0] < right[0] ? -1 : 1))
-    .slice(0, 3)
-    .map(([code, count]) => `${code} (${count})`)
-    .join(", ");
+    .slice(0, 3);
 }
+
+const meaningOf = (code: string): string =>
+  Object.hasOwn(MEMORY_V3_DIAGNOSTIC_MEANING, code)
+    ? MEMORY_V3_DIAGNOSTIC_MEANING[code as keyof typeof MEMORY_V3_DIAGNOSTIC_MEANING]
+    : "другая ошибка";
 
 export function evaluateMemoryV3Health(snapshotValue: unknown): MemoryV3HealthFinding[] {
   const snapshot = inspectSnapshot(snapshotValue);
@@ -104,11 +113,12 @@ export function evaluateMemoryV3Health(snapshotValue: unknown): MemoryV3HealthFi
     const bad = health.failed - conflicts + health.stuck;
     const total = health.succeeded + health.failed + health.stuck;
     if (bad >= MIN_BAD && bad / total >= BAD_SHARE) {
-      const codes = topCodes(health.failedByCode);
+      const top = topCodes(health.failedByCode);
       findings.push({
         alertKey: "health:failure_rate",
         line: `• ${label} память: ${bad} из ${total} запусков с ошибкой за ${window}` +
-          (codes ? `. Чаще всего: ${codes}` : ""),
+          (top.length ? `. Чаще всего: ${top.map(([code, count]) => `${meaningOf(code)} — ${count}`).join("; ")}` : ""),
+        ...(top.length ? { codes: `${name}: ${top.map(([code, count]) => `${code} (${count})`).join(", ")}` } : {}),
       });
     }
   }
@@ -123,9 +133,17 @@ export function evaluateMemoryV3Health(snapshotValue: unknown): MemoryV3HealthFi
   return findings;
 }
 
-const HEADERS: Record<MemoryV3HealthAlertKey, string> = {
-  "health:failure_rate": "⚠️ StaySEE: память V3 часто ошибается",
-  "health:silent": "⚠️ StaySEE: память V3 молчит",
+const ALERTS: Record<MemoryV3HealthAlertKey, Pick<OwnerAlertParts, "title" | "effect" | "action">> = {
+  "health:failure_rate": {
+    title: "память часто ошибается",
+    effect: "Стейси отвечает, но часть нового о людях не запоминается.",
+    action: "Проверьте баланс в кабинете Cloud.ru. Если деньги есть, перешлите это сообщение разработчику.",
+  },
+  "health:silent": {
+    title: "память молчит",
+    effect: "Стейси отвечает, но новое из бесед не запоминается.",
+    action: "Перешлите это сообщение разработчику.",
+  },
 };
 
 // The health function runs without a signed-in user (a scheduler calls it), so
@@ -165,7 +183,7 @@ export async function runMemoryV3HealthCheck(
   deps: MemoryV3HealthDeps,
 ): Promise<{ findings: string[]; alertsSent: string[] }> {
   if (deps.test === true) {
-    await deps.sendTelegram(`✅ StaySEE: проверка связи с оповещениями памяти V3. Если ты видишь это сообщение, сигналы доходят.\nВремя: ${deps.now().toISOString()}`);
+    await deps.sendTelegram(`✅ StaySee: проверка связи, оповещения доходят\n\nЕсли вы это читаете, сообщения об ошибках приходят. Делать ничего не нужно.\n\nВремя: ${moscowTime(deps.now())}`);
     return { findings: [], alertsSent: ["test"] };
   }
   const findings = evaluateMemoryV3Health(await deps.loadSnapshot());
@@ -175,11 +193,13 @@ export async function runMemoryV3HealthCheck(
   const alertsSent: string[] = [];
   for (const key of keys) {
     if (!(await deps.reserveAlertKey(key))) continue;
-    const text = [
-      HEADERS[key],
-      ...findings.filter((finding) => finding.alertKey === key).map((finding) => finding.line),
-      `Время: ${deps.now().toISOString()}`,
-    ].join("\n");
+    const mine = findings.filter((finding) => finding.alertKey === key);
+    const codes = mine.map((finding) => finding.codes).filter(Boolean).join("; ");
+    const text = composeOwnerAlert({
+      ...ALERTS[key],
+      happened: mine.map((finding) => finding.line).join("\n"),
+      marks: `память V3, проверка раз в час, ${key}${codes ? `; ${codes}` : ""}`,
+    }, deps.now());
     await deps.sendTelegram(text);
     alertsSent.push(key);
   }
