@@ -146,6 +146,7 @@ assert(!canMarkMessage({ id: 'abc', sender: 'user', content: 'вопрос' }), 
 assert(!canMarkMessage({ id: 'stream-1', sender: 'ai', content: 'пишется' }), 'not an answer that is still being written');
 assert(!canMarkMessage({ id: 'temp-1', sender: 'ai', content: 'ещё не сохранено' }), 'not an answer that is not saved yet');
 assert(!canMarkMessage({ id: 'abc', sender: 'ai', content: '' }), 'not an empty one');
+assert(!canMarkMessage({ id: 'greeting', sender: 'ai', content: 'приветствие' }), 'not the greeting of an empty room: it is not saved');
 
 // ── the app does not know the gender of the person: no past-tense verb that has one ────────────────────
 // (A thumb down once answered «Спасибо, что сказала»: the person may be a man, and a form that assumes a gender is wrong for them.)
