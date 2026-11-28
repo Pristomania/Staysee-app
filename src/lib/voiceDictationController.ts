@@ -18,6 +18,8 @@ export interface VoiceDictationController {
   subscribe(listener: () => void): () => void;
   start(baseDraft: string): Promise<void>;
   stop(): void;
+  /** Throws the session away: nothing it still has to say reaches the screen. */
+  cancel(): void;
   clearError(): void;
   dispose(): void;
 }
@@ -209,6 +211,16 @@ export function createVoiceDictationController(options: {
       stopRequested = true;
       publish({ phase: 'stopping', level: 0 });
       session?.stop();
+    },
+    cancel() {
+      if (disposed || snapshot.phase === 'idle') return;
+      sessionToken += 1;
+      clearTimer();
+      session?.dispose();
+      session = null;
+      startPromise = null;
+      stopRequested = false;
+      publish({ phase: 'idle', previewDraft: '', finalText: '', interimText: '', level: 0, prepareProgress: null, errorCode: null });
     },
     clearError() {
       if (disposed || snapshot.phase !== 'error') return;

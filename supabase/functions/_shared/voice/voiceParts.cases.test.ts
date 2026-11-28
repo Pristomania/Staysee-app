@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { wavSeconds } from "./wav.ts";
-import { speechTextOf, splitForSpeech } from "./speechText.ts";
+import { halveForSpeech, speechTextOf, splitForSpeech } from "./speechText.ts";
 import { dictationCostUsd, speechCostUsd } from "./pricing.ts";
 import { type ByteStream, openWebSocket } from "./webSocket.ts";
 import { CloudruVoiceError, speakPart, transcribeRussian } from "./cloudruVoice.ts";
@@ -54,22 +54,32 @@ describe("the text that is read aloud", () => {
     assert.equal(speechTextOf(" 🌿 ** "), "");
   });
 
-  it("is cut into parts at the end of sentences, losing nothing", () => {
-    const text = Array.from({ length: 40 }, (_, i) => `Предложение номер ${i}.`).join(" ");
-    const parts = splitForSpeech(text, 200);
-    assert.ok(parts.length > 3);
-    for (const part of parts) {
-      assert.ok(part.length <= 200, String(part.length));
-      assert.match(part, /\.$/u);
-    }
-    assert.equal(parts.join(" "), text);
+  // Cloud.ru refused some groups of sentences that it read one by one (28.11.2026), so each sentence goes by itself.
+  it("is cut into sentences and lines, losing nothing", () => {
+    assert.deepEqual(
+      splitForSpeech("Первое предложение. Второе? Третье…\nСтрока без точки\n\n1 июня ты написала: «тревога». Да!"),
+      ["Первое предложение.", "Второе?", "Третье…", "Строка без точки", "1 июня ты написала: «тревога».", "Да!"],
+    );
+    assert.deepEqual(splitForSpeech("Было 3.5 часа, потом всё."), ["Было 3.5 часа, потом всё."]);
   });
 
-  it("cuts a very long sentence at a space, and a very long word anywhere", () => {
+  it("does not send a part with nothing to pronounce", () => {
+    assert.deepEqual(splitForSpeech("Да. — … ."), ["Да."]);
+    assert.deepEqual(splitForSpeech(""), []);
+  });
+
+  it("cuts a very long sentence at a comma, else a space, and a very long word anywhere", () => {
+    assert.deepEqual(splitForSpeech(`${"а".repeat(60)}, ${"б".repeat(60)} ${"в".repeat(30)}.`, 100), [`${"а".repeat(60)},`, `${"б".repeat(60)} ${"в".repeat(30)}.`]);
     const parts = splitForSpeech(`${"слово ".repeat(50)}${"я".repeat(450)}`.trim(), 100);
     assert.ok(parts.every((part) => part.length <= 100 && part.length > 0));
     assert.equal(parts.join("").replace(/\s/gu, ""), `${"слово".repeat(50)}${"я".repeat(450)}`);
-    assert.deepEqual(splitForSpeech("", 100), []);
+  });
+
+  it("halves a part for another try, and leaves a short one whole", () => {
+    assert.deepEqual(halveForSpeech("Это первая половина фразы, а это уже вторая половина фразы."), ["Это первая половина фразы,", "а это уже вторая половина фразы."]);
+    assert.deepEqual(halveForSpeech("слово слово слово слово слово слово"), ["слово слово слово", "слово слово слово"]);
+    assert.equal(halveForSpeech("Короткая фраза."), null);
+    assert.equal(halveForSpeech("я".repeat(80)), null);
   });
 });
 

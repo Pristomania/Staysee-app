@@ -17,7 +17,7 @@ import {
   speakPart,
   transcribeRussian,
 } from "../_shared/voice/cloudruVoice.ts";
-import { handleVoice, type VoiceAllowance, type VoiceDeps } from "../_shared/voice/service.ts";
+import { handleVoice, type VoiceAllowance, type VoiceDeps, voiceSwitchedOn } from "../_shared/voice/service.ts";
 import { openTlsStream } from "../_shared/voice/tlsStream.ts";
 import { openWebSocket } from "../_shared/voice/webSocket.ts";
 
@@ -52,6 +52,7 @@ const deps: VoiceDeps = {
     });
     return verified.ok ? { userId: verified.userId, token: verified.authToken } : null;
   },
+  switchedOn: (userId) => voiceSwitchedOn(Deno.env.get("STAYSEE_VOICE_ACCOUNTS"), userId),
   async allowance(userId) {
     const { data, error } = await makeServiceClient().rpc("voice_allowance", { p_user_id: userId });
     if (error || !data) {

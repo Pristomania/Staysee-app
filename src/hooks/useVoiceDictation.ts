@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { createLocalVoiceDictationAdapter } from '../lib/localVoiceDictation';
+import { browserLocalVoicePlatform, createLocalVoiceDictationAdapter } from '../lib/localVoiceDictation';
+import { createCloudDictationAdapter, createHybridDictationAdapter } from '../lib/voice/cloudDictation';
 import {
   createVoiceDictationController,
   type VoiceDictationController,
@@ -13,17 +14,41 @@ import {
   rememberVoiceDownloadConsent,
 } from '../lib/voiceDownloadConsent';
 
+/** The dictation recognised on the server, when the person may use it (useCloudVoice). */
+export interface ServerDictation {
+  useCloud(): boolean;
+  maxSeconds(): number;
+  transcribe(wav: Uint8Array, signal: AbortSignal): Promise<string>;
+  onFailure(): void;
+}
+
 export function useVoiceDictation(options: {
   disabled: boolean;
   draft: string;
   onDraftChange(value: string): void;
   conversationId: string | null;
+  server: ServerDictation;
 }) {
-  const { disabled, draft, onDraftChange, conversationId } = options;
+  const { disabled, draft, onDraftChange, conversationId, server } = options;
+  // The adapters are made once; they read the newest server functions through this.
+  const serverRef = useRef(server);
+  serverRef.current = server;
+  /** Whether the session under way (or the last one) is recognised on the server. */
+  const [onServer, setOnServer] = useState(false);
+  const onServerRef = useRef(false);
   const controllerRef = useRef<VoiceDictationController | null>(null);
   if (!controllerRef.current) {
     controllerRef.current = createVoiceDictationController({
-      adapter: createLocalVoiceDictationAdapter(),
+      adapter: createHybridDictationAdapter({
+        device: createLocalVoiceDictationAdapter(),
+        cloud: createCloudDictationAdapter({
+          platform: browserLocalVoicePlatform(),
+          maxSeconds: () => serverRef.current.maxSeconds(),
+          transcribe: (wav, signal) => serverRef.current.transcribe(wav, signal),
+          onFailure: () => serverRef.current.onFailure(),
+        }),
+        useCloud: () => serverRef.current.useCloud(),
+      }),
     });
   }
   const controller = controllerRef.current;
@@ -69,7 +94,11 @@ export function useVoiceDictation(options: {
     if (disabled) controller.stop();
   }, [controller, disabled]);
 
-  useEffect(() => () => controller.stop(), [controller, conversationId]);
+  // Leaving a conversation: a recording for the server is thrown away, or its words would arrive in the next one.
+  useEffect(() => () => {
+    if (onServerRef.current) controller.cancel();
+    else controller.stop();
+  }, [controller, conversationId]);
   useEffect(() => {
     disposer.mount();
     return () => disposer.unmount();
@@ -85,6 +114,8 @@ export function useVoiceDictation(options: {
 
   const start = useCallback(async () => {
     controller.clearError();
+    onServerRef.current = serverRef.current.useCloud();
+    setOnServer(onServerRef.current);
     await controller.start(draft);
   }, [controller, draft]);
 
@@ -95,6 +126,7 @@ export function useVoiceDictation(options: {
 
   return {
     snapshot,
+    onServer,
     start,
     stop: controller.stop,
     clearError: controller.clearError,
