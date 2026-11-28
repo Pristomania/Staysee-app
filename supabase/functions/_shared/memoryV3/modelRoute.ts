@@ -6,8 +6,8 @@
  *
  *   1. the request is sent to Cloud.ru (the main host) with the model of the profile; the answer is returned in the shape the adapters expect;
  *   2. when Cloud.ru refuses (401, 402, 403: the key or an empty balance), does not answer (a timeout, a server error, 429) or answers with
- *      something that is not a chat answer, the same request is sent to OpenRouter (the reserve balance), through the private route the
- *      adapter already carries (no collection of data, zero retention);
+ *      something that is not a chat answer, the run fails. The same request goes to a reserve (written for OpenRouter and its private route)
+ *      only if the caller sets one up; the app sets none up (28.11.2026: the way through OpenRouter is closed);
  *   3. after a refusal Cloud.ru is left alone for a few minutes (searchProviders.ts: one pause for the search and the memory).
  *
  * The adapters, their schemas, the validators of the contract and the reducers are not touched: the model changes, nothing else.
@@ -148,10 +148,10 @@ export function toOpenRouterShape(
 export interface MemoryRoutedFetchOptions {
   profile: MemoryModelProfile;
   cloudru?: { apiKey: string; fetchImpl?: typeof fetch; baseUrl?: string; timeoutMs?: number };
-  /** The reserve. Its key is the one the adapter sends; the headers are the ones OpenRouter wants (referer, title). */
+  /** A reserve. Its key is the one the adapter sends. Not set: nothing is sent anywhere but Cloud.ru. */
   openrouter?: { fetchImpl?: typeof fetch };
   now?: () => number;
-  /** Called when the reserve was used instead of Cloud.ru (the chat raises the alert; it never breaks the memory). */
+  /** Called when Cloud.ru did not do the job (the chat raises the alert; it never breaks the memory). */
   onSwitch?: (info: { reason: SwitchReason; refusedStatus?: 401 | 402 | 403 }) => void | Promise<void>;
 }
 
@@ -159,8 +159,8 @@ export function createMemoryV3RoutedFetch(options: MemoryRoutedFetchOptions): ty
   const { profile } = options;
   const now = options.now ?? (() => Date.now());
 
+  const noAnswer = (status?: number) => new Response(JSON.stringify({ error: "model_unavailable" }), { status: status ?? 503 });
   const toReserve = async (url: string, init: RequestInit, body: JsonRecord, extractor: boolean, reason: SwitchReason, refused?: 401 | 402 | 403) => {
-    const sendFetch = options.openrouter?.fetchImpl ?? globalThis.fetch.bind(globalThis);
     const reserveBody = {
       ...body,
       model: profile.openrouter.model,
@@ -172,7 +172,8 @@ export function createMemoryV3RoutedFetch(options: MemoryRoutedFetchOptions): ty
     } catch (e) {
       console.warn("[memoryV3:route] switch handler failed:", e instanceof Error ? e.message : "unknown");
     }
-    return await sendFetch(url, { ...init, body: JSON.stringify(reserveBody) });
+    if (!options.openrouter) return noAnswer(refused);
+    return await (options.openrouter.fetchImpl ?? globalThis.fetch.bind(globalThis))(url, { ...init, body: JSON.stringify(reserveBody) });
   };
 
   return (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
@@ -182,8 +183,9 @@ export function createMemoryV3RoutedFetch(options: MemoryRoutedFetchOptions): ty
     try {
       body = JSON.parse(String(requestInit.body)) as JsonRecord;
     } catch {
-      // Not a request of the adapters: sent as it is.
-      return await (options.openrouter?.fetchImpl ?? globalThis.fetch.bind(globalThis))(url, requestInit);
+      // Not a request of the adapters: sent as it is to a reserve, if there is one.
+      if (!options.openrouter) return noAnswer();
+      return await (options.openrouter.fetchImpl ?? globalThis.fetch.bind(globalThis))(url, requestInit);
     }
     const extractor = isExtractorRequest(body);
 

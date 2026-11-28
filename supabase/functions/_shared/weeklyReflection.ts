@@ -3,7 +3,7 @@
  */
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { OPENROUTER_PRIVATE_ROUTE } from "./openRouterPrivateRoute.ts";
+import { buildChatModelParameters } from "./chatModelParameters.ts";
 import { makeServiceClient } from "./cost.ts";
 import { normalizeMessageRole } from "./messageRole.ts";
 
@@ -275,7 +275,9 @@ export async function generateWeeklyReflectionText(
     model: string;
     apiKey: string;
     extraHeaders?: Record<string, string>;
-  }
+  },
+  /** Every answered call is paid for, also one whose text is thrown away. */
+  onUsage?: (usage: { promptTokens: number; completionTokens: number; totalTokens: number }) => void,
 ): Promise<{ text: string; generated: boolean }> {
   const transcript = await fetchWeekTranscript(supabase, meta.conversationId);
   const confirmedMemory = await fetchConfirmedMemoryForConversation(meta.conversationId);
@@ -314,14 +316,12 @@ export async function generateWeeklyReflectionText(
         model: model.model,
         messages: [{ role: "user", content: prompt }],
         max_tokens: 520,
-        temperature: 0.45,
-        // Without this, a reasoning-capable model can spend nearly the
-        // whole completion budget on invisible "thinking" tokens, leaving
-        // only a few tokens for the actual visible answer -- confirmed live:
-        // 498 of 520 tokens went to reasoning, and the real text came back
-        // cut off mid-sentence while still passing the length check below.
-        reasoning: { effort: "low" },
-        provider: OPENROUTER_PRIVATE_ROUTE,
+        // The temperature and the thinking switched off: a reasoning-capable
+        // model can spend nearly the whole completion budget on invisible
+        // "thinking" tokens, leaving only a few tokens for the visible answer
+        // -- seen live: 498 of 520 tokens went to reasoning, and the text came
+        // back cut off mid-sentence while still passing the length check below.
+        ...buildChatModelParameters(model.model, 0.45),
       }),
     });
 
@@ -331,6 +331,9 @@ export async function generateWeeklyReflectionText(
     }
 
     const data = await res.json();
+    const promptTokens = Number(data.usage?.prompt_tokens) || 0;
+    const completionTokens = Number(data.usage?.completion_tokens) || 0;
+    onUsage?.({ promptTokens, completionTokens, totalTokens: Number(data.usage?.total_tokens) || promptTokens + completionTokens });
     const out = (data.choices?.[0]?.message?.content ?? "").trim();
     if (out.length < 40) throw new Error("model_empty");
 

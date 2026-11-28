@@ -74,7 +74,7 @@ describe("the model of the background memory (22.11.2026: gpt-oss-120b of the ow
     assert.ok(onReserve > 0.0001 && onReserve < 0.0003, String(onReserve));
   });
 
-  it("a calm alert says that the memory goes on through OpenRouter and that the money is to be put on Cloud.ru", async () => {
+  it("a calm alert says that the memory waits until Cloud.ru takes requests again, and that the money is to be put there", async () => {
     const sent: string[] = [];
     const delivered = await sendProviderAlertSafely("memory_switched", {
       botToken: "123456789:ABCdefGHIjklMNOpqrsTUVwxyz0123456789",
@@ -84,15 +84,15 @@ describe("the model of the background memory (22.11.2026: gpt-oss-120b of the ow
     });
     assert.equal(delivered, true);
     assert.match(sent[0], /фоновой памяти/);
-    assert.match(sent[0], /OpenRouter/);
+    assert.doesNotMatch(sent[0], /OpenRouter/);
     assert.match(sent[0], /Пополните Cloud\.ru/);
   });
 });
 
 describe("the chat asks the memory models through the route", () => {
-  it("the four adapters of the two pipelines use their own route; the old shadow adapter is left alone", () => {
+  it("every adapter of the memory asks through the route of its pipeline, the old shadow one too", () => {
     assert.equal((chat.match(/fetchImpl: memoryRoutedFetch\("dialogue"\)/g) ?? []).length, 2, "the extractor and the reconciler of the dialogue memory");
-    assert.equal((chat.match(/fetchImpl: memoryRoutedFetch\("lifecycle"\)/g) ?? []).length, 2, "the extractor and the reconciler of the lifecycle memory");
+    assert.equal((chat.match(/fetchImpl: memoryRoutedFetch\("lifecycle"\)/g) ?? []).length, 3, "the extractor and the reconciler of the lifecycle memory, and the old shadow run");
     const dialogueAt = chat.indexOf("runMemoryV3DialogueShadow({");
     const lifecycleAt = chat.indexOf("runMemoryV3LifecycleShadow({");
     const legacyAt = chat.indexOf("runMemoryV3Shadow({");
@@ -101,7 +101,7 @@ describe("the chat asks the memory models through the route", () => {
     assert.doesNotMatch(chat.slice(dialogueAt, lifecycleAt), /memoryRoutedFetch\("lifecycle"\)/);
     assert.match(chat.slice(lifecycleAt, legacyAt), /memoryRoutedFetch\("lifecycle"\)/);
     assert.doesNotMatch(chat.slice(lifecycleAt, legacyAt), /memoryRoutedFetch\("dialogue"\)/);
-    assert.match(chat.slice(legacyAt, legacyAt + 600), /fetchImpl: globalThis\.fetch\.bind\(globalThis\)/);
+    assert.match(chat.slice(legacyAt, legacyAt + 600), /fetchImpl: memoryRoutedFetch\("lifecycle"\)/);
   });
 
   it("the route has the Cloud.ru key from the same secret as the rest, and tells the owner of a refusal (never of a plain timeout)", () => {

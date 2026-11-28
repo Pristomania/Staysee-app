@@ -96,7 +96,7 @@ describe("staysee-chat lifecycle shadow composition", () => {
     const block = text.slice(start, end);
     assert.match(block, /Deno\.env\.get\("STAYSEE_MEMORY_V3_MODE"\)/);
     assert.match(block, /Deno\.env\.get\("STAYSEE_MEMORY_V3_SHADOW_USER_ID"\)/);
-    assert.match(block, /Deno\.env\.get\("OPENROUTER_API_KEY"\)/);
+    assert.match(block, /Deno\.env\.get\(CLOUDRU_API_KEY_ENV\)/);
     assert.match(block, /loadMessages:\s*createMemoryV3MessageLoader\(svc\)/);
     assert.match(block, /store:\s*createMemoryV3LifecycleStore\(svc\)/);
     assert.match(block, /extractorAdapterFactory:[\s\S]*createMemoryV3OpenRouterAdapter/);

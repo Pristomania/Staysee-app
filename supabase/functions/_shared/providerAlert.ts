@@ -18,9 +18,6 @@ const TOP_UP_BACK = "Пополните Cloud.ru: приложение само 
 const BALANCE_THEN_KEY =
   "Сначала проверьте баланс в кабинете Cloud.ru: при пустом балансе приходит такой же отказ. Если деньги есть, перешлите это сообщение разработчику: ключ на сервере временный, примерно до 26.12.2026.";
 const REFUSED_MARKS = "ответ 401 или 403 (пустой баланс даёт 403 «Project not found»), настройка CLOUDRU_API_KEY";
-// OpenRouter refuses the server in Russia («Access denied by security policy», seen 28.11.2026), so a switch to it is only
-// an attempt: the request leaves Russia and nothing comes back.
-const RESERVE_CLOSED = "С нашего сервера в России OpenRouter сейчас не отвечает, поэтому";
 
 const PARTS: Record<ProviderAlertKind, OwnerAlertParts> = {
   balance_empty: {
@@ -60,20 +57,20 @@ const PARTS: Record<ProviderAlertKind, OwnerAlertParts> = {
     action: TOP_UP_BACK,
     marks: "ответ 402 или 403, поиск «вспомни», запас OpenRouter",
   },
-  // The next two are sent at the moment of the switch, before the reserve has answered.
+  // There is no reserve (28.11.2026): the work waits until Cloud.ru takes requests again.
   memory_switched: {
-    title: "память может не записываться, Cloud.ru не принимает запросы",
-    happened: "Cloud.ru не принял запрос фоновой памяти (чаще всего закончились деньги). Приложение пробует запасной путь через OpenRouter.",
-    effect: `${RESERVE_CLOSED} новое о людях, скорее всего, не запоминается. При этой попытке слова из переписки уходят за пределы России.`,
+    title: "память не записывается, Cloud.ru не принимает запросы",
+    happened: "Cloud.ru не принял запрос фоновой памяти (чаще всего закончились деньги).",
+    effect: "Новое о людях не запоминается, пока Cloud.ru не заработает.",
     action: TOP_UP_BACK,
-    marks: "ответ 402 или 403, фоновая память, запас OpenRouter",
+    marks: "ответ 402 или 403, фоновая память",
   },
   aux_switched: {
-    title: "картинки могут не читаться, Cloud.ru не принимает запросы",
-    happened: "Cloud.ru не принял запрос для описания картинок и сжатия длинных сообщений (чаще всего закончились деньги). Приложение пробует запасной путь: Gemini через OpenRouter, то есть вне Cloud.ru.",
-    effect: `${RESERVE_CLOSED} картинки, скорее всего, не читаются, а длинные сообщения не сжимаются. При этой попытке они уходят за пределы России.`,
+    title: "картинки не читаются, Cloud.ru не принимает запросы",
+    happened: "Cloud.ru не принял запрос для описания картинок и сжатия длинных сообщений (чаще всего закончились деньги).",
+    effect: "Картинки не читаются, а длинные сообщения не сжимаются, пока Cloud.ru не заработает.",
     action: TOP_UP_BACK,
-    marks: "ответ 402 или 403, картинки и сжатие, запас OpenRouter",
+    marks: "ответ 402 или 403, картинки и сжатие",
   },
   voice_refused: {
     title: "Cloud.ru не принимает запросы голоса",

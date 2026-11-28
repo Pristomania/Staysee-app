@@ -71,7 +71,8 @@ export interface EmbeddingApiConfig {
 /** The hosts a server has, from the keys it has; undefined when it has none (then there is no search by meaning). */
 export function embeddingAccess(keys: {
   cloudruKey: string | undefined;
-  openrouterKey: string | undefined;
+  /** A reserve; the app gives none (28.11.2026). */
+  openrouterKey?: string | undefined;
   openrouterHeaders?: Record<string, string>;
 }): Pick<EmbeddingApiConfig, "apiKey" | "extraHeaders" | "cloudru"> | undefined {
   if (!keys.cloudruKey && !keys.openrouterKey) return undefined;

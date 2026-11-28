@@ -321,17 +321,14 @@ describe("which alert the search raises", () => {
 describe("the chat and the guards", () => {
   const chat = read("../staysee-chat/index.ts");
 
-  it("the chat asks the small model with the reserve, hands the reranker its reserve and its threshold, and raises the alert by the outcome", () => {
-    assert.match(chat, /askRecallGateWithFallback\(message, \{ cloudru: cloudruKey \? \{ apiKey: cloudruKey \} : undefined, openrouter: openrouterAccess \}\)/);
-    assert.match(chat, /rerankFallback: openrouterAccess/);
-    assert.match(chat, /rerankFallbackThreshold: resolveFallbackRerankThreshold\(Deno\.env\.get\("STAYSEE_RERANK_THRESHOLD_FALLBACK"\)\)/);
+  it("the chat asks the small model of Cloud.ru alone (no reserve since 28.11.2026) and raises the alert by the outcome", () => {
+    assert.match(chat, /askRecallGateWithFallback\(message, \{ cloudru: cloudruKey \? \{ apiKey: cloudruKey \} : undefined \}\)/);
+    assert.doesNotMatch(chat, /rerankFallback|openrouterAccess/);
     assert.match(chat, /onRerankOutcome: async \(outcome\) => \{[\s\S]*searchAlertKind\(/);
     assert.match(chat, /const kind = searchAlertKind\(\{\s*served: recallGate\.decision !== null \|\| !recallGate\.failure/);
   });
 
-  it("the spend of the reserve is in the cost log with the cost the host states, under its own names", () => {
-    assert.match(chat, /model: onReserve \? `\$\{RECALL_GATE_MODEL\}@openrouter` : RECALL_GATE_MODEL/);
-    assert.match(chat, /model: FALLBACK_RERANK_MODEL,[\s\S]{0,500}callKind: "recall_rerank"/);
+  it("a reserve set up some day would be paid under a price the cost log knows", () => {
     assert.match(read("./openRouterPricing.ts"), /"qwen\/qwen3-reranker-8b": \{ inputPer1M: 0\.2/);
   });
 

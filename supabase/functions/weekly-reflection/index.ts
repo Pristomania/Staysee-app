@@ -1,11 +1,16 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { checkConversationAccess } from "../_shared/conversationAccess.ts";
-import { checkRateLimit, CALM_ERRORS } from "../_shared/cost.ts";
-import { resolveApprovedUtilityModel } from "../_shared/approvedModels.ts";
+import { checkRateLimit, CALM_ERRORS, makeServiceClient } from "../_shared/cost.ts";
+import { APPROVED_MODEL_DEEPSEEK_V4_PRO_CLOUDRU } from "../_shared/approvedModels.ts";
+import { CLOUDRU_API_KEY_ENV, CLOUDRU_BASE_URL } from "../_shared/modelHost.ts";
+import { buildUsageLogRow, logOpenRouterUsage } from "../_shared/usageAnalytics.ts";
 import { generateWeeklyReflectionText } from "../_shared/weeklyReflection.ts";
 import { resolveVerifiedChatUser } from "../_shared/authUser.ts";
 import { isFeatureAvailable } from "../_shared/plans.ts";
+
+/** The function runtime keeps the work given to it going after the response has left. */
+declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -13,7 +18,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
-const REFLECTION_MODEL = resolveApprovedUtilityModel("STAYSEE_REFLECTION_MODEL").primary;
+/** The model of the replies, on Cloud.ru: the reflection is read by the person like a reply. */
+const REFLECTION_MODEL = APPROVED_MODEL_DEEPSEEK_V4_PRO_CLOUDRU;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -118,7 +124,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    const apiKey = Deno.env.get("OPENROUTER_API_KEY") ?? "";
     const { text, generated } = await generateWeeklyReflectionText(
       userSupabase,
       {
@@ -126,13 +131,23 @@ Deno.serve(async (req) => {
         conversationTitle: conv.title ?? null,
       },
       {
-        baseUrl: "https://openrouter.ai/api/v1",
+        baseUrl: CLOUDRU_BASE_URL,
         model: REFLECTION_MODEL,
-        apiKey,
-        extraHeaders: {
-          "HTTP-Referer": "https://staysee.app",
-          "X-Title": "StaySee Weekly Reflection",
-        },
+        apiKey: Deno.env.get(CLOUDRU_API_KEY_ENV) ?? "",
+      },
+      // The owner's rule: every paid call is written down.
+      (usage) => {
+        EdgeRuntime.waitUntil(logOpenRouterUsage(makeServiceClient(), buildUsageLogRow({
+          userId,
+          conversationId,
+          model: REFLECTION_MODEL,
+          promptTokens: usage.promptTokens,
+          completionTokens: usage.completionTokens,
+          usage: { total_tokens: usage.totalTokens },
+          memoryTokens: 0,
+          summaryTokens: 0,
+          callKind: "weekly_reflection",
+        })));
       },
     );
 

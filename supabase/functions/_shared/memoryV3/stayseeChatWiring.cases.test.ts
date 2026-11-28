@@ -168,8 +168,8 @@ describe("staysee-chat Memory V3 source wiring", () => {
     assert.equal((source.match(/rawMode: memoryV3Mode/g) ?? []).length, 2);
     assert.doesNotMatch(source, /rawMode: Deno\.env\.get\("STAYSEE_MEMORY_V3_MODE"\)/);
     assert.match(source, /rawAllowedUserId: Deno\.env\.get\("STAYSEE_MEMORY_V3_SHADOW_USER_ID"\)/);
-    assert.match(source, /apiKey: Deno\.env\.get\("OPENROUTER_API_KEY"\)/);
-    assert.match(source, /fetchImpl: globalThis\.fetch\.bind\(globalThis\)/);
+    assert.match(source, /apiKey: Deno\.env\.get\(CLOUDRU_API_KEY_ENV\)/);
+    assert.match(source, /fetchImpl: memoryRoutedFetch\("lifecycle"\)/);
   });
 
   it("does not feed shadow output into current memory, summary, audit, or HTTP response", () => {

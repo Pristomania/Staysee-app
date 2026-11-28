@@ -7,7 +7,6 @@ import {
   searchConversationArchive,
 } from "../_shared/conversationRetrieval.ts";
 import { RECALL_GATE_MODEL, askRecallGateWithFallback, resolveRecallGateMode } from "../_shared/recallGate.ts";
-import { FALLBACK_RERANK_MODEL, resolveFallbackRerankThreshold } from "../_shared/searchProviders.ts";
 import { RERANK_MODEL, resolveRerankThreshold } from "../_shared/reranker.ts";
 import { ensureConversationEmbeddings } from "../_shared/messageEmbeddings.ts";
 import { logEmbeddingUsage } from "../_shared/embeddingUsage.ts";
@@ -209,9 +208,8 @@ const corsHeaders = {
 };
 
 /**
- * The background memory asks Cloud.ru (gpt-oss-120b, a model of its own placement) and, when Cloud.ru refuses or does not answer,
- * DeepSeek V4.1 Flash on OpenRouter through the private route; see _shared/memoryV3/modelRoute.ts. A refusal (the balance) is told to the
- * owner once in half an hour.
+ * The background memory asks Cloud.ru (gpt-oss-120b, a model of its own placement) and nothing else: when Cloud.ru refuses or does not
+ * answer, the run fails; see _shared/memoryV3/modelRoute.ts. A refusal (the balance) is told to the owner once in half an hour.
  */
 function memoryRoutedFetch(pipeline: MemoryPipeline): typeof fetch {
   const cloudruKey = Deno.env.get(CLOUDRU_API_KEY_ENV);
@@ -226,7 +224,7 @@ function memoryRoutedFetch(pipeline: MemoryPipeline): typeof fetch {
 
 /**
  * The description of pictures and the short version of long messages ask Cloud.ru (Qwen3.6-35B-A3B, a model of its own placement that sees
- * pictures) and, when Cloud.ru refuses or does not answer, Gemini on OpenRouter as before; see _shared/cloudruFirstRoute.ts. A refusal (the
+ * pictures) and nothing else: when Cloud.ru refuses or does not answer, they are not made; see _shared/cloudruFirstRoute.ts. A refusal (the
  * balance) is told to the owner once in half an hour.
  */
 function auxRoutedFetch(kind: AuxKind): typeof fetch {
@@ -849,7 +847,7 @@ Deno.serve(async (req: Request) => {
       const described = await describeImages(
         turnImages,
         createImageDescriber({
-          apiKey: Deno.env.get("OPENROUTER_API_KEY"),
+          apiKey: Deno.env.get(CLOUDRU_API_KEY_ENV),
           fetchImpl: auxRoutedFetch("image"),
           model: imageModel,
           onFailure: (code, usage, answeredBy) => {
@@ -927,12 +925,8 @@ Deno.serve(async (req: Request) => {
 
     const tierCfg = TIER_CONFIG[userTier];
     const gapTier = classifyTimeGap(timeGap);
-    // The vectors of the search by meaning: Cloud.ru first, OpenRouter as the reserve, whatever model writes the replies.
-    const embedKeys = embeddingAccess({
-      cloudruKey: Deno.env.get(CLOUDRU_API_KEY_ENV),
-      openrouterKey: Deno.env.get(PROVIDERS.openrouter.envKey),
-      openrouterHeaders: PROVIDERS.openrouter.extraHeaders,
-    });
+    // The vectors of the search by meaning: Cloud.ru, whatever model writes the replies.
+    const embedKeys = embeddingAccess({ cloudruKey: Deno.env.get(CLOUDRU_API_KEY_ENV) });
     const embedAccess = embedKeys && {
       ...embedKeys,
       // A refusal of Cloud.ru is told to the owner, as for the rest of the search.
@@ -969,16 +963,13 @@ Deno.serve(async (req: Request) => {
         // asked only when the message has words of asking to remember), always, off. Without an answer the old rule by words applies.
         const cloudruKey = Deno.env.get(CLOUDRU_API_KEY_ENV) ?? undefined;
         const recallGateMode = resolveRecallGateMode(Deno.env.get("STAYSEE_RECALL_GATE_MODE"));
-        // The reserve: when Cloud.ru refuses (an empty balance answers 403), the same small model and an open reranker are asked of
-        // OpenRouter (the reserve balance), through the private route; see _shared/searchProviders.ts.
-        const openrouterKey = Deno.env.get(PROVIDERS.openrouter.envKey) ?? undefined;
-        const openrouterAccess = openrouterKey ? { apiKey: openrouterKey, extraHeaders: PROVIDERS.openrouter.extraHeaders } : undefined;
+        // No reserve: nothing of a message leaves Cloud.ru (28.11.2026). When it refuses, the old rule by words applies.
         const recallGateWanted =
-          (!!cloudruKey || !!openrouterAccess) &&
+          !!cloudruKey &&
           (recallGateMode === "always" ||
             (recallGateMode === "words" && resolveArchiveRetrievalMode(message) === "full"));
         const recallGatePromise = recallGateWanted
-          ? askRecallGateWithFallback(message, { cloudru: cloudruKey ? { apiKey: cloudruKey } : undefined, openrouter: openrouterAccess })
+          ? askRecallGateWithFallback(message, { cloudru: cloudruKey ? { apiKey: cloudruKey } : undefined })
           : Promise.resolve(null);
 
         const builtPacket = await buildContextPacket({
@@ -997,9 +988,9 @@ Deno.serve(async (req: Request) => {
         if (Deno.env.get("STAYSEE_LONG_MESSAGE_COMPACTION") !== "off") {
           const compactionClient = makeServiceClient();
           const summarizeLongMessage = createLongMessageSummarizer({
-            apiKey: Deno.env.get("OPENROUTER_API_KEY"),
+            apiKey: Deno.env.get(CLOUDRU_API_KEY_ENV),
             fetchImpl: auxRoutedFetch("summary"),
-            // Cloud.ru gets 6 s of it, the reserve the rest.
+            // Cloud.ru gets 6 s of it (cloudruFirstRoute.ts).
             timeoutMs: 18_000,
           });
           packet = {
@@ -1212,15 +1203,13 @@ Deno.serve(async (req: Request) => {
           if (kind) await sendProviderAlertSafely(kind);
         }
         if (recallGate?.usage) {
-          // The reserve is billed by OpenRouter (it states the cost itself); the model is marked so that the spend of the two hosts can be told apart.
-          const onReserve = recallGate.provider === "openrouter";
           EdgeRuntime.waitUntil(logOpenRouterUsage(embedUsageClient, buildUsageLogRow({
             userId,
             conversationId,
-            model: onReserve ? `${RECALL_GATE_MODEL}@openrouter` : RECALL_GATE_MODEL,
+            model: RECALL_GATE_MODEL,
             promptTokens: recallGate.usage.promptTokens,
             completionTokens: recallGate.usage.completionTokens,
-            usage: onReserve && recallGate.usage.costUsd !== undefined ? { cost: recallGate.usage.costUsd } : {},
+            usage: {},
             memoryTokens: 0,
             summaryTokens: 0,
             callKind: "recall_gate",
@@ -1256,24 +1245,6 @@ Deno.serve(async (req: Request) => {
               }
             : undefined,
           rerankThreshold: resolveRerankThreshold(Deno.env.get("STAYSEE_RERANK_THRESHOLD")),
-          rerankFallback: openrouterAccess
-            ? {
-                ...openrouterAccess,
-                onUsage: (usage) =>
-                  logOpenRouterUsage(embedUsageClient, buildUsageLogRow({
-                    userId,
-                    conversationId,
-                    model: FALLBACK_RERANK_MODEL,
-                    promptTokens: usage.totalTokens,
-                    completionTokens: 0,
-                    usage: usage.costUsd !== undefined ? { cost: usage.costUsd } : {},
-                    memoryTokens: 0,
-                    summaryTokens: 0,
-                    callKind: "recall_rerank",
-                  })),
-              }
-            : undefined,
-          rerankFallbackThreshold: resolveFallbackRerankThreshold(Deno.env.get("STAYSEE_RERANK_THRESHOLD_FALLBACK")),
           onRerankOutcome: async (outcome) => {
             const kind = searchAlertKind({ served: outcome.provider !== null, refusedStatus: outcome.refusedStatus, switchedBecause: outcome.switchedBecause });
             if (kind) await sendProviderAlertSafely(kind);
@@ -1890,7 +1861,7 @@ Deno.serve(async (req: Request) => {
                 () => runWithOneConflictRetry(() => runMemoryV3DialogueShadow({
                   userId,
                   conversationId,
-                  apiKey: Deno.env.get("OPENROUTER_API_KEY"),
+                  apiKey: Deno.env.get(CLOUDRU_API_KEY_ENV),
                   loadMessages: createMemoryV3MessageLoader(svc),
                   store: createMemoryV3DialogueStore(svc),
                   extractorAdapterFactory: (apiKey) => withOneTransientRetry(
@@ -1931,7 +1902,7 @@ Deno.serve(async (req: Request) => {
                     rawAllowedUserId: Deno.env.get("STAYSEE_MEMORY_V3_SHADOW_USER_ID"),
                     userId,
                     conversationId,
-                    apiKey: Deno.env.get("OPENROUTER_API_KEY"),
+                    apiKey: Deno.env.get(CLOUDRU_API_KEY_ENV),
                     loadMessages: createMemoryV3MessageLoader(svc),
                     store: createMemoryV3LifecycleStore(svc),
                     extractorAdapterFactory: (apiKey) => withOneTransientRetry(
@@ -1966,12 +1937,12 @@ Deno.serve(async (req: Request) => {
                     rawAllowedUserId: Deno.env.get("STAYSEE_MEMORY_V3_SHADOW_USER_ID"),
                     userId,
                     conversationId,
-                    apiKey: Deno.env.get("OPENROUTER_API_KEY"),
+                    apiKey: Deno.env.get(CLOUDRU_API_KEY_ENV),
                     loadMessages: createMemoryV3MessageLoader(svc),
                     store: createMemoryV3ShadowStore(svc),
                     modelAdapterFactory: (apiKey) => createMemoryV3OpenRouterAdapter({
                       apiKey,
-                      fetchImpl: globalThis.fetch.bind(globalThis),
+                      fetchImpl: memoryRoutedFetch("lifecycle"),
                     }),
                   }),
                   (code) => console.error("[memory-v3-shadow]", code),
