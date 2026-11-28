@@ -84,8 +84,9 @@ async function run() {
     passed.push('обычное уходит сразу');
 
     unlimited = true; await type('ок'); await click('[data-send]');
-    check(!notice() && sent.at(-1) === 'ок', 'на безлимите вопрос');
-    passed.push('без лимита вопроса нет');
+    check(notice() && sent.at(-1) !== 'ок', 'на безлимите нет вопроса');
+    await answer('Отправить'); check(sent.at(-1) === 'ок', 'на безлимите не отправилось');
+    passed.push('на безлимите тоже спрашивает');
 
     unlimited = false; await type('угу'); await click('[data-send]');
     const before = sent.length;

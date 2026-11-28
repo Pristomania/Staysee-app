@@ -20,11 +20,14 @@ describe('the question before a very short message', () => {
     for (const text of ['ладно', 'не знаю', '', '   ']) assert.equal(warns(text), false, text);
   });
 
-  it('does not ask when there is a picture, no limit to spend, nothing left, or an unknown counter', () => {
+  it('does not ask when there is a picture, nothing left, or an unknown counter', () => {
     assert.equal(warns('да', { pictures: 1 }), false);
-    assert.equal(warns('да', { counter: { unlimited: true, available: 100 } }), false);
     assert.equal(warns('да', { counter: { unlimited: false, available: 0 } }), false);
     assert.equal(warns('да', { counter: null }), false);
+  });
+
+  it('asks on an account without a limit too, whatever its own count says', () => {
+    assert.equal(warns('да', { counter: { unlimited: true, available: 0 } }), true);
   });
 
   it('stands between the send button and the sending in the chat', () => {

@@ -352,7 +352,7 @@ export function PrivacyScreen() {
               <>
               <DeleteAction
                 title="Удалить все беседы"
-                description="Все беседы, сообщения и взятые из них факты памяти будут удалены навсегда. Это действие нельзя отменить."
+                description="Все беседы, сообщения и взятые из них факты памяти будут удалены навсегда. Это действие нельзя отменить. Но вы можете скачать все беседы."
                 onDownload={() => (user ? downloadAllConversations(user.id, () => lease?.isCurrent() !== false) : Promise.resolve(false))}
                 doneText="Беседы удалены."
                 state={deleteAllState}

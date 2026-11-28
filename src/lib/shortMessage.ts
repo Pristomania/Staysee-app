@@ -22,8 +22,9 @@ export function warnsAboutShortMessage(input: {
   pictures: number;
   counter: Pick<MessageCounter, 'unlimited' | 'available'> | null | undefined;
 }): boolean {
-  // Nothing to save on an account without a limit, and with nothing left the refusal says so itself.
-  if (input.pictures > 0 || !input.counter || input.counter.unlimited || input.counter.available <= 0) return false;
+  // With nothing left the refusal says so itself. An account without a limit is asked too: the owner wants to see it
+  // on her own accounts, and «Больше не напоминать» takes it away.
+  if (input.pictures > 0 || !input.counter || (!input.counter.unlimited && input.counter.available <= 0)) return false;
   const signs = messageCharacters(input.text);
   return signs > 0 && signs <= SHORT_MESSAGE_SIGNS;
 }
