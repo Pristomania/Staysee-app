@@ -278,6 +278,6 @@ describe("the chat uses the route for both jobs and writes the real model into t
     assert.equal(delivered, true);
     assert.match(sent[0], /описания картинок и сжатия длинных сообщений/);
     assert.match(sent[0], /вне Cloud\.ru/);
-    assert.match(sent[0], /Пополни Cloud\.ru/);
+    assert.match(sent[0], /Пополните Cloud\.ru/);
   });
 });

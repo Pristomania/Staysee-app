@@ -1,4 +1,5 @@
 import { deliverToOwner, ownerAlertMailer, type OwnerMailer } from "../ownerAlert.ts";
+import { composeOwnerAlert, type OwnerAlertParts } from "../ownerAlertText.ts";
 
 export type MemoryV3TelegramAlertPath = "read" | "write";
 
@@ -80,28 +81,55 @@ const WRITE_DIAGNOSTICS = new Set<MemoryV3TelegramAlertDiagnostic>([
  * What each code means, in plain words, so that the alert explains itself. Fixed texts: nothing of a conversation, a person or
  * a message goes into them (the test of this file checks that no identifier reaches the alert).
  */
-const MEANING: Record<MemoryV3TelegramAlertDiagnostic, string> = {
-  load_failed: "память не смогла прочитать сохранённое о человеке (сбой чтения базы).",
-  invalid_shape: "прочитанное из базы оказалось в неожиданном виде и не было использовано.",
-  too_large: "прочитанного оказалось слишком много, и оно не было использовано.",
+export const MEMORY_V3_DIAGNOSTIC_MEANING: Record<MemoryV3TelegramAlertDiagnostic, string> = {
+  load_failed: "память не смогла прочитать сохранённое о человеке (сбой базы)",
+  invalid_shape: "прочитанное из базы оказалось в неожиданном виде и не было использовано",
+  too_large: "прочитанного оказалось слишком много, и оно не было использовано",
   invalid_source:
-    "память не нашла сообщений беседы для чтения или они в неверном виде. Бывает, если ответ был, а сообщения не сохранили (в проверках, которые сообщения не записывают, это ожидаемо).",
-  state_too_large: "накопленное состояние памяти слишком велико, запись остановлена.",
-  extractor_transport_failed: "запрос к модели, которая выбирает факты из беседы, не дошёл (сеть или отказ хоста).",
-  extractor_parse_invalid: "модель выбора фактов ответила так, что ответ нельзя разобрать.",
-  extractor_shape_invalid: "модель выбора фактов вернула данные неверной формы.",
-  extractor_contract_invalid: "модель выбора фактов нарушила договорённый формат.",
-  reconciler_request_too_large: "запрос на сведение фактов получился слишком большим.",
-  reconciler_transport_failed: "запрос к модели, которая сводит факты, не дошёл (сеть или отказ хоста).",
-  reconciler_parse_invalid: "модель сведения фактов ответила так, что ответ нельзя разобрать.",
-  reconciler_shape_invalid: "модель сведения фактов вернула данные неверной формы.",
-  reconciler_contract_invalid: "модель сведения фактов нарушила договорённый формат.",
-  state_conflict: "две записи памяти пересеклись одновременно, вторая не прошла.",
-  state_write_failed: "запись в память не удалась (сбой базы).",
-  reservation_failed: "не удалось занять очередь на запись памяти.",
-  unknown_failure: "неизвестный сбой записи памяти.",
-  forced_skip: "память пропустила одно сообщение, чтобы не застрять на нём.",
+    "память не нашла сообщений беседы для чтения или они в неверном виде (так бывает в проверках, где сообщения не сохраняются)",
+  state_too_large: "накопленного в памяти стало слишком много, запись остановлена",
+  extractor_transport_failed: "запрос к модели, которая выбирает факты из беседы, не дошёл (сеть или отказ Cloud.ru)",
+  extractor_parse_invalid: "модель, выбирающая факты, ответила так, что ответ нельзя разобрать",
+  extractor_shape_invalid: "модель, выбирающая факты, вернула данные не того вида",
+  extractor_contract_invalid: "модель, выбирающая факты, нарушила заданные ей правила ответа",
+  reconciler_request_too_large: "запрос на сверку новых фактов со старыми получился слишком большим",
+  reconciler_transport_failed: "запрос к модели, которая сверяет факты, не дошёл (сеть или отказ Cloud.ru)",
+  reconciler_parse_invalid: "модель, сверяющая факты, ответила так, что ответ нельзя разобрать",
+  reconciler_shape_invalid: "модель, сверяющая факты, вернула данные не того вида",
+  reconciler_contract_invalid: "модель, сверяющая факты, нарушила заданные ей правила ответа",
+  state_conflict: "две записи памяти пересеклись одновременно, вторая не прошла",
+  state_write_failed: "запись в память не удалась (сбой базы)",
+  reservation_failed: "не удалось занять очередь на запись памяти",
+  unknown_failure: "неизвестный сбой записи памяти",
+  forced_skip: "память пропустила одно сообщение, чтобы не застрять на нём",
 };
+
+const ONCE_IS_FINE = "Один раз не страшно. Если повторяется, перешлите это сообщение разработчику.";
+const CHECK_BALANCE =
+  "Если приходит часто или вместе с сообщением про Cloud.ru, проверьте баланс в кабинете Cloud.ru. Деньги есть, а сообщения идут: перешлите это сообщение разработчику.";
+
+function alertParts(path: MemoryV3TelegramAlertPath, code: MemoryV3TelegramAlertDiagnostic): OwnerAlertParts {
+  const meaning = MEMORY_V3_DIAGNOSTIC_MEANING[code];
+  const happened = `${meaning.charAt(0).toUpperCase()}${meaning.slice(1)}.`;
+  const marks = `память V3, path=${path}, code=${code}`;
+  if (code === "forced_skip") {
+    return {
+      title: "память пропустила одно сообщение", happened, marks,
+      effect: "Одно сообщение не попало в память, следующие записываются.", action: ONCE_IS_FINE,
+    };
+  }
+  if (path === "read") {
+    return {
+      title: "память не прочиталась", happened, marks,
+      effect: "Ответ человеку пришёл, но Стейси могла отвечать без части того, что помнит о нём.", action: ONCE_IS_FINE,
+    };
+  }
+  return {
+    title: "память не записала новое из беседы", happened, marks,
+    effect: "Ответ человеку пришёл как обычно, но новое из этой беседы могло не запомниться.",
+    action: code.endsWith("_transport_failed") ? CHECK_BALANCE : ONCE_IS_FINE,
+  };
+}
 
 type ProjectedOptions = {
   botToken: unknown;
@@ -182,13 +210,7 @@ export async function sendMemoryV3TelegramAlertSafely(
   try {
     const reserved = await options.reserveAlertKey(alertKey);
     if (reserved !== true) return;
-    const text = [
-      "⚠️ StaySEE Memory V3",
-      `Path: ${path}`,
-      `Code: ${diagnosticCode}`,
-      `Time: ${new Date().toISOString()}`,
-      `Что это: ${MEANING[diagnosticCode]}`,
-    ].join("\n");
+    const text = composeOwnerAlert(alertParts(path, diagnosticCode), new Date());
     const fetchImpl = options.fetchImpl as MemoryV3TelegramAlertOptions["fetchImpl"];
     const channels: Array<() => Promise<unknown>> = [];
     if (telegram) {

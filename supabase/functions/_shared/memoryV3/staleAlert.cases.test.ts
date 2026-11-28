@@ -46,7 +46,7 @@ describe("Memory V3 stale-conversation Telegram alert", () => {
     const body = JSON.parse(fetchCalls[0].init.body ?? "null");
     assert.deepEqual(Object.keys(body).sort(), ["chat_id", "text"]);
     assert.equal(body.chat_id, CHAT_ID);
-    assert.match(body.text, /StaySEE Memory V3 — тишина/u);
+    assert.match(body.text, /память давно не запускалась/u);
     assert.match(body.text, /по диалогу/u);
     assert.match(body.text, /27/u);
     for (const forbidden of [USER_ID, CONVERSATION_ID, BOT_TOKEN]) {

@@ -146,7 +146,7 @@ describe("a refused key or an empty balance of the small model is told to the ow
     assert.equal(await sendProviderAlertSafely("search_failed", { ...options, now: 2_000 }), true, "the failure of the search by meaning is its own kind");
     assert.equal(await sendProviderAlertSafely("search_key_rejected", { ...options, now: 1_000 + PROVIDER_ALERT_WINDOW_MS + 1 }), true);
     assert.match(sent[0], /CLOUDRU_API_KEY/);
-    assert.match(sent[0], /15\.02\.2027/, "the date the key ends is in the alert");
+    assert.match(sent[0], /26\.12\.2026/, "the date the key of the server ends is in the alert");
     assert.match(sent[0], /хуже вспоминает/);
     assert.match(sent[0], /баланс[\s\S]*Project not found[\s\S]*CLOUDRU_API_KEY/, "an empty balance answers 403 «Project not found» (21.11.2026): the alert says to look at the balance first, then at the secret");
     assert.match(sent[1], /402/);

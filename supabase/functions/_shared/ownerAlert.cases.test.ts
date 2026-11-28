@@ -102,7 +102,7 @@ describe("every alert also goes by e-mail", () => {
     assert.equal(reserved, 1);
     assert.equal(calls.length, 0);
     assert.equal(box.sent.length, 1);
-    assert.match(box.sent[0], /Code: state_write_failed/u);
+    assert.match(box.sent[0], /code=state_write_failed/u);
   });
 
   it("the memory error alert: both channels carry the same text, and a failing one does not stop the other", async () => {

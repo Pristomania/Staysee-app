@@ -51,7 +51,7 @@ describe("Memory V3 Telegram alert boundary", () => {
     assert.equal(body.chat_id, CHAT_ID);
     assert.match(
       body.text,
-      /^⚠️ StaySEE Memory V3\nPath: read\nCode: load_failed\nTime: \d{4}-\d{2}-\d{2}T/u,
+      /^⚠️ StaySee: память не прочиталась\n\nЧто случилось: [^\n]+\nЧто это значит: [^\n]+\nЧто сделать: [^\n]+\n\nВремя: [^\n]+ по Москве\nДля разбора: память V3, path=read, code=load_failed$/u,
     );
     for (const forbidden of [
       "11111111-1111-4111-8111-111111111111",
@@ -77,7 +77,7 @@ describe("Memory V3 Telegram alert boundary", () => {
       const { options, fetchCalls } = harness({ path, diagnosticCode });
       await sendMemoryV3TelegramAlertSafely(options as never);
       const text = JSON.parse(fetchCalls[0].init.body ?? "null").text as string;
-      assert.match(text, /\nЧто это: [^\n]{20,}$/u, `${diagnosticCode} explains itself`);
+      assert.match(text, /\nЧто случилось: [^\n]{20,}\n/u, `${diagnosticCode} explains itself`);
       assert.equal(/[0-9a-f]{8}-[0-9a-f]{4}-/i.test(text), false, `${diagnosticCode}: no identifier`);
     }
     const source = harness({ path: "write", diagnosticCode: "invalid_source" });
