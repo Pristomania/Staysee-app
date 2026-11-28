@@ -119,8 +119,11 @@ export async function loadFeedback(deps: FeedbackDeps, messageIds: string[]): Pr
   return result;
 }
 
-/** Only an answer that is already saved can be marked: not the one still being written or the one just sent. */
+/**
+ * Only an answer that is already saved can be marked: not the one still being written, the one just sent, or the
+ * greeting of an empty room (it exists only on the screen, the database refuses its id).
+ */
 export function canMarkMessage(message: { id: string; sender: string; content: string }): boolean {
   if (message.sender !== 'ai' || !message.content) return false;
-  return !message.id.startsWith('stream-') && !message.id.startsWith('temp-');
+  return message.id !== 'greeting' && !message.id.startsWith('stream-') && !message.id.startsWith('temp-');
 }
