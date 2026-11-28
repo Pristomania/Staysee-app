@@ -9,7 +9,7 @@ import { deliverToOwner, ownerAlertMailer, type OwnerMailer } from "./ownerAlert
 import { composeOwnerAlert, type OwnerAlertParts } from "./ownerAlertText.ts";
 import type { SwitchReason } from "./searchProviders.ts";
 
-export type ProviderAlertKind = "balance_empty" | "key_rejected" | "search_balance_empty" | "search_key_rejected" | "search_failed" | "search_switched" | "memory_switched" | "aux_switched";
+export type ProviderAlertKind = "balance_empty" | "key_rejected" | "search_balance_empty" | "search_key_rejected" | "search_failed" | "search_switched" | "memory_switched" | "aux_switched" | "voice_refused";
 
 const TOP_UP = "Пополните баланс в кабинете Cloud.ru. Приложение заработает само.";
 const TOP_UP_BACK = "Пополните Cloud.ru: приложение само вернётся на него в течение нескольких минут.";
@@ -74,6 +74,13 @@ const PARTS: Record<ProviderAlertKind, OwnerAlertParts> = {
     effect: `${RESERVE_CLOSED} картинки, скорее всего, не читаются, а длинные сообщения не сжимаются. При этой попытке они уходят за пределы России.`,
     action: TOP_UP_BACK,
     marks: "ответ 402 или 403, картинки и сжатие, запас OpenRouter",
+  },
+  voice_refused: {
+    title: "Cloud.ru не принимает запросы голоса",
+    happened: "Cloud.ru отклонил запрос диктовки или озвучки (чаще всего закончились деньги).",
+    effect: "Кнопка «Слушать» не работает, а диктовка переходит на распознавание в самом устройстве.",
+    action: BALANCE_THEN_KEY,
+    marks: "ответ 401, 402 или 403, настройка CLOUDRU_API_KEY, голос",
   },
   // The search by meaning failed (the database refused or the vector of the question could not be made). It was silent on
   // 21.11.2026 (a statement timeout under the person's own rights).
