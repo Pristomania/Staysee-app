@@ -1,0 +1,82 @@
+/** The requests of the app to the function «voice». Kept apart from the database client so they can be tested. */
+
+export interface VoiceStatus {
+  dictation: { available: boolean; reason: string | null; remainingSeconds: number | null; maxRecordingSeconds: number };
+  speech: { available: boolean; reason: string | null };
+}
+
+export class VoiceError extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(code);
+    this.code = code;
+  }
+}
+
+export interface VoiceClient {
+  /** null when the state cannot be had: the app then behaves as without the server voice. */
+  status(): Promise<VoiceStatus | null>;
+  transcribe(wav: Uint8Array, conversationId: string | null, signal?: AbortSignal): Promise<{ text: string; remainingSeconds: number | null }>;
+  /** The sound of a saved answer: 16-bit mono at 24 kHz, as it is made. */
+  speak(messageId: string, signal: AbortSignal): Promise<Response>;
+}
+
+export function createVoiceClient(deps: {
+  url: string;
+  anonKey: string;
+  getToken(): Promise<string | null>;
+  fetch: typeof fetch;
+}): VoiceClient {
+  async function send(action: string, init: { headers?: Record<string, string>; body?: BodyInit; signal?: AbortSignal }): Promise<Response> {
+    const token = await deps.getToken();
+    if (!token) throw new VoiceError('no_session');
+    return deps.fetch(`${deps.url}/functions/v1/voice?action=${action}`, {
+      method: 'POST',
+      headers: { apikey: deps.anonKey, Authorization: `Bearer ${token}`, ...init.headers },
+      ...(init.body !== undefined ? { body: init.body } : {}),
+      ...(init.signal ? { signal: init.signal } : {}),
+    });
+  }
+  async function refusal(response: Response): Promise<VoiceError> {
+    const data = await response.json().catch(() => null) as { error?: unknown } | null;
+    return new VoiceError(typeof data?.error === 'string' ? data.error : 'voice_failed');
+  }
+
+  return {
+    async status() {
+      try {
+        const response = await send('status', {});
+        if (!response.ok) return null;
+        const data = await response.json() as VoiceStatus;
+        if (typeof data?.dictation?.available !== 'boolean' || typeof data.speech?.available !== 'boolean') return null;
+        return data;
+      } catch {
+        return null;
+      }
+    },
+    async transcribe(wav, conversationId, signal) {
+      const ask = () => send('transcribe', {
+        headers: { 'Content-Type': 'audio/wav', ...(conversationId ? { 'X-Conversation-Id': conversationId } : {}) },
+        body: wav as unknown as BodyInit,
+        signal,
+      });
+      let response: Response;
+      try {
+        response = await ask();
+      } catch (error) {
+        if (error instanceof VoiceError || signal?.aborted) throw error;
+        // The connection failed: the recording is not to be lost for one blink of the network.
+        response = await ask();
+      }
+      if (!response.ok) throw await refusal(response);
+      const data = await response.json() as { text?: unknown; remainingSeconds?: unknown };
+      if (typeof data.text !== 'string') throw new VoiceError('voice_failed');
+      return { text: data.text, remainingSeconds: typeof data.remainingSeconds === 'number' ? data.remainingSeconds : null };
+    },
+    async speak(messageId, signal) {
+      const response = await send('speak', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messageId }), signal });
+      if (!response.ok || !response.body) throw await refusal(response);
+      return response;
+    },
+  };
+}

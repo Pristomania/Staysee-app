@@ -12,7 +12,8 @@ export type VoiceDictationErrorCode =
   | 'no-speech'
   | 'recognition-failed'
   | 'connection-blocked'
-  | 'prepare-failed';
+  | 'prepare-failed'
+  | 'cloud-failed';
 
 export interface VoiceRecognitionEvent {
   finalText: string;
@@ -154,6 +155,10 @@ export function voiceDictationErrorCopy(code: VoiceDictationErrorCode): string {
   }
   if (code === 'no-speech') {
     return 'Не удалось расслышать. Попробуй ещё раз';
+  }
+  if (code === 'cloud-failed') {
+    // The next press records through the dictation on the device (useVoiceDictation turns the server one off).
+    return 'Не получилось распознать запись. Нажми на микрофон ещё раз — распознавать будет само устройство';
   }
   if (code === 'prepare-failed') {
     // One code, one string, as the design requires -- but the string names

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { CloudruVoiceError } from "./cloudruVoice.ts";
-import { handleVoice, type VoiceAllowance, type VoiceCost, type VoiceDeps } from "./service.ts";
+import { handleVoice, type VoiceAllowance, type VoiceCost, type VoiceDeps, voiceSwitchedOn } from "./service.ts";
 
 function wav(seconds: number): Uint8Array {
   const data = Math.round(seconds * 16000) * 2;
@@ -32,6 +32,7 @@ function setup(options: Partial<VoiceDeps> & { allowanceIs?: VoiceAllowance | nu
   const { allowanceIs, ...overrides } = options;
   const deps: VoiceDeps = {
     authenticate: async (header) => header === "Bearer good" ? { userId: "user-1", token: "good" } : null,
+    switchedOn: () => true,
     allowance: async () => allowanceIs === undefined ? PREMIUM : allowanceIs,
     loadReply: async () => ({ content: "**Первое** предложение. 🌿 Второе.", conversationId: CONVERSATION }),
     transcribe: async (recording) => { transcribed.push(recording.length); return "Привет."; },
@@ -86,6 +87,29 @@ describe("who gets the voice", () => {
     assert.equal(status.dictation.available, false);
     assert.equal(status.dictation.reason, "no_voice_in_plan");
     assert.equal(status.speech.available, false);
+  });
+
+  it("is open only to the accounts it is switched on for", async () => {
+    const { deps, transcribed, spoken } = setup({ switchedOn: () => false });
+    assert.deepEqual(await (await handleVoice(call("status"), deps)).json(), {
+      dictation: { available: false, reason: "not_enabled", remainingSeconds: null, maxRecordingSeconds: 300 },
+      speech: { available: false, reason: "not_enabled" },
+    });
+    for (const request of [call("transcribe", wav(1)), speak()]) {
+      const response = await handleVoice(request, deps);
+      assert.equal(response.status, 403);
+      assert.equal((await response.json()).error, "not_enabled");
+    }
+    assert.equal(transcribed.length + spoken.length, 0);
+  });
+
+  it("reads the list of those accounts: nobody unless named, or everybody", () => {
+    const id = "0f0f0f0f-1111-4222-8333-444444444444";
+    assert.equal(voiceSwitchedOn(undefined, id), false);
+    assert.equal(voiceSwitchedOn("", id), false);
+    assert.equal(voiceSwitchedOn(`aaaa, ${id} ,bbbb`, id), true);
+    assert.equal(voiceSwitchedOn(id.slice(0, 8), id), false, "a part of a number is not the number");
+    assert.equal(voiceSwitchedOn("all", id), true);
   });
 
   it("closes the voice when the allowance cannot be read", async () => {
@@ -159,13 +183,41 @@ describe("listening", () => {
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("Content-Type"), "audio/pcm");
     assert.equal(response.headers.get("X-Accel-Buffering"), "no");
-    assert.equal((await response.arrayBuffer()).byteLength, 48000);
+    assert.equal((await response.arrayBuffer()).byteLength, 96000);
     await settled();
-    assert.deepEqual(spoken, ["Первое предложение. Второе."]);
+    assert.deepEqual(spoken, ["Первое предложение.", "Второе."]);
     assert.deepEqual(
       { ...costs[0], latencyMs: 0 },
-      { userId: "user-1", conversationId: CONVERSATION, callKind: "voice_speech", model: "GigaChat/SaluteSpeech", costUsd: ((27 / 1000) * 0.4148) / 90, audioSeconds: 1, latencyMs: 0 },
+      { userId: "user-1", conversationId: CONVERSATION, callKind: "voice_speech", model: "GigaChat/SaluteSpeech", costUsd: ((26 / 1000) * 0.4148) / 90, audioSeconds: 2, latencyMs: 0 },
     );
+  });
+
+  it("tries smaller pieces when Cloud.ru fails on a part, in order, and pays only for what sounded", async () => {
+    const sentence = "Первая часть этой длинной фразы, вторая часть этой длинной фразы.";
+    const heard: string[] = [];
+    const { deps, costs, settled } = setup({
+      loadReply: async () => ({ content: `${sentence} Конец.`, conversationId: CONVERSATION }),
+      speak: async (part, onAudio) => {
+        if (part === sentence) throw new CloudruVoiceError("speech refused");
+        heard.push(part);
+        onAudio(new Uint8Array(48000));
+      },
+    });
+    const response = await handleVoice(speak(), deps);
+    assert.equal((await response.arrayBuffer()).byteLength, 144000);
+    await settled();
+    assert.deepEqual(heard, ["Первая часть этой длинной фразы,", "вторая часть этой длинной фразы.", "Конец."]);
+    assert.ok(Math.abs(costs[0].costUsd - ((heard.join("").length / 1000) * 0.4148) / 90) < 1e-12);
+  });
+
+  it("does not try again when Cloud.ru refuses the key or the money", async () => {
+    let asked = 0;
+    const { deps } = setup({
+      loadReply: async () => ({ content: "Первая часть этой длинной фразы, вторая часть этой длинной фразы.", conversationId: CONVERSATION }),
+      speak: async () => { asked += 1; throw new CloudruVoiceError("upgrade refused", 402); },
+    });
+    assert.equal((await handleVoice(speak(), deps)).status, 502);
+    assert.equal(asked, 1);
   });
 
   it("takes only the number of a message from the browser, never a text", async () => {
@@ -210,7 +262,7 @@ describe("listening", () => {
       loadReply: async () => ({ content: long, conversationId: CONVERSATION }),
       speak: async (_part, onAudio) => {
         asked += 1;
-        if (asked === 2) throw new Error("broke");
+        if (asked > 1) throw new Error("broke");
         onAudio(new Uint8Array(96000));
       },
     });

@@ -19,23 +19,27 @@ export function VoiceDictationBar(props: {
   level: number;
   phase: VoiceDictationPhase;
   onStop(): void;
+  /** Recognised on the server: the words come after «Стоп», and the time is limited. */
+  server?: { remainingSeconds: number | null; maxSeconds: number } | null;
   textClass: string;
   mutedClass: string;
 }) {
-  const { elapsedMs, level, phase, onStop, textClass, mutedClass } = props;
+  const { elapsedMs, level, phase, onStop, server = null, textClass, mutedClass } = props;
   const normalizedLevel = normalizeVoiceLevel(level);
   const fallback = normalizedLevel === 0;
+  const recognising = server !== null && phase === 'stopping';
+  const minutesLeft = server && server.remainingSeconds !== null ? Math.ceil(server.remainingSeconds / 60) : null;
 
   return (
     <div
       className="flex min-h-11 min-w-0 flex-1 items-center gap-3"
       role="status"
       aria-live="polite"
-      aria-label={phase === 'starting' ? 'Голосовой ввод запускается' : 'Идёт голосовой ввод'}
+      aria-label={phase === 'starting' ? 'Голосовой ввод запускается' : recognising ? 'Распознаю запись' : 'Идёт голосовой ввод'}
     >
       <Mic className="h-4 w-4 shrink-0 text-[#c9a96e]" strokeWidth={1.6} />
       <span className={`shrink-0 text-sm font-light ${textClass}`}>
-        {phase === 'starting' ? 'Подготавливаю…' : 'Слушаю…'}
+        {phase === 'starting' ? 'Подготавливаю…' : recognising ? 'Распознаю…' : 'Слушаю…'}
       </span>
       <div
         className={`flex h-6 min-w-0 flex-1 items-center justify-center gap-1 ${fallback ? 'voice-wave-fallback' : ''}`}
@@ -54,14 +58,17 @@ export function VoiceDictationBar(props: {
           );
         })}
       </div>
-      <span className={`w-9 shrink-0 text-right text-xs tabular-nums ${mutedClass}`}>
+      <span className={`shrink-0 text-right text-xs tabular-nums ${mutedClass}`}>
         {formatDictationDuration(elapsedMs)}
+        {server && ` из ${formatDictationDuration(server.maxSeconds * 1000)}`}
+        {minutesLeft !== null && <span className="block text-[10px] opacity-70">осталось {minutesLeft} мин</span>}
       </span>
       <button
         type="button"
         onClick={onStop}
+        disabled={recognising}
         aria-label="Остановить голосовой ввод"
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#c9a96e]/25 bg-[#c9a96e]/8 transition-colors hover:bg-[#c9a96e]/14"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#c9a96e]/25 bg-[#c9a96e]/8 transition-colors hover:bg-[#c9a96e]/14 disabled:opacity-30"
       >
         <Square
           className="h-3.5 w-3.5 text-[#c9a96e]/90"

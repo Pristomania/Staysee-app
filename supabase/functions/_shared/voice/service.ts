@@ -8,7 +8,7 @@
  */
 import { CloudruVoiceError } from "./cloudruVoice.ts";
 import { DICTATION_MODEL, dictationCostUsd, SPEECH_MODEL, speechCostUsd } from "./pricing.ts";
-import { speechTextOf, splitForSpeech } from "./speechText.ts";
+import { halveForSpeech, speechTextOf, splitForSpeech } from "./speechText.ts";
 import { wavSeconds } from "./wav.ts";
 
 export const MAX_DICTATION_SECONDS = 300;
@@ -38,8 +38,18 @@ export interface VoiceCost {
   latencyMs: number;
 }
 
+/**
+ * The accounts the server voice is switched on for (STAYSEE_VOICE_ACCOUNTS): their numbers separated by commas, or
+ * «all». Unset means nobody: the privacy texts do not promise it yet.
+ */
+export function voiceSwitchedOn(setting: string | undefined, userId: string): boolean {
+  const listed = (setting ?? "").split(",").map((part) => part.trim());
+  return listed.includes("all") || listed.includes(userId);
+}
+
 export interface VoiceDeps {
   authenticate(authorization: string | null): Promise<{ userId: string; token: string } | null>;
+  switchedOn(userId: string): boolean;
   /** null when it could not be read: the voice is closed then. */
   allowance(userId: string): Promise<VoiceAllowance | null>;
   loadReply(person: { userId: string; token: string }, messageId: string): Promise<{ content: string; conversationId: string } | "not_found" | "locked" | null>;
@@ -127,20 +137,29 @@ async function speak(req: Request, deps: VoiceDeps, person: { userId: string; to
     cancel() { stop.abort(); },
   });
 
+  /** One part; when it fails before any sound of it came, its halves are tried instead. */
+  async function say(part: string, tries: number): Promise<void> {
+    if (stop.signal.aborted) return;
+    let heard = false;
+    try {
+      await deps.speak(part, (audio) => {
+        if (!heard) askedCharacters += part.length;
+        heard = true;
+        audioBytes += audio.length;
+        if (!stop.signal.aborted) output.enqueue(audio);
+        firstSound(true);
+      }, stop.signal);
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      const halves = halveForSpeech(part);
+      if (heard || stop.signal.aborted || !halves || tries === 0 || status === 401 || status === 402 || status === 403) throw error;
+      for (const half of halves) await say(half, tries - 1);
+    }
+  }
+
   const work = (async () => {
     try {
-      for (const part of parts) {
-        if (stop.signal.aborted) break;
-        let heard = false;
-        await deps.speak(part, (audio) => {
-          if (!heard) askedCharacters += part.length;
-          heard = true;
-          audioBytes += audio.length;
-          if (!stop.signal.aborted) output.enqueue(audio);
-          firstSound(true);
-        }, stop.signal);
-        if (!heard) askedCharacters += part.length;
-      }
+      for (const part of parts) await say(part, 2);
       firstSound(true);
       if (!stop.signal.aborted) output.close();
     } catch (error) {
@@ -150,7 +169,7 @@ async function speak(req: Request, deps: VoiceDeps, person: { userId: string; to
         output.error(new Error("voice_failed"));
       }
     } finally {
-      // Paid for: every part whose sound began to arrive.
+      // Paid for: every piece whose sound began to arrive.
       if (askedCharacters > 0) {
         await deps.writeCost({
           userId: person.userId, conversationId: reply.conversationId, callKind: "voice_speech", model: SPEECH_MODEL,
@@ -180,6 +199,14 @@ export async function handleVoice(req: Request, deps: VoiceDeps): Promise<Respon
   if (action !== "status" && action !== "transcribe" && action !== "speak") return json(400, { error: "invalid_request" });
   const person = await deps.authenticate(req.headers.get("Authorization"));
   if (!person) return json(401, { error: "unauthorized" });
+  const open = deps.switchedOn(person.userId);
+  if (!open && action !== "status") return json(403, { error: "not_enabled" });
+  if (!open) {
+    return json(200, {
+      dictation: { available: false, reason: "not_enabled", remainingSeconds: null, maxRecordingSeconds: MAX_DICTATION_SECONDS },
+      speech: { available: false, reason: "not_enabled" },
+    });
+  }
   const allowance = await deps.allowance(person.userId);
   if (!allowance) return json(503, { error: "unavailable" });
 

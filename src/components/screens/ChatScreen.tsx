@@ -59,6 +59,8 @@ import {
 import { generateTitle } from '../../lib/chatPresentation';
 import { resizeChatComposer } from '../../lib/chatComposerLayout';
 import { useVoiceDictation } from '../../hooks/useVoiceDictation';
+import { useCloudVoice } from '../../hooks/useCloudVoice';
+import { ListenButton } from '../chat/ListenButton';
 import { VoiceDictationBar } from '../chat/VoiceDictationBar';
 import { VoiceDownloadConsent } from '../chat/VoiceDownloadConsent';
 import { VoicePreparingBar } from '../chat/VoicePreparingBar';
@@ -225,11 +227,13 @@ export function ChatScreen() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const generationEpochRef = useRef(0);
   const [sendError, setSendError] = useState<string | null>(null);
+  const cloudVoice = useCloudVoice(user?.id ?? null, currentConversation?.id ?? null);
   const voice = useVoiceDictation({
     disabled: sending,
     draft: inputValue,
     onDraftChange: setInputValue,
     conversationId: currentConversation?.id ?? null,
+    server: cloudVoice.dictation,
   });
   const [voiceConsentOpen, setVoiceConsentOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -1146,6 +1150,12 @@ ${built.message}` : built.message));
   }, [sending, voiceComposer]);
 
   function handleVoicePress() {
+    // Recognised on the server: there is no package to download and nothing to agree to first.
+    if (cloudVoice.dictationOnServer) {
+      setVoiceConsentOpen(false);
+      void voice.start();
+      return;
+    }
     const decision = voiceDownloadDecision({
       supported: voice.snapshot.supported,
       packageCached: voice.packageCached,
@@ -1428,6 +1438,11 @@ ${built.message}` : built.message));
               conversationId={currentConversation?.id}
               feedback={feedbackMarks[msg.id] ?? null}
               onFeedbackChange={changeFeedbackMark}
+              listen={cloudVoice.canListen && canMarkMessage(msg) ? {
+                phase: cloudVoice.speech.messageId === msg.id ? cloudVoice.speech.phase : 'idle',
+                failed: cloudVoice.speech.failedMessageId === msg.id,
+                onPress: () => cloudVoice.toggleListen(msg.id),
+              } : undefined}
             />
           ))}
 
@@ -1657,6 +1672,7 @@ ${built.message}` : built.message));
                     level={voice.snapshot.level}
                     phase={voice.snapshot.phase}
                     onStop={voice.stop}
+                    server={voice.onServer ? { remainingSeconds: cloudVoice.remainingSeconds, maxSeconds: cloudVoice.dictation.maxSeconds() } : null}
                     textClass={theme.inputText}
                     mutedClass={theme.textMuted}
                   />
@@ -1804,6 +1820,7 @@ function MessageRow({
   conversationId,
   feedback = null,
   onFeedbackChange,
+  listen,
 }: {
   msg: Message;
   theme: ReturnType<typeof useTheme>['theme'];
@@ -1818,6 +1835,8 @@ function MessageRow({
   conversationId?: string;
   feedback?: FeedbackState | null;
   onFeedbackChange?: (messageId: string, next: FeedbackState | null) => void;
+  /** «Слушать» under a saved answer, when the person may use it. */
+  listen?: { phase: 'idle' | 'loading' | 'playing'; failed: boolean; onPress(): void };
 }) {
   if (!msg.content) return null;
   const isUser = msg.sender === 'user';
@@ -1890,6 +1909,7 @@ function MessageRow({
           {timestamp}
         </p>
       )}
+      {listen && <ListenButton {...listen} mutedClass={theme.textMuted} />}
       {conversationId && onFeedbackChange && canMarkMessage(msg) && (
         <MessageFeedback
           conversationId={conversationId}

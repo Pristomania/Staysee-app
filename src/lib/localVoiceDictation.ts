@@ -146,7 +146,8 @@ function isPartial(message: VoiceWorkerMessage): message is VoiceWorkerPartial {
   return 'type' in message && message.type === 'partial';
 }
 
-function browserLocalVoicePlatform(): LocalVoicePlatform {
+/** Also gives the recording for the server (voice/cloudDictation.ts) its microphone. */
+export function browserLocalVoicePlatform(): LocalVoicePlatform {
   const engineScriptUrls = [
     // Order matters: the wrapper defines createOnlineRecognizer, the glue
     // then initialises the runtime using the Module object already set up.
