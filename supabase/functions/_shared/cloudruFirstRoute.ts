@@ -1,13 +1,14 @@
 /**
- * The description of pictures and the short version of a long message go to Cloud.ru first, to a model of ITS OWN placement ("Внутренняя" in its
+ * The description of pictures and the short version of a long message go to Cloud.ru, to a model of ITS OWN placement ("Внутренняя" in its
  * documentation: it works inside the infrastructure of Cloud.ru, the data are neither logged nor stored there, nothing leaves it). A picture of a
  * correspondence or of a rash is as private as the memory, so it must not go to an "external" model (Gemini on OpenRouter was one).
  *
  * The callers (imageDescriber.ts, longMessageSummarizer.ts) build the request exactly as before, for OpenRouter and Gemini, and hand it to this
  * fetch. Here it is turned into a request to Cloud.ru; the answer is turned back into the shape of an OpenRouter answer, with the cost counted from
  * the price of the model (Cloud.ru does not send a cost, and a call without one would go unrecorded). When Cloud.ru refuses (an empty balance
- * answers 403 «Project not found») or does not answer, the ORIGINAL request goes on to OpenRouter and Gemini as it did until 22.11.2026, and the
- * owner is told once in half an hour. The pause after a refusal is the one the search and the memory share (searchProviders.ts).
+ * answers 403 «Project not found») or does not answer, the request fails and the owner is told once in half an hour. The original request goes
+ * on to a reserve only if the caller sets one up; the app sets none up (28.11.2026: the way through OpenRouter is closed). The pause after a
+ * refusal is the one the search and the memory share (searchProviders.ts).
  *
  * Chosen on 22.11.2026 with the real prompts of the app over its test pictures and long texts of the made-up conversation (see
  * knowledge/ and the note of the measurements): of the models of the own placement that see pictures, Qwen3.6-35B-A3B is the only practical one
@@ -83,10 +84,10 @@ export interface CloudruFirstOptions {
   profile: CloudruFirstProfile;
   /** No key: everything goes to the reserve at once. */
   cloudru?: { apiKey: string; fetchImpl?: typeof fetch; baseUrl?: string };
-  /** The reserve: OpenRouter, with the request as the caller built it. */
+  /** A reserve that gets the request as the caller built it. Not set: nothing is sent anywhere but Cloud.ru. */
   reserve?: { fetchImpl?: typeof fetch };
   now?: () => number;
-  /** Called when the reserve was used instead of Cloud.ru (the chat raises the alert; it never breaks the reply). */
+  /** Called when Cloud.ru did not do the job (the chat raises the alert; it never breaks the reply). */
   onSwitch?: (info: { reason: SwitchReason; refusedStatus?: 401 | 402 | 403 }) => void | Promise<void>;
 }
 
@@ -94,14 +95,15 @@ export function createCloudruFirstFetch(options: CloudruFirstOptions): typeof fe
   const { profile } = options;
   const now = options.now ?? (() => Date.now());
 
+  const noAnswer = (status?: number) => new Response(JSON.stringify({ error: "model_unavailable" }), { status: status ?? 503 });
   const toReserve = async (url: string, init: RequestInit, reason: SwitchReason, refused?: 401 | 402 | 403) => {
-    const sendFetch = options.reserve?.fetchImpl ?? globalThis.fetch.bind(globalThis);
     try {
       await options.onSwitch?.({ reason, ...(refused ? { refusedStatus: refused } : {}) });
     } catch (e) {
       console.warn("[cloudruFirst] switch handler failed:", e instanceof Error ? e.message : "unknown");
     }
-    return await sendFetch(url, init);
+    if (!options.reserve) return noAnswer(refused);
+    return await (options.reserve.fetchImpl ?? globalThis.fetch.bind(globalThis))(url, init);
   };
 
   return (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
@@ -111,8 +113,9 @@ export function createCloudruFirstFetch(options: CloudruFirstOptions): typeof fe
     try {
       body = JSON.parse(String(requestInit.body)) as JsonRecord;
     } catch {
-      // Not a request of the callers: sent as it is.
-      return await (options.reserve?.fetchImpl ?? globalThis.fetch.bind(globalThis))(url, requestInit);
+      // Not a request of the callers: sent as it is to a reserve, if there is one.
+      if (!options.reserve) return noAnswer();
+      return await (options.reserve.fetchImpl ?? globalThis.fetch.bind(globalThis))(url, requestInit);
     }
 
     if (!options.cloudru) return await toReserve(url, requestInit, "unavailable");

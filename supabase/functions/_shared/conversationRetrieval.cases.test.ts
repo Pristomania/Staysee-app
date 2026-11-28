@@ -432,9 +432,8 @@ describe("the chat function uses the decision of the small model and counts ever
   it("writes the cost of the small model and of the reranker into the cost log, under their own kinds", () => {
     assert.match(chat, /callKind: "recall_gate"/);
     assert.match(chat, /callKind: "recall_rerank"/);
-    assert.match(chat, /model: onReserve \? `\$\{RECALL_GATE_MODEL\}@openrouter` : RECALL_GATE_MODEL/);
+    assert.match(chat, /model: RECALL_GATE_MODEL,/);
     assert.match(chat, /model: RERANK_MODEL/);
-    assert.match(chat, /model: FALLBACK_RERANK_MODEL/);
   });
 
   it("the recall instruction follows the same decision, and the key is never written to the log", () => {

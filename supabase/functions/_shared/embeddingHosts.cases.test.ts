@@ -164,10 +164,8 @@ describe("which hosts a server has", () => {
   });
 
   it("is how the chat chooses, whatever model writes the replies, with an alert when Cloud.ru refuses", () => {
-    assert.match(
-      chat,
-      /embeddingAccess\(\{\s*cloudruKey: Deno\.env\.get\(CLOUDRU_API_KEY_ENV\)[\s\S]{0,80}openrouterKey: Deno\.env\.get\(PROVIDERS\.openrouter\.envKey\)[\s\S]{0,120}openrouterHeaders: PROVIDERS\.openrouter\.extraHeaders/,
-    );
+    // Cloud.ru alone since 28.11.2026.
+    assert.match(chat, /embeddingAccess\(\{ cloudruKey: Deno\.env\.get\(CLOUDRU_API_KEY_ENV\) \}\)/);
     assert.match(chat, /onHostOutcome: async \(outcome: EmbeddingHostOutcome\) => \{\s*const kind = searchAlertKind\(outcome\);\s*if \(kind\) await sendProviderAlertSafely\(kind\);/);
     // The vectors no longer take the key of the model that writes the replies.
     assert.doesNotMatch(chat, /embedApiKey/);

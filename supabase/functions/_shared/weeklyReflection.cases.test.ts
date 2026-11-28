@@ -238,10 +238,10 @@ console.log("\n=== generateWeeklyReflectionText caps reasoning effort ===\n");
   let reflectionRequestBody: Record<string, unknown> | null = null;
   globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
     const urlStr = String(url);
-    if (urlStr.includes("openrouter.ai")) {
+    if (urlStr.includes("foundation-models.api.cloud.ru")) {
       reflectionRequestBody = JSON.parse(String(init?.body));
       return new Response(
-        JSON.stringify({ choices: [{ message: { content: "Достаточно длинный текст снимка недели для проверки." } }] }),
+        JSON.stringify({ choices: [{ message: { content: "Достаточно длинный текст снимка недели для проверки." } }], usage: { prompt_tokens: 900, completion_tokens: 80, total_tokens: 980 } }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
     }
@@ -250,17 +250,21 @@ console.log("\n=== generateWeeklyReflectionText caps reasoning effort ===\n");
 
   try {
     const userClient = createClient("https://sentinel.supabase.co", "ANON_SENTINEL_KEY");
+    const usages: unknown[] = [];
     const result = await generateWeeklyReflectionText(
       userClient,
       { conversationId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", conversationTitle: "Тест" },
-      { baseUrl: "https://openrouter.ai/api/v1", model: "google/gemini-3.7-flash", apiKey: "test-key" },
+      { baseUrl: "https://foundation-models.api.cloud.ru/v1", model: "deepseek-ai/DeepSeek-V4-Pro", apiKey: "test-key" },
+      (usage) => usages.push(usage),
     );
     assert(result.generated, "should have generated via the model, not the fallback");
-    assert(reflectionRequestBody !== null, "should have called OpenRouter");
+    assert(reflectionRequestBody !== null, "should have called the model");
     assert(
-      JSON.stringify(reflectionRequestBody!.reasoning) === JSON.stringify({ effort: "low" }),
-      `should cap reasoning effort so the completion budget isn't spent on invisible thinking, got: ${JSON.stringify(reflectionRequestBody!.reasoning)}`,
+      reflectionRequestBody!.reasoning_effort === "none",
+      `the thinking must be off so the completion budget isn't spent on it, got: ${JSON.stringify(reflectionRequestBody)}`,
     );
+    assert(!("provider" in reflectionRequestBody!) && !("reasoning" in reflectionRequestBody!), "no field of another host");
+    assert(JSON.stringify(usages) === JSON.stringify([{ promptTokens: 900, completionTokens: 80, totalTokens: 980 }]), "the paid call is reported");
   } finally {
     globalThis.fetch = originalFetch;
   }

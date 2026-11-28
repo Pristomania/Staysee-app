@@ -54,6 +54,8 @@ export type UsageCallKind =
   // The small model that reads a message (is it a request to remember) and the reranker that sorts the found lines.
   | "recall_gate"
   | "recall_rerank"
+  // The weekly reflection under «Динамика».
+  | "weekly_reflection"
   | "structured_turn_shadow";
 
 export type UsageCostCategory = "automatic" | "technical";

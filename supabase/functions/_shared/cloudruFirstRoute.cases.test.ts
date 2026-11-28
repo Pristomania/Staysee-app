@@ -267,7 +267,7 @@ describe("the chat uses the route for both jobs and writes the real model into t
     assert.match(chat, /model: made\.model \?\? SUMMARY_MODEL,/);
   });
 
-  it("a calm alert says that pictures go through OpenRouter (Gemini, outside Cloud.ru) and that the money is to be put on Cloud.ru", async () => {
+  it("a calm alert says that pictures wait until Cloud.ru takes requests again, and that the money is to be put there", async () => {
     const sent: string[] = [];
     const delivered = await sendProviderAlertSafely("aux_switched", {
       botToken: "123456789:ABCdefGHIjklMNOpqrsTUVwxyz0123456789",
@@ -277,7 +277,7 @@ describe("the chat uses the route for both jobs and writes the real model into t
     });
     assert.equal(delivered, true);
     assert.match(sent[0], /описания картинок и сжатия длинных сообщений/);
-    assert.match(sent[0], /вне Cloud\.ru/);
+    assert.doesNotMatch(sent[0], /OpenRouter|вне Cloud/);
     assert.match(sent[0], /Пополните Cloud\.ru/);
   });
 });

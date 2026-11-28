@@ -76,13 +76,13 @@ describe("every alert explains itself in Russian", () => {
     }
   });
 
-  it("does not promise a reserve that cannot be reached from the server in Russia", async () => {
+  it("does not promise a reserve: there is none", async () => {
     for (const kind of ["memory_switched", "aux_switched"] as const) {
       resetProviderAlertsForTests();
       const box = mailbox();
       await sendProviderAlertSafely(kind, { now: 1, botToken: null, chatId: null, mailer: box.mailer });
-      assert.match(box.sent[0], /OpenRouter сейчас не отвечает/u, kind);
-      assert.doesNotMatch(box.sent[0], /продолжает записываться|идут через запасной баланс/u, kind);
+      assert.match(box.sent[0], /пока Cloud\.ru не заработает/u, kind);
+      assert.doesNotMatch(box.sent[0], /OpenRouter|запасн/u, kind);
     }
   });
 
