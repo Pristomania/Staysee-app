@@ -60,6 +60,7 @@ export type Screen =
   | 'main'
   | 'chat'
   | 'profile'
+  | 'conversation-guide'
   | 'memory'
   | 'conversation-dynamics'
   | 'conversation-notes'

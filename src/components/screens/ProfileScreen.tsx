@@ -25,30 +25,6 @@ import { DeleteAccountDataSection } from '../DeleteAccountDataSection';
 import { DeleteRoomSection } from '../DeleteRoomSection';
 import { ScreenBackHeader, StickyScreenLayout, useSectionLabelClass } from '../layout';
 
-const GUIDANCE_BLOCKS = [
-  {
-    title: 'Если сложно начать',
-    prompts: [
-      'Я не понимаю, что со мной происходит.',
-      'Мне нужно просто выговориться.',
-    ],
-  },
-  {
-    title: 'Если хочется разобраться',
-    prompts: [
-      'Что в этой ситуации повторяется?',
-      'Где я снова иду против себя?',
-    ],
-  },
-  {
-    title: 'Если нужен шаг',
-    prompts: [
-      'Помоги мне разложить это по полкам.',
-      'Какой маленький шаг я могу сделать сейчас?',
-    ],
-  },
-];
-
 function CabinetRow({
   icon: Icon,
   title,
@@ -98,7 +74,6 @@ export function ProfileScreen() {
   } = useApp();
   const { theme } = useTheme();
   const { tier, plan: currentPlan, counter, loaded: planLoaded, checking, verificationError, refresh: refreshBilling } = usePlan();
-  const [guidanceOpen, setGuidanceOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
   const sectionLabel = useSectionLabelClass();
 
@@ -189,27 +164,8 @@ export function ProfileScreen() {
           title="Как начать беседу"
           theme={theme}
           cardClass={card}
-          trailing="expand"
-          onClick={() => setGuidanceOpen((v) => !v)}
-          expanded={guidanceOpen}
+          onClick={() => navigateTo('conversation-guide')}
         />
-        {guidanceOpen && (
-          <div className={`mt-1.5 ${card} px-4 py-3 space-y-3`}>
-            {GUIDANCE_BLOCKS.map((block) => (
-              <div key={block.title}>
-                <p className={`${theme.textSecondary} text-xs font-light mb-1.5`}>{block.title}</p>
-                {block.prompts.map((p) => (
-                  <p
-                    key={p}
-                    className={`${theme.textMuted} text-xs font-light leading-relaxed pl-3 border-l ${theme.border} mb-1`}
-                  >
-                    {p}
-                  </p>
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
       </section>
 
       <section className="mb-6">

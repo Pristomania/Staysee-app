@@ -70,6 +70,7 @@ const AUTHENTICATED_SCREENS: Screen[] = [
   'main',
   'chat',
   'profile',
+  'conversation-guide',
   'memory',
   'conversation-dynamics',
   'conversation-notes',
@@ -219,6 +220,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         break;
       case 'profile':
         replaceNavigation('main');
+        break;
+      case 'conversation-guide':
+        replaceNavigation('profile');
         break;
       case 'memory':
         if (memReturn === 'chat' && conv) {

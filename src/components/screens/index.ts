@@ -6,6 +6,7 @@ export { RegisterScreen } from './RegisterScreen';
 export { MainScreen } from './MainScreen';
 export { ChatScreen } from './ChatScreen';
 export { ProfileScreen } from './ProfileScreen';
+export { ConversationGuideScreen } from './ConversationGuideScreen';
 export { MemoryScreen } from './MemoryScreen';
 export { ConversationDynamicsScreen } from './ConversationDynamicsScreen';
 export { ConversationNotesScreen } from './ConversationNotesScreen';
