@@ -21,6 +21,9 @@ import { handleVoice, type VoiceAllowance, type VoiceDeps } from "../_shared/voi
 import { openTlsStream } from "../_shared/voice/tlsStream.ts";
 import { openWebSocket } from "../_shared/voice/webSocket.ts";
 
+/** The function runtime keeps the work given to it going after the response has left. */
+declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
+
 const url = Deno.env.get("SUPABASE_URL") ?? "";
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 
@@ -108,8 +111,7 @@ const deps: VoiceDeps = {
   },
   keepAlive(work) {
     const settled = work.catch(() => console.error("[voice] background work failed"));
-    // deno-lint-ignore no-explicit-any
-    (globalThis as any).EdgeRuntime?.waitUntil(settled);
+    EdgeRuntime.waitUntil(settled);
   },
 };
 
