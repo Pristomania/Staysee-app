@@ -11,7 +11,8 @@ export function speechTextOf(reply: string): string {
     .replace(/\[([^\]]*)\]\([^)]*\)/gu, "$1")
     .replace(/^[ \t]*(?:#{1,6}|>|[-*•])[ \t]+/gmu, "")
     .replace(/[*_`~#]+/gu, "")
-    .replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\u{FE0F}\u{200D}\u{20E3}]/gu, "")
+    // Pictures, their skin tones, and the invisible characters that join them into one.
+    .replace(/\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u{FE0F}|\u{200D}|\u{20E3}/gu, "")
     .replace(/[ \t]+/gu, " ")
     .replace(/ ?\n ?/gu, "\n")
     .replace(/\n{3,}/gu, "\n\n")
