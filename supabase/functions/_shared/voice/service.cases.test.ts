@@ -1,0 +1,247 @@
+/** The rules of the function «voice»: who may dictate and listen, for how long, and what is written down. */
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { CloudruVoiceError } from "./cloudruVoice.ts";
+import { handleVoice, type VoiceAllowance, type VoiceCost, type VoiceDeps } from "./service.ts";
+
+function wav(seconds: number): Uint8Array {
+  const data = Math.round(seconds * 16000) * 2;
+  const bytes = new Uint8Array(44 + data);
+  const view = new DataView(bytes.buffer);
+  const word = (at: number, text: string) => [...text].forEach((c, i) => bytes[at + i] = c.charCodeAt(0));
+  word(0, "RIFF"); view.setUint32(4, 36 + data, true); word(8, "WAVE"); word(12, "fmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, 16000, true); view.setUint32(28, 32000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  word(36, "data"); view.setUint32(40, data, true);
+  return bytes;
+}
+
+const MESSAGE = "11111111-1111-4111-8111-111111111111";
+const CONVERSATION = "22222222-2222-4222-8222-222222222222";
+const PREMIUM: VoiceAllowance = { tier: "premium", unlimited: true, allowed: true, reason: null, limit_seconds: null, used_seconds: 10 };
+const BASIC: VoiceAllowance = { tier: "basic", unlimited: false, allowed: true, reason: null, limit_seconds: 3600, used_seconds: 3590 };
+const FREE: VoiceAllowance = { tier: "free", unlimited: false, allowed: false, reason: "no_voice_in_plan", limit_seconds: 0, used_seconds: 0 };
+
+function setup(options: Partial<VoiceDeps> & { allowanceIs?: VoiceAllowance | null } = {}) {
+  const costs: VoiceCost[] = [];
+  const alerts: number[] = [];
+  const spoken: string[] = [];
+  const transcribed: number[] = [];
+  const waiting: Promise<unknown>[] = [];
+  const { allowanceIs, ...overrides } = options;
+  const deps: VoiceDeps = {
+    authenticate: async (header) => header === "Bearer good" ? { userId: "user-1", token: "good" } : null,
+    allowance: async () => allowanceIs === undefined ? PREMIUM : allowanceIs,
+    loadReply: async () => ({ content: "**Первое** предложение. 🌿 Второе.", conversationId: CONVERSATION }),
+    transcribe: async (recording) => { transcribed.push(recording.length); return "Привет."; },
+    speak: async (part, onAudio) => { spoken.push(part); onAudio(new Uint8Array(48000)); },
+    writeCost: async (cost) => { costs.push(cost); },
+    refused: async (status) => { alerts.push(status); },
+    keepAlive: (work) => { waiting.push(work); },
+    ...overrides,
+  };
+  return { deps, costs, alerts, spoken, transcribed, settled: () => Promise.all(waiting) };
+}
+
+function call(action: string, body?: BodyInit, token = "good", headers: Record<string, string> = {}): Request {
+  return new Request(`http://local/voice?action=${action}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, ...(typeof body === "string" ? { "Content-Type": "application/json" } : { "Content-Type": "audio/wav" }), ...headers },
+    body,
+  });
+}
+const speak = (messageId = MESSAGE) => call("speak", JSON.stringify({ messageId }));
+
+describe("who gets the voice", () => {
+  it("answers nobody without signing in, and no other method or action", async () => {
+    const { deps } = setup();
+    assert.equal((await handleVoice(call("status", undefined, "bad"), deps)).status, 401);
+    assert.equal((await handleVoice(new Request("http://local/voice?action=status"), deps)).status, 405);
+    assert.equal((await handleVoice(call("sing"), deps)).status, 400);
+    const preflight = await handleVoice(new Request("http://local/voice", { method: "OPTIONS" }), deps);
+    assert.equal(preflight.status, 200);
+    assert.match(preflight.headers.get("Access-Control-Allow-Headers") ?? "", /X-Conversation-Id/);
+  });
+
+  it("tells a premium person that both work, five minutes at a time", async () => {
+    const { deps } = setup();
+    assert.deepEqual(await (await handleVoice(call("status"), deps)).json(), {
+      dictation: { available: true, reason: null, remainingSeconds: null, maxRecordingSeconds: 300 },
+      speech: { available: true, reason: null },
+    });
+  });
+
+  it("gives the basic plan the dictation with what is left, and no listening", async () => {
+    const { deps } = setup({ allowanceIs: BASIC });
+    assert.deepEqual(await (await handleVoice(call("status"), deps)).json(), {
+      dictation: { available: true, reason: null, remainingSeconds: 10, maxRecordingSeconds: 10 },
+      speech: { available: false, reason: "not_in_plan" },
+    });
+  });
+
+  it("gives the free plan nothing", async () => {
+    const { deps } = setup({ allowanceIs: FREE });
+    const status = await (await handleVoice(call("status"), deps)).json();
+    assert.equal(status.dictation.available, false);
+    assert.equal(status.dictation.reason, "no_voice_in_plan");
+    assert.equal(status.speech.available, false);
+  });
+
+  it("closes the voice when the allowance cannot be read", async () => {
+    const { deps, transcribed } = setup({ allowanceIs: null });
+    assert.equal((await handleVoice(call("transcribe", wav(1)), deps)).status, 503);
+    assert.equal(transcribed.length, 0);
+  });
+});
+
+describe("dictation", () => {
+  it("returns the words and writes the seconds and the price down", async () => {
+    const { deps, costs, settled } = setup({ allowanceIs: { ...BASIC, used_seconds: 0 } });
+    const response = await handleVoice(call("transcribe", wav(4.5), "good", { "X-Conversation-Id": CONVERSATION }), deps);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { text: "Привет.", remainingSeconds: 3595 });
+    await settled();
+    assert.equal(costs.length, 1);
+    assert.deepEqual(
+      { ...costs[0], latencyMs: 0 },
+      { userId: "user-1", conversationId: CONVERSATION, callKind: "voice_dictation", model: "GigaChat/GigaASR", costUsd: 0.05 / 90, audioSeconds: 4.5, latencyMs: 0 },
+    );
+  });
+
+  it("does not ask Cloud.ru when the plan or the minutes do not allow", async () => {
+    for (const allowanceIs of [FREE, { ...BASIC, allowed: false, reason: "minutes_used" }]) {
+      const { deps, transcribed, costs } = setup({ allowanceIs });
+      const response = await handleVoice(call("transcribe", wav(1)), deps);
+      assert.equal(response.status, 403);
+      assert.equal((await response.json()).error, allowanceIs.reason);
+      assert.equal(transcribed.length + costs.length, 0);
+    }
+  });
+
+  it("refuses what is not the recording, and a recording longer than what is allowed", async () => {
+    const premium = setup();
+    assert.equal((await handleVoice(call("transcribe", new Uint8Array(500)), premium.deps)).status, 400);
+    assert.equal((await handleVoice(call("transcribe", wav(304)), premium.deps)).status, 413);
+    assert.equal((await handleVoice(call("transcribe", new Uint8Array(11_000_000)), premium.deps)).status, 413);
+    assert.equal((await handleVoice(call("transcribe", wav(302)), premium.deps)).status, 200, "a moment over is the lag of the Stop button");
+    const basic = setup({ allowanceIs: BASIC });
+    assert.equal((await handleVoice(call("transcribe", wav(20)), basic.deps)).status, 413, "10 seconds were left");
+  });
+
+  it("tells the owner when Cloud.ru refuses, and writes no price", async () => {
+    const { deps, costs, alerts, settled } = setup({ transcribe: async () => { throw new CloudruVoiceError("no", 403); } });
+    const response = await handleVoice(call("transcribe", wav(1)), deps);
+    assert.equal(response.status, 502);
+    await settled();
+    assert.deepEqual(alerts, [403]);
+    assert.equal(costs.length, 0);
+  });
+
+  it("does not call a time-out a refusal", async () => {
+    const { deps, alerts } = setup({ transcribe: async () => { throw new Error("timeout"); } });
+    assert.equal((await handleVoice(call("transcribe", wav(1)), deps)).status, 502);
+    assert.deepEqual(alerts, []);
+  });
+
+  it("ignores a conversation number that is not one", async () => {
+    const { deps, costs, settled } = setup();
+    await handleVoice(call("transcribe", wav(1), "good", { "X-Conversation-Id": "x'; drop" }), deps);
+    await settled();
+    assert.equal(costs[0].conversationId, null);
+  });
+});
+
+describe("listening", () => {
+  it("reads the saved answer, cleaned, as a stream of sound, and writes it down", async () => {
+    const { deps, spoken, costs, settled } = setup();
+    const response = await handleVoice(speak(), deps);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Content-Type"), "audio/pcm");
+    assert.equal(response.headers.get("X-Accel-Buffering"), "no");
+    assert.equal((await response.arrayBuffer()).byteLength, 48000);
+    await settled();
+    assert.deepEqual(spoken, ["Первое предложение. Второе."]);
+    assert.deepEqual(
+      { ...costs[0], latencyMs: 0 },
+      { userId: "user-1", conversationId: CONVERSATION, callKind: "voice_speech", model: "GigaChat/SaluteSpeech", costUsd: ((27 / 1000) * 0.4148) / 90, audioSeconds: 1, latencyMs: 0 },
+    );
+  });
+
+  it("takes only the number of a message from the browser, never a text", async () => {
+    const { deps, spoken } = setup();
+    for (const body of ["{}", JSON.stringify({ messageId: "greeting" }), JSON.stringify({ text: "прочти это" }), "not json"]) {
+      assert.equal((await handleVoice(call("speak", body), deps)).status, 400, body);
+    }
+    assert.equal(spoken.length, 0);
+  });
+
+  it("is for the premium plan, for answers the person may read, and within the minutes", async () => {
+    const cases: Array<[Partial<VoiceDeps> & { allowanceIs?: VoiceAllowance }, number, string]> = [
+      [{ allowanceIs: BASIC }, 403, "not_in_plan"],
+      [{ allowanceIs: { ...PREMIUM, unlimited: false, allowed: false, reason: "minutes_used", limit_seconds: 7200 } }, 403, "minutes_used"],
+      [{ loadReply: async () => "not_found" }, 404, "not_found"],
+      [{ loadReply: async () => "locked" }, 403, "conversation_locked"],
+      [{ loadReply: async () => null }, 503, "unavailable"],
+      [{ loadReply: async () => ({ content: "🌿", conversationId: CONVERSATION }) }, 400, "nothing_to_say"],
+    ];
+    for (const [options, status, error] of cases) {
+      const { deps, spoken, costs } = setup(options);
+      const response = await handleVoice(speak(), deps);
+      assert.equal(response.status, status, error);
+      assert.equal((await response.json()).error, error);
+      assert.equal(spoken.length + costs.length, 0);
+    }
+  });
+
+  it("answers with an error, not with silence, when the first sound never comes", async () => {
+    const { deps, alerts, costs, settled } = setup({ speak: async () => { throw new CloudruVoiceError("no", 402); } });
+    const response = await handleVoice(speak(), deps);
+    assert.equal(response.status, 502);
+    await settled();
+    assert.deepEqual(alerts, [402]);
+    assert.equal(costs.length, 0);
+  });
+
+  it("reads a long answer part by part, and pays only for the parts asked for when it breaks off", async () => {
+    const long = Array.from({ length: 300 }, (_, i) => `Предложение номер ${i}.`).join(" ");
+    let asked = 0;
+    const { deps, costs, settled } = setup({
+      loadReply: async () => ({ content: long, conversationId: CONVERSATION }),
+      speak: async (_part, onAudio) => {
+        asked += 1;
+        if (asked === 2) throw new Error("broke");
+        onAudio(new Uint8Array(96000));
+      },
+    });
+    const response = await handleVoice(speak(), deps);
+    await assert.rejects(response.arrayBuffer(), "the sound ends with an error, so the app does not take it for the whole answer");
+    await settled();
+    assert.equal(asked, 2);
+    assert.equal(costs.length, 1);
+    assert.equal(costs[0].audioSeconds, 2);
+    assert.ok(costs[0].costUsd > 0 && costs[0].costUsd < ((long.length / 1000) * 0.4148) / 90);
+  });
+
+  it("asks for no further part once the person stopped listening, and still writes the cost", async () => {
+    const long = Array.from({ length: 300 }, (_, i) => `Предложение номер ${i}.`).join(" ");
+    let asked = 0;
+    let release: () => void = () => {};
+    const { deps, costs, settled } = setup({
+      loadReply: async () => ({ content: long, conversationId: CONVERSATION }),
+      speak: async (_part, onAudio) => {
+        asked += 1;
+        onAudio(new Uint8Array(48000));
+        await new Promise<void>((resolve) => { release = resolve; });
+      },
+    });
+    const response = await handleVoice(speak(), deps);
+    const reader = response.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    release();
+    await settled();
+    assert.equal(asked, 1);
+    assert.equal(costs.length, 1);
+  });
+});

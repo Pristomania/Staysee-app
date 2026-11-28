@@ -1,0 +1,199 @@
+/**
+ * The rules of the function «voice» (approved 28.11.2026), apart from the database and Cloud.ru so they can be tested:
+ *  - the minutes of dictation and listening are shared; the database says what is left (voice_allowance);
+ *  - dictation: the basic and premium plans, at most five minutes at a time and never more than what is left;
+ *  - «Слушать»: the premium plan, only a saved answer of Stacy that the person may read, taken from the database by its
+ *    number (a text sent by the browser is never read aloud);
+ *  - every request that reached Cloud.ru and was paid for is written down with its seconds.
+ */
+import { CloudruVoiceError } from "./cloudruVoice.ts";
+import { DICTATION_MODEL, dictationCostUsd, SPEECH_MODEL, speechCostUsd } from "./pricing.ts";
+import { speechTextOf, splitForSpeech } from "./speechText.ts";
+import { wavSeconds } from "./wav.ts";
+
+export const MAX_DICTATION_SECONDS = 300;
+/** The recording goes on for a moment after «Стоп» or the limit. */
+const GRACE_SECONDS = 3;
+const MAX_UPLOAD_BYTES = 10_000_000;
+/** 16-bit mono sound at 24 kHz. */
+const SPEECH_BYTES_PER_SECOND = 48_000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export interface VoiceAllowance {
+  tier: string;
+  unlimited: boolean;
+  allowed: boolean;
+  reason: string | null;
+  limit_seconds: number | null;
+  used_seconds: number;
+}
+
+export interface VoiceCost {
+  userId: string;
+  conversationId: string | null;
+  callKind: "voice_dictation" | "voice_speech";
+  model: string;
+  costUsd: number;
+  audioSeconds: number;
+  latencyMs: number;
+}
+
+export interface VoiceDeps {
+  authenticate(authorization: string | null): Promise<{ userId: string; token: string } | null>;
+  /** null when it could not be read: the voice is closed then. */
+  allowance(userId: string): Promise<VoiceAllowance | null>;
+  loadReply(person: { userId: string; token: string }, messageId: string): Promise<{ content: string; conversationId: string } | "not_found" | "locked" | null>;
+  transcribe(recording: Uint8Array): Promise<string>;
+  speak(part: string, onAudio: (audio: Uint8Array) => void, signal: AbortSignal): Promise<void>;
+  writeCost(cost: VoiceCost): Promise<void>;
+  /** Cloud.ru refused the key or has no money: the owner is told. */
+  refused(status: number): Promise<void>;
+  /** Lets the work go on after the response has left. */
+  keepAlive(work: Promise<unknown>): void;
+}
+
+export const VOICE_CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey, X-Conversation-Id",
+};
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { ...VOICE_CORS, "Content-Type": "application/json" } });
+}
+
+function remaining(allowance: VoiceAllowance): number | null {
+  return allowance.limit_seconds === null ? null : Math.max(0, Math.floor(allowance.limit_seconds - allowance.used_seconds));
+}
+
+function reportRefusal(deps: VoiceDeps, error: unknown): void {
+  const status = error instanceof CloudruVoiceError ? error.status : (error as { status?: number })?.status;
+  if (status === 401 || status === 402 || status === 403) deps.keepAlive(deps.refused(status));
+}
+
+async function readBody(req: Request, limit: number): Promise<Uint8Array | null> {
+  if (Number(req.headers.get("Content-Length") ?? 0) > limit) return null;
+  const bytes = new Uint8Array(await req.arrayBuffer());
+  return bytes.length > limit ? null : bytes;
+}
+
+async function transcribe(req: Request, deps: VoiceDeps, userId: string, allowance: VoiceAllowance): Promise<Response> {
+  if (!allowance.allowed) return json(403, { error: allowance.reason });
+  const recording = await readBody(req, MAX_UPLOAD_BYTES);
+  if (recording === null) return json(413, { error: "too_long" });
+  const seconds = wavSeconds(recording);
+  if (seconds === null) return json(400, { error: "not_a_recording" });
+  const left = remaining(allowance);
+  if (seconds > Math.min(MAX_DICTATION_SECONDS, left ?? MAX_DICTATION_SECONDS) + GRACE_SECONDS) return json(413, { error: "too_long" });
+
+  const started = Date.now();
+  let text: string;
+  try {
+    text = await deps.transcribe(recording);
+  } catch (error) {
+    reportRefusal(deps, error);
+    return json(502, { error: "voice_failed" });
+  }
+  const conversation = req.headers.get("X-Conversation-Id") ?? "";
+  deps.keepAlive(deps.writeCost({
+    userId, conversationId: UUID.test(conversation) ? conversation : null, callKind: "voice_dictation", model: DICTATION_MODEL,
+    costUsd: dictationCostUsd(seconds), audioSeconds: seconds, latencyMs: Date.now() - started,
+  }));
+  return json(200, { text, remainingSeconds: left === null ? null : Math.max(0, left - Math.ceil(seconds)) });
+}
+
+async function speak(req: Request, deps: VoiceDeps, person: { userId: string; token: string }, allowance: VoiceAllowance): Promise<Response> {
+  if (allowance.tier !== "premium") return json(403, { error: "not_in_plan" });
+  if (!allowance.allowed) return json(403, { error: allowance.reason });
+  const body = await req.json().catch(() => null) as { messageId?: unknown } | null;
+  const messageId = body?.messageId;
+  if (typeof messageId !== "string" || !UUID.test(messageId)) return json(400, { error: "invalid_request" });
+  const reply = await deps.loadReply(person, messageId);
+  if (reply === null) return json(503, { error: "unavailable" });
+  if (reply === "not_found") return json(404, { error: "not_found" });
+  if (reply === "locked") return json(403, { error: "conversation_locked" });
+  const parts = splitForSpeech(speechTextOf(reply.content));
+  if (parts.length === 0) return json(400, { error: "nothing_to_say" });
+
+  const started = Date.now();
+  const stop = new AbortController();
+  let askedCharacters = 0;
+  let audioBytes = 0;
+  let firstSound: (ok: boolean) => void = () => {};
+  const begun = new Promise<boolean>((resolve) => { firstSound = resolve; });
+  let output!: ReadableStreamDefaultController<Uint8Array>;
+  const sound = new ReadableStream<Uint8Array>({
+    start(controller) { output = controller; },
+    cancel() { stop.abort(); },
+  });
+
+  const work = (async () => {
+    try {
+      for (const part of parts) {
+        if (stop.signal.aborted) break;
+        let heard = false;
+        await deps.speak(part, (audio) => {
+          if (!heard) askedCharacters += part.length;
+          heard = true;
+          audioBytes += audio.length;
+          if (!stop.signal.aborted) output.enqueue(audio);
+          firstSound(true);
+        }, stop.signal);
+        if (!heard) askedCharacters += part.length;
+      }
+      firstSound(true);
+      if (!stop.signal.aborted) output.close();
+    } catch (error) {
+      if (!stop.signal.aborted) {
+        reportRefusal(deps, error);
+        firstSound(false);
+        output.error(new Error("voice_failed"));
+      }
+    } finally {
+      // Paid for: every part whose sound began to arrive.
+      if (askedCharacters > 0) {
+        await deps.writeCost({
+          userId: person.userId, conversationId: reply.conversationId, callKind: "voice_speech", model: SPEECH_MODEL,
+          costUsd: speechCostUsd(askedCharacters), audioSeconds: audioBytes / SPEECH_BYTES_PER_SECOND, latencyMs: Date.now() - started,
+        });
+      }
+    }
+  })();
+  deps.keepAlive(work);
+
+  if (!(await begun)) return json(502, { error: "voice_failed" });
+  return new Response(sound, {
+    headers: {
+      ...VOICE_CORS,
+      "Content-Type": "audio/pcm",
+      "Cache-Control": "no-store",
+      // The web server in front must hand the sound on as it comes.
+      "X-Accel-Buffering": "no",
+    },
+  });
+}
+
+export async function handleVoice(req: Request, deps: VoiceDeps): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response(null, { headers: VOICE_CORS });
+  if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
+  const action = new URL(req.url).searchParams.get("action");
+  if (action !== "status" && action !== "transcribe" && action !== "speak") return json(400, { error: "invalid_request" });
+  const person = await deps.authenticate(req.headers.get("Authorization"));
+  if (!person) return json(401, { error: "unauthorized" });
+  const allowance = await deps.allowance(person.userId);
+  if (!allowance) return json(503, { error: "unavailable" });
+
+  if (action === "transcribe") return transcribe(req, deps, person.userId, allowance);
+  if (action === "speak") return speak(req, deps, person, allowance);
+  const left = remaining(allowance);
+  const premium = allowance.tier === "premium";
+  return json(200, {
+    dictation: {
+      available: allowance.allowed,
+      reason: allowance.reason,
+      remainingSeconds: left,
+      maxRecordingSeconds: Math.min(MAX_DICTATION_SECONDS, left ?? MAX_DICTATION_SECONDS),
+    },
+    speech: { available: premium && allowance.allowed, reason: premium ? allowance.reason : "not_in_plan" },
+  });
+}

@@ -63,7 +63,7 @@ describe("the shape of an alert", () => {
 describe("every alert explains itself in Russian", () => {
   const kinds: ProviderAlertKind[] = [
     "balance_empty", "key_rejected", "search_balance_empty", "search_key_rejected",
-    "search_failed", "search_switched", "memory_switched", "aux_switched",
+    "search_failed", "search_switched", "memory_switched", "aux_switched", "voice_refused",
   ];
 
   it("the alerts about the model host and the search", async () => {
