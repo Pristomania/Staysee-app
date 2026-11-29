@@ -49,7 +49,6 @@ export function planRows(plan: Plan, options?: {freeRenewable?: boolean | null})
   return [
     { text: messages, included: true },
     { text: `${plan.maxConversations} ${pluralRooms(plan.maxConversations)}`, included: true },
-    { text: `Сообщение до ${group(plan.typedCharsLimit)} знаков`, included: true },
     { text: 'Сквозная память', included: plan.features.crossMemory },
     { text: 'Динамика бесед', included: plan.features.conversationDynamics },
     { text: 'Прикрепление файлов', included: plan.features.fileAttachments },

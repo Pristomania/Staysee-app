@@ -291,7 +291,6 @@ function planCard(plan, id) {
   const rows = [
     [messages, true],
     [`${plan.conversations} ${plural(plan.conversations, "беседа", "беседы", "бесед")}`, true],
-    [`Сообщение до ${formatRub(plan.typedChars)} знаков`, true],
     ["Сквозная память", plan.features.crossMemory],
     ["Динамика бесед", plan.features.conversationDynamics],
     [plan.features.fileAttachments ? `До ${plan.files} файлов и ${plan.pictures} картинок в месяц` : "Прикрепление файлов", plan.features.fileAttachments],

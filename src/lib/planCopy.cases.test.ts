@@ -32,7 +32,7 @@ for (const locked of ['Сквозная память', 'Динамика бес�
 const basic = text('basic');
 assert(basic[0] === '+ 300 сообщений на 30 дней', basic[0]);
 assert(basic.includes('+ 3 беседы'), 'basic: three conversations');
-for (const has of ['Сквозная память', 'Динамика бесед', 'Прикрепление файлов', 'Голосовой ввод: 60 минут распознавания в месяц', 'Сообщение до 2 000 знаков']) {
+for (const has of ['Сквозная память', 'Динамика бесед', 'Прикрепление файлов', 'Голосовой ввод: 60 минут распознавания в месяц']) {
   assert(basic.includes(`+ ${has}`), `basic: ${has}`);
 }
 
@@ -43,7 +43,8 @@ assert(premium.includes('+ 6 бесед'), 'premium: six conversations');
 assert(premium.includes('+ Итоги месяца') && basic.includes('- Итоги месяца') && free.includes('- Итоги месяца'), 'the month summary row');
 // The minutes of voice are named; listening belongs to premium.
 assert(premium.includes('+ Голосовой ввод и «Слушать»: 120 минут в месяц'), 'premium voice and listening');
-assert(free.includes('+ Сообщение до 1 500 знаков'), 'free: the length of a message');
+// No message length on the cards (owner, 30.11.2026).
+assert(![...free, ...text('basic'), ...text('premium')].some((row) => /знаков/.test(row)), 'no message length');
 
 assert(/Оплата скоро/.test(PAYMENT_STATUS_LINE), PAYMENT_STATUS_LINE);
 

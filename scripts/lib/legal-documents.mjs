@@ -8,7 +8,6 @@ const rooms = count => `${count} ${count % 100 >= 11 && count % 100 <= 14 ? 'б�
 const spaced = value => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 // listening: «Слушать» (the answers read aloud) is the premium plan's and shares the minutes with the dictation.
 const features = (plan, {listening = false} = {}) => [
-  `сообщение до ${spaced(plan.typedCharsLimit)} знаков`,
   `сквозная память: ${plan.features?.crossMemory ? 'доступна' : 'недоступна'}`,
   `динамика: ${plan.features?.conversationDynamics ? 'доступна' : 'недоступна'}`,
   plan.features?.fileAttachments

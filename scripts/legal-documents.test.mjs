@@ -29,7 +29,7 @@ it('hashes exactly the expanded offer the person reads, not its source template'
   assert.match(docs.offer, /2\s490 ₽/);
   assert.match(docs.offer, /990 ₽/);
   assert.ok(docs.offer.includes('| Пакет голоса |'));
-  assert.match(docs.offer, /сообщение до 2\s000 знаков/);
+  assert.doesNotMatch(docs.offer, /знаков/);
   assert.ok(docs.offer.includes('одна запись до 5 минут'));
 });
 
