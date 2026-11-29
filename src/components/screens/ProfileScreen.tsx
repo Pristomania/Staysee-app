@@ -24,6 +24,7 @@ import { BillingCheckNotice } from '../payments/BillingCheckNotice';
 import { ROOM_COPY } from '../../lib/roomCopy';
 import { DeleteAccountDataSection } from '../DeleteAccountDataSection';
 import { DeleteRoomSection } from '../DeleteRoomSection';
+import { AppLockSection } from '../appLock/AppLockSection';
 import { ScreenBackHeader, StickyScreenLayout, useSectionLabelClass } from '../layout';
 
 function CabinetRow({
@@ -203,6 +204,19 @@ export function ProfileScreen() {
           </div>
         )}
       </section>
+
+      {user && (
+        <section className="mb-6">
+          <AppLockSection
+            userId={user.id}
+            cardClass={card}
+            onPassword={async () => {
+              await signOut();
+              replaceNavigation('login');
+            }}
+          />
+        </section>
+      )}
 
       <button
         type="button"

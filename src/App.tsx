@@ -4,6 +4,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { PlanProvider } from './context/PlanContext';
 import { PaywallProvider } from './context/PaywallContext';
+import { AppLockGate } from './components/appLock/AppLockGate';
 import { PaymentTestReturnRouter } from './components/payments/PaymentTestReturnRouter';
 import {ProtectedConversationScreen} from './components/ProtectedConversationScreen';
 import {ConversationLeaseProvider} from './context/ConversationLeaseContext';
@@ -194,6 +195,23 @@ function AppContent() {
   return renderScreen();
 }
 
+/** The code on the app (when the person has set one) covers everything the app shows, its offers to pay included. */
+function CodedApp({ children }: { children: React.ReactNode }) {
+  const { user, signOut } = useAuth();
+  const { replaceNavigation } = useApp();
+  return (
+    <AppLockGate
+      userId={user?.id ?? null}
+      onPassword={async () => {
+        await signOut();
+        replaceNavigation('login');
+      }}
+    >
+      {children}
+    </AppLockGate>
+  );
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -201,9 +219,11 @@ function App() {
         <AppProvider>
           <ThemeProvider>
             <ConversationLeaseProvider>
-              <PaywallProvider>
-                <AppContent />
-              </PaywallProvider>
+              <CodedApp>
+                <PaywallProvider>
+                  <AppContent />
+                </PaywallProvider>
+              </CodedApp>
             </ConversationLeaseProvider>
             <PaymentTestReturnRouter />
           </ThemeProvider>
