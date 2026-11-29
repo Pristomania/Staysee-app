@@ -47,6 +47,18 @@ export function betaDiscount(plan: Plan): BetaDiscount | null {
   };
 }
 
+/** A paid plan is a subscription with automatic charges (owner's decision of 30.11.2026); packs are bought once. */
+export const SUBSCRIPTION_NOTE = 'Подписка: списание каждые 30 дней, отключить можно в любой момент.';
+
+/**
+ * What the person agrees to beside the payment button of a plan: a separate box, not ticked in advance, that says how
+ * much, how often, for what and until when, with the offer. The checkout shows exactly this text.
+ */
+export function subscriptionConsent(plan: Plan): string {
+  if (!plan.priceRub || plan.periodDays === null) throw new Error('no_subscription');
+  return `Даю согласие на автоматические списания: ${group(plan.priceRub)} ₽ каждые ${plan.periodDays} дней за тариф «${plan.label}» с банковской карты, которой плачу сейчас, пока не отключу подписку. Принимаю условия оферты.`;
+}
+
 export interface PlanRow {
   text: string;
   /** False: the plan does not have it. The row stays, shown as closed, so the person sees what opens with a plan. */

@@ -304,7 +304,7 @@ function planCard(plan, id) {
     ["Итоги месяца", plan.features.monthSummary],
   ];
   const note = plan.periodDays
-    ? "неиспользованные сообщения не переносятся, автоматических списаний нет"
+    ? `подписка: списание каждые ${plan.periodDays} дней, отключить можно в любой момент; неиспользованные сообщения не переносятся`
     : "банковская карта не нужна";
   return `<section class="plan${id === "basic" ? " plan--main" : ""}" data-plan="${id}">
         <p class="plan-name">${plan.label}</p>
@@ -326,9 +326,7 @@ function pricingBody() {
       .deal{display:inline-block;margin:4px 0 12px;padding:5px 12px;border-radius:999px;background:linear-gradient(135deg,#e6cd95,#c9a96e);color:#16120a;font-size:12px;font-weight:700;letter-spacing:.04em;box-shadow:0 6px 18px rgba(201,169,110,.28)}
       .price .old{display:block;margin-bottom:2px;color:var(--muted);font-size:19px;letter-spacing:0;text-decoration:line-through;text-decoration-color:var(--gold);text-decoration-thickness:2px}
       .after{margin:-8px 0 14px;color:var(--muted);font-size:13px}
-      .plan[data-plan="free"] .price{margin-top:68px}
       @media(min-width:641px){.plans{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.plan{padding:24px 18px 20px}}
-      @media(max-width:640px){.plan[data-plan="free"] .price{margin-top:0}}
     </style>
     <div class="plans">
       ${planCard(free, "free")}
@@ -336,7 +334,7 @@ function pricingBody() {
       ${planCard(premium, "premium")}
     </div>
     <p>На платных тарифах можно прикреплять документы .txt, .md, .docx, .pdf и картинки: на тарифе «${basic.label}» до ${basic.files} файлов и ${basic.pictures} картинок в месяц, на тарифе «${premium.label}» до ${premium.files} файлов и ${premium.pictures} картинок. Диктовка распознаётся моделью искусственного интеллекта провайдера Cloud.ru: ${basic.voiceMinutes} минут в месяц на тарифе «${basic.label}» и ${premium.voiceMinutes} минут на тарифе «${premium.label}» (вместе с «Слушать»), одна запись до ${Math.round(DICTATED_CHARS_LIMIT / 900)} минут; когда минуты закончились, речь распознаётся на самом устройстве.</p>
-    <p>Пока действует платный тариф, повторно купить его или перейти на тариф дешевле нельзя. С тарифа «${basic.label}» можно перейти на тариф «${premium.label}»: оплачивается полная цена, начинается новый срок ${premium.periodDays} дней, остаток сообщений тарифа «${basic.label}» не переносится, купленные пакеты и беседы сохраняются.</p>
+    <p>С тарифа «${basic.label}» можно перейти на тариф «${premium.label}»: оплачивается полная цена, начинается новый срок ${premium.periodDays} дней, дальше списания идут по тарифу «${premium.label}», остаток сообщений тарифа «${basic.label}» не переносится, купленные пакеты и беседы сохраняются. Чтобы перейти на тариф дешевле, отключите подписку и оформите другой тариф после окончания оплаченного срока.</p>
     <p class="note" data-beta>Сейчас идёт бета-тестирование. После его окончания цены и объём ресурсов в тарифах могут измениться. Изменения не затрагивают уже оплаченный период и купленные пакеты.</p>
     <section class="note" data-product="pack100">
       <h2>Дополнительные ${PACK.messages} сообщений</h2>
@@ -360,9 +358,11 @@ function pricingBody() {
 
     <h2>Оплата и получение доступа</h2>
     <ul>
-      <li>Оплата проходит через платёжный сервис Робокасса (ООО «Робо.Ру»). Способы оплаты, например банковские карты и СБП, определяет платёжный сервис.</li>
+      <li>Оплата проходит через платёжный сервис Робокасса (ООО «Робо.Ру»).</li>
+      <li>Платный тариф оформляется подпиской и оплачивается банковской картой: стоимость списывается каждые ${basic.periodDays} дней, пока вы не отключите подписку в приложении или письмом на <a href="mailto:${SELLER.email}">${SELLER.email}</a>. После отключения тариф действует до конца оплаченного срока. Если списание не прошло, новый срок не начинается.</li>
+      <li>Пакеты покупаются разово, когда вам нужно: способы оплаты, например банковские карты и СБП, определяет платёжный сервис.</li>
       <li>Это услуга в электронном виде, доставки нет. Доступ к оплаченному тарифу открывается автоматически на вашей учётной записи сразу после подтверждения оплаты.</li>
-      <li>Кассовый чек приходит на адрес электронной почты, указанный при оплате.</li>
+      <li>Кассовый чек приходит на адрес электронной почты, указанный при оплате, в том числе при каждом списании.</li>
       <li>Стоимость указана в рублях. Изменение тарифов не затрагивает уже оплаченные периоды.</li>
     </ul>
 

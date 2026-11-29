@@ -4,7 +4,7 @@ import { usePlan } from '../../context/PlanContext';
 import { useTheme } from '../../context/ThemeContext';
 import { PAYMENT_AVAILABLE } from '../../lib/payments';
 import { counterLine, renewalLine } from '../../lib/messageCounter';
-import { betaDiscount, BETA_NOTE, PACK_TITLE, PAYMENT_STATUS_LINE, VOICE_PACK_TITLE, packPriceLine, packRows, planRows, priceLine, voicePackPriceLine, voicePackRows } from '../../lib/planCopy';
+import { betaDiscount, SUBSCRIPTION_NOTE, BETA_NOTE, PACK_TITLE, PAYMENT_STATUS_LINE, VOICE_PACK_TITLE, packPriceLine, packRows, planRows, priceLine, voicePackPriceLine, voicePackRows } from '../../lib/planCopy';
 import { PLANS, type PlanId } from '../../lib/plans';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
 import { PaymentTestEntry } from '../payments/PaymentTestEntry';
@@ -99,6 +99,10 @@ export function TariffsScreen() {
                   </li>
                 ))}
               </ul>
+
+              {id !== 'free' && (
+                <p data-subscription className={`${theme.textMuted} mb-3 text-xs font-light leading-relaxed`}>{SUBSCRIPTION_NOTE}</p>
+              )}
 
               {id !== 'free' && !isCurrent && (
                 // No payment is connected yet, so the button cannot take money and says so. When the payment service is

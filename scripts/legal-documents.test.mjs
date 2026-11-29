@@ -56,7 +56,8 @@ it('the offer says what the owner decided on 30.11.2026', () => {
   assert.match(offer, /изменять тарифы с уведомлением за 10 дней/);
   assert.match(offer, /«Итоги месяца» по беседе, не чаще раза в 30 дней/);
   assert.match(offer, /голосовой ввод и озвучивание ответов «Слушать»: 120 минут в месяц на то и другое/);
-  assert.match(offer, /повторно купить его или перейти на тариф дешевле нельзя/);
+  assert.match(offer, /оформить его повторно нельзя/);
+  assert.match(offer, /Чтобы перейти на тариф дешевле, нужно отключить подписку/);
   assert.match(offer, /С тарифа «Базовый» можно перейти на тариф «Премиум»/);
   assert.match(offer, /использовано не более 3 \(трёх\) диалоговых пар/);
   assert.match(offer, /Диалоговая пара[^.]*одно сообщение Пользователя и ответ Сервиса на него/);
@@ -69,3 +70,26 @@ it('the offer says what the owner decided on 30.11.2026', () => {
   assert.match(offer, /\| Бесплатный \|[^\n]*динамика: недоступна/);
 });
 
+it('the paid plans are a subscription with automatic charges, the packs are bought once (owner, 30.11.2026)', () => {
+  const docs = loadLegalDocs();
+  const offer = docs.offer.replace(/ /g, ' ');
+  assert.doesNotMatch(offer, /Автоматическое списание денежных средств не производится/);
+  assert.match(offer, /Платный тариф предоставляется по подписке с автоматическими списаниями/);
+  assert.match(offer, /отдельной отметкой, не проставленной заранее/);
+  assert.match(offer, /каждые 30 \(тридцать\) дней/);
+  assert.match(offer, /отказаться от автоматических списаний[^.]*отключить подписку в Приложении или написать на \*\*support\.stayseeai@gmail\.com\*\*/);
+  assert.match(offer, /Если списание не прошло, следующий срок не начинается/);
+  assert.match(offer, /Дополнительные пакеты сообщений и минут голоса покупаются разово/);
+  assert.match(offer, /Новая цена подписки применяется к списаниям после окончания этого срока/);
+  assert.match(offer, /Подписка на платный тариф оплачивается только банковской картой/);
+  assert.match(offer, /в том числе при каждом автоматическом списании/);
+  assert.match(offer, /списания за «Базовый» прекращаются/);
+  assert.match(offer, /При удалении учётной записи подписка отключается/);
+  // The consent and the policy name the data of the payments and the subscription; the card itself never reaches us.
+  for (const doc of [docs.consent, docs.privacy]) {
+    assert.match(doc, /согласии на автоматические списания|согласия на автоматические списания/);
+    assert.match(doc, /банковской карты Оператор не получает/);
+  }
+  assert.match(docs.consent, /\*\*Редакция:\*\* 1\.7/);
+  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.9/);
+});

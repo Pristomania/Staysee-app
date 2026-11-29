@@ -90,6 +90,17 @@ describe("every page carries what a buyer and the payment service must see", () 
     assert.match(html, /\+7 \(495\) 989-50-50/);
   });
 
+  it("says that a paid plan is a subscription and how to stop it", () => {
+    const html = pages["pricing.html"];
+    assert.doesNotMatch(html, /автоматических списаний нет/);
+    for (const id of ["basic", "premium"]) {
+      assert.match(new RegExp(`<section class="plan[^"]*" data-plan="${id}">[^]*?</section>`).exec(html)?.[0] ?? "", /подписка: списание каждые 30 дней, отключить можно в любой момент/, id);
+    }
+    assert.match(html, /пока вы не отключите подписку в приложении или письмом/);
+    assert.match(html, /Пакеты покупаются разово/);
+    assert.match(html, /в том числе при каждом списании/);
+  });
+
   it("shows the beta discount: the price after the beta crossed out and named so; no count of people, no dates", () => {
     const card = (id) => new RegExp(`<section class="plan[^"]*" data-plan="${id}">[^]*?</section>`).exec(pages["pricing.html"])?.[0].replace(/\u00a0|&nbsp;/g, " ") ?? "";
     for (const [id, now, after] of [["basic", "2 490", "3 550"], ["premium", "4 900", "6 990"]]) {
@@ -125,8 +136,11 @@ describe("every page carries what a buyer and the payment service must see", () 
   });
 
   it("no page promises something the offer does not say: auto-renewal", () => {
-    assert.match(pages["pricing.html"], /автоматических списаний нет/);
-    assert.match(pages["offer.html"], /Автоматическое списание денежных средств не производится/);
+    // A subscription since 30.11.2026: both pages say it, and both say how to stop it.
+    for (const file of ["pricing.html", "offer.html"]) {
+      assert.match(pages[file], /списани[а-я]*[^<]*каждые 30|каждые 30 [^<]*списыва/, file);
+      assert.match(pages[file], /отключите подписку|отключить подписку/, file);
+    }
   });
 });
 

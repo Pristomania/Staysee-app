@@ -4,7 +4,7 @@
  */
 
 import { PLANS } from './plans.ts';
-import { betaDiscount, LOCKED_LABEL, PACK_TITLE, PAYWALL_GO, PAYWALL_LATER, PAYMENT_STATUS_LINE, packPriceLine, packRows, priceLine, planRows, BETA_NOTE, VOICE_PACK_TITLE, voicePackPriceLine, voicePackRows } from './planCopy.ts';
+import { betaDiscount, subscriptionConsent, SUBSCRIPTION_NOTE, LOCKED_LABEL, PACK_TITLE, PAYWALL_GO, PAYWALL_LATER, PAYMENT_STATUS_LINE, packPriceLine, packRows, priceLine, planRows, BETA_NOTE, VOICE_PACK_TITLE, voicePackPriceLine, voicePackRows } from './planCopy.ts';
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -65,5 +65,13 @@ assert(![PACK_TITLE, packPriceLine(), ...pack].some((line) => /\$|потол|с�
 assert(VOICE_PACK_TITLE === 'Докупить минуты голоса' && voicePackPriceLine() === '390 ₽ за 60 минут', voicePackPriceLine());
 assert(voicePackRows().join() === 'Тратятся после минут вашего тарифа,Действуют 12 месяцев,Для тарифов с голосовым вводом', voicePackRows().join());
 assert(/бета-тестирование/.test(BETA_NOTE) && /уже оплаченный период/.test(BETA_NOTE), BETA_NOTE);
+
+// A paid plan is a subscription (owner, 30.11.2026).
+assert(SUBSCRIPTION_NOTE === 'Подписка: списание каждые 30 дней, отключить можно в любой момент.', SUBSCRIPTION_NOTE);
+const consent = subscriptionConsent(PLANS.basic).replace(/\u00a0/g, ' ');
+assert(consent === 'Даю согласие на автоматические списания: 2 490 ₽ каждые 30 дней за тариф «Базовый» с банковской карты, которой плачу сейчас, пока не отключу подписку. Принимаю условия оферты.', consent);
+let freeRefused = false;
+try { subscriptionConsent(PLANS.free); } catch { freeRefused = true; }
+assert(freeRefused, 'nothing to subscribe to on the free plan');
 
 console.log('All planCopy cases passed.');
