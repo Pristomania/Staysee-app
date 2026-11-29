@@ -8,6 +8,8 @@ export type AiSendStatus =
   | 'network_error'
   | 'http_error'
   | 'empty_response'
+  /** «стоп» reached the server before the reply was saved: nothing is saved, the message is not counted. */
+  | 'cancelled'
   | 'images_error'
   /** Refused by a limit of the plan before anything was spent: too long, or no files or pictures left. */
   | 'limit_error';

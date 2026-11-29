@@ -64,6 +64,8 @@ const kept = [
   "trial_report_runs",
   // Migration 126: pictures given back after a failed turn, a count only; wiping it would take them again.
   "picture_refunds",
+  // Migration 127: where each sent message stands, no text; rows live a week and go with the conversation.
+  "chat_turns",
   "admin_users", "account_label_assignments",
   "robokassa_test_orders", "billing_live_orders",
 ];
