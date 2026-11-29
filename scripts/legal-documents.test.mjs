@@ -13,9 +13,10 @@ it('expands current tariff data in every marker, the premium plan too', () => {
   };
   const htmlSource = expandLegalMarkdown('{{PUBLIC_TARIFFS}}\n{{PUBLIC_TARIFFS}}', plans, {priceRub: 321, messages: 17, validMonths: 9});
   assert.equal(htmlSource.split('Basic fixture').length - 1, 2);
-  assert.ok(htmlSource.includes('1 234 ₽ | 83 | 14 дней'));
-  assert.ok(htmlSource.includes('321 ₽ | 17 | 9 месяцев'));
-  assert.match(htmlSource, /5\s678 ₽ \| 91 \| 21 дней/);
+  assert.ok(htmlSource.includes('| 83 | 14 дней'));
+  assert.ok(htmlSource.includes('| 17 | 9 месяцев'));
+  assert.doesNotMatch(htmlSource, /₽/, 'the offer names no price');
+  assert.ok(htmlSource.includes('| 91 | 21 дней'));
   assert.ok(!htmlSource.includes('{{'));
   assert.equal(expandLegalMarkdown('Без таблицы', plans, {}), 'Без таблицы');
 });
@@ -26,8 +27,7 @@ it('hashes exactly the expanded offer the person reads, not its source template'
   const meta = JSON.parse(/export const OFFER_META = (\{[\s\S]*?\});/.exec(buildLegalFiles()['src/content/legal/offer.ts'])[1]);
   assert.equal(meta.sha256, createHash('sha256').update(docs.offer).digest('hex'));
   assert.notEqual(meta.sha256, createHash('sha256').update(source).digest('hex'));
-  assert.match(docs.offer, /2\s490 ₽/);
-  assert.match(docs.offer, /990 ₽/);
+  assert.doesNotMatch(docs.offer, /₽/);
   assert.ok(docs.offer.includes('| Пакет голоса |'));
   assert.doesNotMatch(docs.offer, /знаков/);
   assert.ok(docs.offer.includes('одна запись до 5 минут'));
@@ -50,11 +50,12 @@ it('uses the actual feature flags and renewal limits instead of promising disabl
 it('the offer says what the owner decided on 30.11.2026', () => {
   const offer = loadLegalDocs().offer.replace(/ /g, ' ');
   assert.match(offer, /\*\*Редакция:\*\* 1\.6/);
-  assert.match(offer, /\| Премиум \| 4 990 ₽ \| 700 \| 30 дней с подтверждения оплаты \| 6 бесед;/);
+  assert.match(offer, /\| Премиум \| 700 \| 30 дней с подтверждения оплаты \| 6 бесед;/);
+  // Owner, 30.11.2026: no prices and no daily limits in the offer; the prices change with ten days' notice.
+  assert.doesNotMatch(offer, /₽|Стоимость \||За 24 часа|за сутки не более/);
+  assert.match(offer, /изменять тарифы с уведомлением за 10 дней/);
   assert.match(offer, /«Итоги месяца» по беседе, не чаще раза в 30 дней/);
   assert.match(offer, /голосовой ввод и озвучивание ответов «Слушать»: 120 минут в месяц на то и другое/);
-  assert.match(offer, /За 24 часа можно отправить не более 200 сообщений на тарифе «Базовый», не более 1 000 на тарифе «Премиум» и не более 50 без действующего платного тарифа\./);
-  assert.match(offer, /К одному сообщению можно прикрепить не более 3 картинок, за сутки не более 20\./);
   assert.match(offer, /повторно купить его или перейти на тариф дешевле нельзя/);
   assert.match(offer, /С тарифа «Базовый» можно перейти на тариф «Премиум»/);
   assert.match(offer, /использовано не более 3 \(трёх\) диалоговых пар/);

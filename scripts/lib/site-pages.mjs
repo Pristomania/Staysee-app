@@ -3,8 +3,7 @@
 // The legal pages are rendered from the same documents the app shows (docs/legal), so the two never drift apart.
 // The look copies the site's existing document page (privacy.html). Authored copy follows the site's rule: no long dash.
 
-import { PLANS, PACK, VOICE_PACK, DAILY_MESSAGES, DICTATED_CHARS_LIMIT, voiceInputFor } from '../../supabase/functions/_shared/plans.ts';
-import { MAX_IMAGES_PER_DAY, MAX_IMAGES_PER_MESSAGE } from '../../supabase/functions/_shared/imageAttachments.ts';
+import { PLANS, PACK, VOICE_PACK, DICTATED_CHARS_LIMIT, voiceInputFor } from '../../supabase/functions/_shared/plans.ts';
 
 export const SITE_URL = "https://stayseeai.online";
 export const APP_URL = "https://app.stayseeai.online/";
@@ -23,6 +22,7 @@ export const SELLER = {
 export const TARIFFS = Object.fromEntries(Object.entries(PLANS).map(([id, plan]) => [id, {
   label: plan.label,
   priceRub: plan.priceRub,
+  priceAfterBetaRub: plan.priceAfterBetaRub,
   periodDays: plan.periodDays,
   messages: plan.messages,
   renewMonths: plan.renewAfterIdleMonths,
@@ -284,7 +284,12 @@ const plural = (n, one, few, many) => {
 
 /** One card: the name, the price, what the plan gives and, shown as closed, what it does not. */
 function planCard(plan, id) {
-  const price = plan.priceRub ? `${formatRub(plan.priceRub)}&nbsp;₽ <span>за ${plan.periodDays} дней</span>` : "0&nbsp;₽";
+  // The beta discount: the price after the beta stands crossed out and is named under the price of today.
+  const after = plan.priceAfterBetaRub;
+  const crossed = after ? `<s class="old">${formatRub(after)}&nbsp;₽</s> ` : "";
+  const badge = after ? `<p class="deal">−${Math.round((1 - plan.priceRub / after) * 100)}% на время беты</p>` : "";
+  const later = after ? `\n        <p class="after">После беты: ${formatRub(after)}&nbsp;₽</p>` : "";
+  const price = plan.priceRub ? `${crossed}${formatRub(plan.priceRub)}&nbsp;₽ <span>за ${plan.periodDays} дней</span>` : "0&nbsp;₽";
   const messages = plan.periodDays
     ? `${formatRub(plan.messages)} ${plural(plan.messages, "сообщение", "сообщения", "сообщений")} на ${plan.periodDays} дней`
     : `${plan.messages} сообщений, новые через ${formatMonths(plan.renewMonths)} после последнего`;
@@ -303,7 +308,8 @@ function planCard(plan, id) {
     : "банковская карта не нужна";
   return `<section class="plan${id === "basic" ? " plan--main" : ""}" data-plan="${id}">
         <p class="plan-name">${plan.label}</p>
-        <p class="price">${price}</p>
+        ${badge}
+        <p class="price">${price}</p>${later}
         <ul class="rows">
           ${rows.map(([label, included]) => `<li class="${included ? "on" : "off"}">${label}</li>`).join("\n          ")}
         </ul>
@@ -316,14 +322,20 @@ function pricingBody() {
   return `<h1>Тарифы StaySee AI</h1>
     <p class="lead">StaySee AI - приложение для спокойного разговора с ИИ-собеседником Стэйси. Объём тарифа измеряется в сообщениях: одно ваше сообщение вместе с ответом Стэйси считается за одно.</p>
 
-    <style>@media(min-width:641px){.plans{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.plan{padding:24px 18px 20px}}</style>
+    <style>
+      .deal{display:inline-block;margin:4px 0 12px;padding:5px 12px;border-radius:999px;background:linear-gradient(135deg,#e6cd95,#c9a96e);color:#16120a;font-size:12px;font-weight:700;letter-spacing:.04em;box-shadow:0 6px 18px rgba(201,169,110,.28)}
+      .price .old{display:block;margin-bottom:2px;color:var(--muted);font-size:19px;letter-spacing:0;text-decoration:line-through;text-decoration-color:var(--gold);text-decoration-thickness:2px}
+      .after{margin:-8px 0 14px;color:var(--muted);font-size:13px}
+      .plan[data-plan="free"] .price{margin-top:68px}
+      @media(min-width:641px){.plans{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.plan{padding:24px 18px 20px}}
+      @media(max-width:640px){.plan[data-plan="free"] .price{margin-top:0}}
+    </style>
     <div class="plans">
       ${planCard(free, "free")}
       ${planCard(basic, "basic")}
       ${planCard(premium, "premium")}
     </div>
     <p>На платных тарифах можно прикреплять документы .txt, .md, .docx, .pdf и картинки: на тарифе «${basic.label}» до ${basic.files} файлов и ${basic.pictures} картинок в месяц, на тарифе «${premium.label}» до ${premium.files} файлов и ${premium.pictures} картинок. Диктовка распознаётся моделью искусственного интеллекта провайдера Cloud.ru: ${basic.voiceMinutes} минут в месяц на тарифе «${basic.label}» и ${premium.voiceMinutes} минут на тарифе «${premium.label}» (вместе с «Слушать»), одна запись до ${Math.round(DICTATED_CHARS_LIMIT / 900)} минут; когда минуты закончились, речь распознаётся на самом устройстве.</p>
-    <p>В сутки есть пределы: за 24 часа не более ${formatRub(DAILY_MESSAGES.basic)} сообщений на тарифе «${basic.label}», не более ${formatRub(DAILY_MESSAGES.premium)} на тарифе «${premium.label}» и не более ${DAILY_MESSAGES.free} без действующего платного тарифа; не более ${MAX_IMAGES_PER_MESSAGE} картинок в одном сообщении и ${MAX_IMAGES_PER_DAY} в сутки.</p>
     <p>Пока действует платный тариф, повторно купить его или перейти на тариф дешевле нельзя. С тарифа «${basic.label}» можно перейти на тариф «${premium.label}»: оплачивается полная цена, начинается новый срок ${premium.periodDays} дней, остаток сообщений тарифа «${basic.label}» не переносится, купленные пакеты и беседы сохраняются.</p>
     <p class="note" data-beta>Сейчас идёт бета-тестирование. После его окончания цены и объём ресурсов в тарифах могут измениться. Изменения не затрагивают уже оплаченный период и купленные пакеты.</p>
     <section class="note" data-product="pack100">

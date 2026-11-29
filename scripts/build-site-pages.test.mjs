@@ -72,7 +72,7 @@ describe("every page carries what a buyer and the payment service must see", () 
   it("the tariffs page sells both paid plans and the two packs", () => {
     const html = pages["pricing.html"];
     assert.match(html, /data-plan="premium"/);
-    assert.match(html, /4(?:\s|&nbsp;)990/);
+    assert.match(html, /4(?:\s|&nbsp;)900/);
     assert.match(html, /700 сообщений на 30 дней/);
     assert.match(html, /data-product="pack100"/);
     assert.match(html, /990(?:\s|&nbsp;)₽/);
@@ -83,12 +83,22 @@ describe("every page carries what a buyer and the payment service must see", () 
 
   it("the tariffs page says what the owner decided on 30.11.2026", () => {
     const html = pages["pricing.html"].replace(/\u00a0|&nbsp;/g, " ");
-    assert.match(html, /за 24 часа не более 200 сообщений на тарифе «Базовый», не более 1 000 на тарифе «Премиум» и не более 50 без действующего платного тарифа/i);
-    assert.match(html, /не более 3 картинок в одном сообщении и 20 в сутки/);
+    assert.doesNotMatch(html, /за 24 часа|в сутки/);
     assert.match(html, /С тарифа «Базовый» можно перейти на тариф «Премиум»/);
     assert.match(html, /не более 3 диалоговых пар/);
     assert.doesNotMatch(html, /диалоговых сеансов|2000-122/);
     assert.match(html, /\+7 \(495\) 989-50-50/);
+  });
+
+  it("shows the beta discount: the price after the beta crossed out and named so; no count of people, no dates", () => {
+    const card = (id) => new RegExp(`<section class="plan[^"]*" data-plan="${id}">[^]*?</section>`).exec(pages["pricing.html"])?.[0].replace(/\u00a0|&nbsp;/g, " ") ?? "";
+    for (const [id, now, after] of [["basic", "2 490", "3 550"], ["premium", "4 900", "6 990"]]) {
+      assert.match(card(id), new RegExp(`<s class="old">${after} ₽</s> ${now} ₽`), id);
+      assert.match(card(id), /−30% на время беты/, id);
+      assert.match(card(id), new RegExp(`После беты: ${after} ₽`), id);
+    }
+    assert.doesNotMatch(card("free"), /<s |беты/);
+    assert.doesNotMatch(pages["pricing.html"], /первых \d+|до \d{1,2} (декабря|января)|осталось \d+/i);
   });
 
   it("each card shows what the plan gives and, marked closed, what it does not", () => {

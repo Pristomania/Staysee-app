@@ -16,14 +16,12 @@ describe('documents for the public storefront', () => {
     assert.match(html, /12 месяцев/);
   });
 
-  it('contains the actual product prices in the offer itself, not just a link', () => {
+  it('keeps the prices on the tariffs page, which the offer points to', () => {
     const offer = pages['offer.html'];
     assert.match(offer, /<table>/);
-    assert.match(offer, /2(?:\s|&nbsp;)*490/);
-    assert.match(offer, /300/);
-    assert.match(offer, /990/);
-    assert.match(offer, /390/);
-    assert.match(offer, /4(?:\s|&nbsp;)*990/);
+    assert.doesNotMatch(offer, /₽/);
+    assert.match(offer, /href="https:\/\/stayseeai\.online\/pricing\.html"/);
+    for (const price of [/2(?:\s|&nbsp;)*490/, /4(?:\s|&nbsp;)*900/, /990/, /390/]) assert.match(pages['pricing.html'], price);
     assert.doesNotMatch(offer, /\{\{[^}]+\}\}/);
   });
 
@@ -36,7 +34,7 @@ describe('documents for the public storefront', () => {
     }
   });
 
-  it('keeps the five-column tariff table readable inside a horizontal scroller on phones', () => {
+  it('keeps the wide tariff table readable inside a horizontal scroller on phones', () => {
     const offer = pages['offer.html'];
     assert.match(offer, /class="table-wrap table-wrap--wide"><table>/);
     assert.match(offer, /\.table-wrap--wide table\{min-width:680px\}/);

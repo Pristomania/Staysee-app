@@ -28,6 +28,25 @@ function pluralRooms(count: number): string {
   return 'бесед';
 }
 
+export interface BetaDiscount {
+  /** "−30% на время беты" */
+  badge: string;
+  /** The price after the beta, shown crossed out. */
+  oldPrice: string;
+  after: string;
+}
+
+/** The beta discount of a plan, or null. No count of people and no dates (owner's decision of 30.11.2026). */
+export function betaDiscount(plan: Plan): BetaDiscount | null {
+  const after = plan.priceAfterBetaRub;
+  if (!after || after <= plan.priceRub) return null;
+  return {
+    badge: `−${Math.round((1 - plan.priceRub / after) * 100)}% на время беты`,
+    oldPrice: `${group(after)} ₽`,
+    after: `После беты: ${group(after)} ₽`,
+  };
+}
+
 export interface PlanRow {
   text: string;
   /** False: the plan does not have it. The row stays, shown as closed, so the person sees what opens with a plan. */

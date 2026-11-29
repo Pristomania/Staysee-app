@@ -63,7 +63,7 @@ describe("what each plan includes", () => {
     assert.equal(premium.maxTokensOutput, 2000);
     assert.deepEqual(premium.features, { ...PLANS.basic.features, monthSummary: true });
     assert.equal(premium.voiceInput, "ai");
-    assert.deepEqual([premium.priceRub, premium.periodDays, premium.messages], [4990, 30, 700]);
+    assert.deepEqual([premium.priceRub, premium.periodDays, premium.messages], [4900, 30, 700]);
     assert.deepEqual([premium.typedCharsLimit, premium.historyChars, premium.voiceMinutes, premium.picturesPerPeriod, premium.filesPerPeriod], [2000, 13500, 120, 70, 30]);
   });
 
@@ -185,11 +185,16 @@ describe("the database and the site say the same", () => {
     assert.equal(JSON.stringify(PLANS).includes("cost_cap"), false);
   });
 
-  it("the daily limits the offer names are those the database sets (migration 117 and the expiry of a paid plan)", () => {
-    const text = sql("_117_tariffs_2026_11.sql");
-    const paid = /daily_request_limit=CASE v_order\.product_id WHEN 'basic' THEN (\d+) ELSE (\d+) END/.exec(text);
-    assert.deepEqual([Number(paid?.[1]), Number(paid?.[2])], [server.DAILY_MESSAGES.basic, server.DAILY_MESSAGES.premium]);
-    assert.match(sql("_100_paid_access_backend.sql"), new RegExp(`SET tier='free',daily_request_limit=${server.DAILY_MESSAGES.free},`));
+  it("the last definition of each order function asks the prices of the plans and the packs", () => {
+    // Whoever redefines an order function later must keep these amounts (premium 4 900 since 30.11.2026).
+    const dir = new URL("../../migrations/", import.meta.url);
+    const all = readdirSync(dir).filter((name) => name.endsWith(".sql")).sort().map((name) => readFileSync(new URL(name, dir), "utf8")).join("\n");
+    const expected = [PLANS.basic.priceRub, PLANS.premium.priceRub, server.PACK.priceRub, server.VOICE_PACK.priceRub].map((rub) => rub * 100);
+    for (const name of ["create_billing_live_order", "create_robokassa_test_order"]) {
+      const body = all.slice(all.lastIndexOf(`FUNCTION public.${name}(`.replace("FUNCTION", "OR REPLACE FUNCTION"))).split("$$;")[0];
+      const amounts = ["basic", "premium", "pack100", "voice60"].map((product) => Number(new RegExp(`WHEN '${product}' THEN v_amount:=(\\d+)`).exec(body)?.[1]));
+      assert.deepEqual(amounts, expected, name);
+    }
   });
 
   it("the voice minutes are those of migration 115, the bought voice that of 117", () => {

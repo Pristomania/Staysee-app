@@ -4,7 +4,7 @@ import { usePlan } from '../../context/PlanContext';
 import { useTheme } from '../../context/ThemeContext';
 import { PAYMENT_AVAILABLE } from '../../lib/payments';
 import { counterLine, renewalLine } from '../../lib/messageCounter';
-import { BETA_NOTE, PACK_TITLE, PAYMENT_STATUS_LINE, VOICE_PACK_TITLE, packPriceLine, packRows, planRows, priceLine, voicePackPriceLine, voicePackRows } from '../../lib/planCopy';
+import { betaDiscount, BETA_NOTE, PACK_TITLE, PAYMENT_STATUS_LINE, VOICE_PACK_TITLE, packPriceLine, packRows, planRows, priceLine, voicePackPriceLine, voicePackRows } from '../../lib/planCopy';
 import { PLANS, type PlanId } from '../../lib/plans';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
 import { PaymentTestEntry } from '../payments/PaymentTestEntry';
@@ -57,6 +57,7 @@ export function TariffsScreen() {
         {ORDER.map((id) => {
           const plan = PLANS[id];
           const isCurrent = loaded && id === tier;
+          const deal = betaDiscount(plan);
           return (
             <section
               key={id}
@@ -67,7 +68,22 @@ export function TariffsScreen() {
                 <p className={`${theme.textPrimary} text-base font-light`}>{plan.label}</p>
                 {isCurrent && <span className="text-[11px] font-light text-[#c9a96e]">Ваш тариф</span>}
               </div>
-              <p className={`${theme.textSecondary} mb-4 text-sm font-light`}>{priceLine(plan)}</p>
+              {deal && (
+                <p data-deal className="mb-2 mt-1 inline-block rounded-full bg-gradient-to-br from-[#e6cd95] to-[#c9a96e] px-3 py-1 text-[11px] font-semibold tracking-wide text-[#16120a] shadow-[0_6px_18px_rgba(201,169,110,0.28)]">
+                  {deal.badge}
+                </p>
+              )}
+              {deal ? (
+                <div className="mb-4">
+                  <p className={`${theme.textSecondary} text-sm font-light`}>
+                    <s className="mr-2 opacity-70 decoration-[#c9a96e] decoration-2">{deal.oldPrice}</s>
+                    <span className={`${theme.textPrimary} text-lg`}>{priceLine(plan)}</span>
+                  </p>
+                  <p className={`${theme.textMuted} mt-1 text-xs font-light`}>{deal.after}</p>
+                </div>
+              ) : (
+                <p className={`${theme.textSecondary} mb-4 text-sm font-light`}>{priceLine(plan)}</p>
+              )}
 
               <ul className="mb-4 space-y-2">
                 {planRows(plan, {freeRenewable:loaded ? freeRenewable : null}).map((row) => (

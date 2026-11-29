@@ -84,10 +84,18 @@
     <h1>Тарифы StaySee AI</h1>
     <p class="lead">StaySee AI - приложение для спокойного разговора с ИИ-собеседником Стэйси. Объём тарифа измеряется в сообщениях: одно ваше сообщение вместе с ответом Стэйси считается за одно.</p>
 
-    <style>@media(min-width:641px){.plans{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.plan{padding:24px 18px 20px}}</style>
+    <style>
+      .deal{display:inline-block;margin:4px 0 12px;padding:5px 12px;border-radius:999px;background:linear-gradient(135deg,#e6cd95,#c9a96e);color:#16120a;font-size:12px;font-weight:700;letter-spacing:.04em;box-shadow:0 6px 18px rgba(201,169,110,.28)}
+      .price .old{display:block;margin-bottom:2px;color:var(--muted);font-size:19px;letter-spacing:0;text-decoration:line-through;text-decoration-color:var(--gold);text-decoration-thickness:2px}
+      .after{margin:-8px 0 14px;color:var(--muted);font-size:13px}
+      .plan[data-plan="free"] .price{margin-top:68px}
+      @media(min-width:641px){.plans{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.plan{padding:24px 18px 20px}}
+      @media(max-width:640px){.plan[data-plan="free"] .price{margin-top:0}}
+    </style>
     <div class="plans">
       <section class="plan" data-plan="free">
         <p class="plan-name">Бесплатный</p>
+        
         <p class="price">0&nbsp;₽</p>
         <ul class="rows">
           <li class="on">30 сообщений, новые через 3 месяца после последнего</li>
@@ -102,7 +110,9 @@
       </section>
       <section class="plan plan--main" data-plan="basic">
         <p class="plan-name">Базовый</p>
-        <p class="price">2 490&nbsp;₽ <span>за 30 дней</span></p>
+        <p class="deal">−30% на время беты</p>
+        <p class="price"><s class="old">3 550&nbsp;₽</s> 2 490&nbsp;₽ <span>за 30 дней</span></p>
+        <p class="after">После беты: 3 550&nbsp;₽</p>
         <ul class="rows">
           <li class="on">300 сообщений на 30 дней</li>
           <li class="on">3 беседы</li>
@@ -116,7 +126,9 @@
       </section>
       <section class="plan" data-plan="premium">
         <p class="plan-name">Премиум</p>
-        <p class="price">4 990&nbsp;₽ <span>за 30 дней</span></p>
+        <p class="deal">−30% на время беты</p>
+        <p class="price"><s class="old">6 990&nbsp;₽</s> 4 900&nbsp;₽ <span>за 30 дней</span></p>
+        <p class="after">После беты: 6 990&nbsp;₽</p>
         <ul class="rows">
           <li class="on">700 сообщений на 30 дней</li>
           <li class="on">6 бесед</li>
@@ -130,7 +142,6 @@
       </section>
     </div>
     <p>На платных тарифах можно прикреплять документы .txt, .md, .docx, .pdf и картинки: на тарифе «Базовый» до 10 файлов и 30 картинок в месяц, на тарифе «Премиум» до 30 файлов и 70 картинок. Диктовка распознаётся моделью искусственного интеллекта провайдера Cloud.ru: 60 минут в месяц на тарифе «Базовый» и 120 минут на тарифе «Премиум» (вместе с «Слушать»), одна запись до 5 минут; когда минуты закончились, речь распознаётся на самом устройстве.</p>
-    <p>В сутки есть пределы: за 24 часа не более 200 сообщений на тарифе «Базовый», не более 1 000 на тарифе «Премиум» и не более 50 без действующего платного тарифа; не более 3 картинок в одном сообщении и 20 в сутки.</p>
     <p>Пока действует платный тариф, повторно купить его или перейти на тариф дешевле нельзя. С тарифа «Базовый» можно перейти на тариф «Премиум»: оплачивается полная цена, начинается новый срок 30 дней, остаток сообщений тарифа «Базовый» не переносится, купленные пакеты и беседы сохраняются.</p>
     <p class="note" data-beta>Сейчас идёт бета-тестирование. После его окончания цены и объём ресурсов в тарифах могут измениться. Изменения не затрагивают уже оплаченный период и купленные пакеты.</p>
     <section class="note" data-product="pack100">

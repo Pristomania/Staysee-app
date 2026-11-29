@@ -70,7 +70,7 @@ test("money accepts documented 2/6 decimals without floats and rejects hidden fr
 
 test("catalog never accepts client supplied prices or prototype properties", () => {
   assert.equal(getPaymentProduct("basic").amountKopecks, 249000);
-  assert.equal(getPaymentProduct("premium").amountKopecks, 499000);
+  assert.equal(getPaymentProduct("premium").amountKopecks, 490000);
   assert.equal(getPaymentProduct("pack100").amountKopecks, 99000);
   assert.equal(getPaymentProduct("voice60").amountKopecks, 39000);
   for (

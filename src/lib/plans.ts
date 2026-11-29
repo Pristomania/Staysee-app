@@ -38,6 +38,11 @@ export interface Plan {
   label: string;
   /** Rubles per period; 0 is free. */
   priceRub: number;
+  /**
+   * The price after the beta, shown crossed out beside the price of today (owner's decision of 30.11.2026: no count of
+   * people and no dates are named). null: no discount. The price changes only when the owner says so.
+   */
+  priceAfterBetaRub: number | null;
   /** Length of a paid period; null for the free plan, whose messages come back after idleness instead. */
   periodDays: number | null;
   /** Free plan: calendar months after the last answered message when the messages come back; null for paid plans. */
@@ -68,6 +73,7 @@ export const PLANS: Record<PlanId, Plan> = {
     id: "free",
     label: "Бесплатный",
     priceRub: 0,
+    priceAfterBetaRub: null,
     periodDays: null,
     renewAfterIdleMonths: 3,
     messages: 30,
@@ -87,6 +93,7 @@ export const PLANS: Record<PlanId, Plan> = {
     id: "basic",
     label: "Базовый",
     priceRub: 2490,
+    priceAfterBetaRub: 3550,
     periodDays: 30,
     renewAfterIdleMonths: null,
     messages: 300,
@@ -103,7 +110,8 @@ export const PLANS: Record<PlanId, Plan> = {
   premium: {
     id: "premium",
     label: "Премиум",
-    priceRub: 4990,
+    priceRub: 4900,
+    priceAfterBetaRub: 6990,
     periodDays: 30,
     renewAfterIdleMonths: null,
     messages: 700,
@@ -118,12 +126,6 @@ export const PLANS: Record<PlanId, Plan> = {
     voiceInput: "ai",
   },
 };
-
-/**
- * Messages a person can send in 24 hours. free: without a paid plan (a person with a bought pack too). Enforced by
- * the database (daily_request_limit, migrations 100 and 117; a test compares). The offer names these numbers.
- */
-export const DAILY_MESSAGES: Record<PlanId, number> = { free: 50, basic: 200, premium: 1_000 };
 
 /**
  * Bought messages: a pack the person adds to any plan, the free one too. It is spent after the plan's own messages,

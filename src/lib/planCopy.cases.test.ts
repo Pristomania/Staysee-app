@@ -4,7 +4,7 @@
  */
 
 import { PLANS } from './plans.ts';
-import { LOCKED_LABEL, PACK_TITLE, PAYWALL_GO, PAYWALL_LATER, PAYMENT_STATUS_LINE, packPriceLine, packRows, priceLine, planRows, BETA_NOTE, VOICE_PACK_TITLE, voicePackPriceLine, voicePackRows } from './planCopy.ts';
+import { betaDiscount, LOCKED_LABEL, PACK_TITLE, PAYWALL_GO, PAYWALL_LATER, PAYMENT_STATUS_LINE, packPriceLine, packRows, priceLine, planRows, BETA_NOTE, VOICE_PACK_TITLE, voicePackPriceLine, voicePackRows } from './planCopy.ts';
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -17,7 +17,12 @@ assert(PAYWALL_LATER === 'Позже', PAYWALL_LATER);
 
 assert(priceLine(PLANS.free) === '0 ₽', priceLine(PLANS.free));
 assert(priceLine(PLANS.basic) === '2 490 ₽ за 30 дней', priceLine(PLANS.basic));
-assert(priceLine(PLANS.premium) === '4 990 ₽ за 30 дней', priceLine(PLANS.premium));
+assert(priceLine(PLANS.premium).replace(/\s/g, ' ') === '4 900 ₽ за 30 дней', priceLine(PLANS.premium));
+// The beta discount (owner, 30.11.2026).
+const deal = (id: 'basic' | 'premium') => JSON.stringify(betaDiscount(PLANS[id])).replace(/\u00a0/g, ' ');
+assert(betaDiscount(PLANS.free) === null, 'no discount on the free plan');
+assert(deal('basic') === JSON.stringify({ badge: '−30% на время беты', oldPrice: '3 550 ₽', after: 'После беты: 3 550 ₽' }), deal('basic'));
+assert(deal('premium') === JSON.stringify({ badge: '−30% на время беты', oldPrice: '6 990 ₽', after: 'После беты: 6 990 ₽' }), deal('premium'));
 
 const text = (id: 'free' | 'basic' | 'premium') => planRows(PLANS[id]).map((row) => `${row.included ? '+' : '-'} ${row.text}`);
 
