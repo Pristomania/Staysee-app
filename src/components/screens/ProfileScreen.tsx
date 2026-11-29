@@ -223,7 +223,7 @@ export function ProfileScreen() {
         <span className={`${theme.textSecondary} text-sm font-light`}>{ROOM_COPY.leaveRoom}</span>
       </button>
 
-      <section className="mx-auto mb-6 w-full max-w-[360px]">
+      <section className="mb-6 w-full">
         <ThemePicker />
       </section>
 
