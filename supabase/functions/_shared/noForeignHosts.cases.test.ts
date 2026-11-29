@@ -84,4 +84,12 @@ describe("the app sets up no reserve", () => {
     assert.match(weekly, /APPROVED_MODEL_DEEPSEEK_V4_PRO_CLOUDRU/);
     assert.match(weekly, /callKind: "weekly_reflection"/);
   });
+
+  it("the month summary is written by a model of Cloud.ru and its cost is written down", () => {
+    const month = read("../month-summary/index.ts");
+    assert.doesNotMatch(month, /openrouter\.ai|OPENROUTER_API_KEY/);
+    assert.match(month, /CLOUDRU_BASE_URL/);
+    assert.match(month, /APPROVED_MODEL_DEEPSEEK_V4_PRO_CLOUDRU/);
+    assert.match(month, /callKind: "month_summary"/);
+  });
 });

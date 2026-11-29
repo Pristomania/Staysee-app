@@ -3,8 +3,9 @@ import { splitPhotoBlocks } from './photoBlocks';
 
 /**
  * A conversation as a file the person takes away before deleting it: a plain text file (it opens on any phone and loses
- * nothing, emoji included) with the messages, the memory facts of the conversation and the facts «Обо мне» that were
- * taken from it. The database gives them through export_my_conversation (migration 116), also for a closed conversation.
+ * nothing, emoji included) with the messages, the memory facts of the conversation, the facts «Обо мне» that were
+ * taken from it and its month summaries. The database gives them through export_my_conversation (migrations 116 and 122),
+ * also for a closed conversation.
  */
 
 export interface ConversationExport {
@@ -12,6 +13,7 @@ export interface ConversationExport {
   messages: Array<{ sender: 'user' | 'ai'; content: string; createdAt: string }>;
   facts: MemoryV3ExportItem[];
   sharedFacts: MemoryV3ExportItem[];
+  monthSummaries: Array<{ content: string; createdAt: string }>;
 }
 
 export interface FileOptions {
@@ -27,6 +29,12 @@ function parseMessage(value: unknown): ConversationExport['messages'][number] | 
   const row = record(value);
   if (!row || (row.sender !== 'user' && row.sender !== 'ai') || typeof row.content !== 'string' || typeof row.createdAt !== 'string') return null;
   return { sender: row.sender, content: row.content, createdAt: row.createdAt };
+}
+
+function parseSummary(value: unknown): ConversationExport['monthSummaries'][number] | null {
+  const row = record(value);
+  if (!row || typeof row.content !== 'string' || typeof row.createdAt !== 'string') return null;
+  return { content: row.content, createdAt: row.createdAt };
 }
 
 function parseFact(value: unknown): MemoryV3ViewerSourceItem | null {
@@ -49,8 +57,10 @@ export function parseConversationExport(data: unknown): ConversationExport | nul
   const messages = parseList(row.messages, parseMessage);
   const facts = parseList(row.facts, parseFact);
   const sharedFacts = parseList(row.sharedFacts, parseFact);
-  if (!messages || !facts || !sharedFacts) return null;
-  return { title: row.title, messages, facts: projectMemoryV3ExportItems(facts), sharedFacts: projectMemoryV3ExportItems(sharedFacts) };
+  // Absent before migration 122.
+  const monthSummaries = parseList(row.monthSummaries ?? [], parseSummary);
+  if (!messages || !facts || !sharedFacts || !monthSummaries) return null;
+  return { title: row.title, messages, facts: projectMemoryV3ExportItems(facts), sharedFacts: projectMemoryV3ExportItems(sharedFacts), monthSummaries };
 }
 
 const nameOf = (title: string) => title.trim() || 'Новая беседа';
@@ -84,6 +94,9 @@ export function conversationsFileText(conversations: ConversationExport[], optio
     lines.push('', '──── Факты памяти из этой беседы ────');
     lines.push(...(conversation.facts.length > 0 ? factLines(conversation.facts) : ['Фактов нет.']));
     if (shared.length > 0) lines.push('', '──── Факты «Обо мне», взятые из этой беседы ────', ...factLines(shared));
+    for (const summary of conversation.monthSummaries) {
+      lines.push('', `──── Итоги месяца, ${moment(summary.createdAt, timeZone)} ────`, summary.content.replace(/^#{1,6}\s+/gm, '').replace(/\*\*/g, ''));
+    }
   }
   // Windows line ends: the old Notepad shows the file as it is meant.
   return `${lines.join('\n').replace(/\r\n?/g, '\n').replace(/\n/g, '\r\n')}\r\n`;

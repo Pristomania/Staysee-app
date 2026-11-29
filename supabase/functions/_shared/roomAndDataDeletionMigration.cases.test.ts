@@ -56,6 +56,8 @@ const kept = [
   "file_uses", "user_consents", "ai_usage_logs", "ai_usage_log", "profiles",
   // Counters against programs (migration 119), no content; wiping them would lift the brakes.
   "paid_work_slots", "person_alerts", "person_write_days",
+  // Migration 122: when a month summary was asked, no text; they go with the conversations (ON DELETE CASCADE).
+  "month_summary_runs",
   "admin_users", "account_label_assignments",
   "robokassa_test_orders", "billing_live_orders",
 ];

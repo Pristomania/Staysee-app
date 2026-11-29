@@ -18,6 +18,9 @@ content_path = "./supabase/templates/confirmation.html"
 [functions.weekly-reflection]
 verify_jwt = true
 
+[functions.month-summary]
+verify_jwt = true
+
 [functions.backfill-conversation-summaries]
 verify_jwt = false
 

@@ -5,7 +5,7 @@
  * (or runs out by itself).
  */
 
-export type PaidWorkKind = "chat" | "dictation" | "speech" | "reflection" | "attachment";
+export type PaidWorkKind = "chat" | "dictation" | "speech" | "reflection" | "attachment" | "month";
 
 /** How much of a kind one person may have running, and after how long an unreturned place is free again. */
 const PLACES: Record<PaidWorkKind, { max: number; ttlSeconds: number }> = {
@@ -16,6 +16,8 @@ const PLACES: Record<PaidWorkKind, { max: number; ttlSeconds: number }> = {
   // One: the minutes left are checked per reading. The app tries once more when the one just stopped is still leaving.
   speech: { max: 1, ttlSeconds: 420 },
   reflection: { max: 1, ttlSeconds: 200 },
+  // The month summary is made after the answer has left, in a few minutes (migration 122).
+  month: { max: 1, ttlSeconds: 420 },
   // A turn with a file or pictures: the month's count is made when the turn is done, so the next one waits for it.
   attachment: { max: 1, ttlSeconds: 200 },
 };

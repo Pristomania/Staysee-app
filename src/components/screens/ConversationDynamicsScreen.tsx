@@ -7,6 +7,8 @@ import { DYNAMICS_FEEDBACK_COPY, DYNAMICS_FEEDBACK_GROUP_LABEL } from '../../lib
 import { supabaseDynamicsFeedbackDeps } from '../../lib/dynamicsFeedbackClient';
 import { ConversationHubNav } from '../ConversationHubNav';
 import { LockedFeaturePanel } from '../LockedPanels';
+import { MonthSummarySection } from '../MonthSummarySection';
+import { supabaseMonthSummaryDeps } from '../../lib/monthSummary';
 import { usePlan } from '../../context/PlanContext';
 import { ConversationScopePicker } from '../ConversationScopePicker';
 import { useAuth } from '../../context/AuthContext';
@@ -308,7 +310,7 @@ export function ConversationDynamicsScreen() {
     dynamicsReturnScreen,
   } = useApp();
   const { theme } = useTheme();
-  const { has: planHas } = usePlan();
+  const { has: planHas, counter } = usePlan();
   const sectionLabel = useSectionLabelClass();
 
   const fromProfile = dynamicsReturnScreen === 'profile';
@@ -627,6 +629,11 @@ export function ConversationDynamicsScreen() {
               {weeklyBusy ? REFLECTION_COPY.weeklyBusy : REFLECTION_COPY.weeklyButton}
             </button>
           </section>
+
+          {/* The premium plan's (and an account without limits, as the server decides it). */}
+          {user && (planHas('monthSummary') || counter?.unlimited) && (
+            <MonthSummarySection key={convId} userId={user.id} conversationId={convId} cardClass={cardBase} deps={supabaseMonthSummaryDeps} />
+          )}
 
           <CollapsibleBlock
             title={DYNAMICS_COPY.latestWeek}

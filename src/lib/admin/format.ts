@@ -50,6 +50,7 @@ const COST_KIND_TITLES: Record<string, string> = {
   recall_gate: 'Поиск по прошлому: разбор вопроса',
   recall_rerank: 'Поиск по прошлому: отбор найденного',
   weekly_reflection: 'Оглянуться за неделю',
+  month_summary: 'Итоги месяца',
   voice_dictation: 'Голос: диктовка',
   voice_speech: 'Голос: чтение вслух',
 };
