@@ -69,20 +69,32 @@ describe("every page carries what a buyer and the payment service must see", () 
     assert.ok(pages["offer.html"].includes('id="sec-6"'), "the refund section the tariffs page links to exists");
   });
 
-  it("the tariffs page sells basic and the two packs, without the premium plan", () => {
+  it("the tariffs page sells both paid plans and the two packs", () => {
     const html = pages["pricing.html"];
-    assert.doesNotMatch(html, /data-plan="premium"|4(?:\s|&nbsp;)990|700 сообщений|6 бесед|«Слушать»/);
+    assert.match(html, /data-plan="premium"/);
+    assert.match(html, /4(?:\s|&nbsp;)990/);
+    assert.match(html, /700 сообщений на 30 дней/);
     assert.match(html, /data-product="pack100"/);
     assert.match(html, /990(?:\s|&nbsp;)₽/);
     assert.match(html, /data-product="voice60"/);
     assert.match(html, /390(?:\s|&nbsp;)₽/);
-    assert.match(html, /Cloud\.ru: 60 минут в месяц, одна запись до 5 минут/);
+    assert.match(html, /Cloud\.ru: 60 минут в месяц на тарифе «Базовый» и 120 минут на тарифе «Премиум» \(вместе с «Слушать»\), одна запись до 5 минут/);
+  });
+
+  it("the tariffs page says what the owner decided on 30.11.2026", () => {
+    const html = pages["pricing.html"].replace(/\u00a0|&nbsp;/g, " ");
+    assert.match(html, /за 24 часа не более 200 сообщений на тарифе «Базовый», не более 1 000 на тарифе «Премиум» и не более 50 без действующего платного тарифа/i);
+    assert.match(html, /не более 3 картинок в одном сообщении и 20 в сутки/);
+    assert.match(html, /С тарифа «Базовый» можно перейти на тариф «Премиум»/);
+    assert.match(html, /не более 3 диалоговых пар/);
+    assert.doesNotMatch(html, /диалоговых сеансов|2000-122/);
+    assert.match(html, /\+7 \(495\) 989-50-50/);
   });
 
   it("each card shows what the plan gives and, marked closed, what it does not", () => {
     const card = (id) => new RegExp(`<section class="plan[^"]*" data-plan="${id}">[^]*?</section>`).exec(pages["pricing.html"])?.[0] ?? "";
     const free = card("free");
-    for (const closed of ["Сквозная память", "Динамика бесед", "Прикрепление файлов", "Голосовой ввод"]) {
+    for (const closed of ["Сквозная память", "Динамика бесед", "Прикрепление файлов", "Голосовой ввод", "Итоги месяца"]) {
       assert.match(free, new RegExp(`<li class="off">${closed}</li>`), `free: ${closed} is shown closed`);
     }
     for (const open of ["Сквозная память", "Динамика бесед", "До 10 файлов и 30 картинок в месяц", "Голосовой ввод: 60 минут в месяц"]) {
@@ -90,7 +102,10 @@ describe("every page carries what a buyer and the payment service must see", () 
     }
     assert.match(free, /<li class="on">1 беседа<\/li>/);
     assert.match(card("basic"), /<li class="on">3 беседы<\/li>/);
-    assert.equal(card('premium'), '');
+    assert.match(card("basic"), /<li class="off">Итоги месяца<\/li>/);
+    for (const open of ["Сквозная память", "Динамика бесед", "До 30 файлов и 70 картинок в месяц", "Голосовой ввод и «Слушать»: 120 минут в месяц", "Итоги месяца", "6 бесед"]) {
+      assert.match(card("premium"), new RegExp(`<li class="on">${open}</li>`), `premium: ${open}`);
+    }
   });
 
   it("the authored pages use no long dash (the site's rule)", () => {

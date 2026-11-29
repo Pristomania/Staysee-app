@@ -185,6 +185,13 @@ describe("the database and the site say the same", () => {
     assert.equal(JSON.stringify(PLANS).includes("cost_cap"), false);
   });
 
+  it("the daily limits the offer names are those the database sets (migration 117 and the expiry of a paid plan)", () => {
+    const text = sql("_117_tariffs_2026_11.sql");
+    const paid = /daily_request_limit=CASE v_order\.product_id WHEN 'basic' THEN (\d+) ELSE (\d+) END/.exec(text);
+    assert.deepEqual([Number(paid?.[1]), Number(paid?.[2])], [server.DAILY_MESSAGES.basic, server.DAILY_MESSAGES.premium]);
+    assert.match(sql("_100_paid_access_backend.sql"), new RegExp(`SET tier='free',daily_request_limit=${server.DAILY_MESSAGES.free},`));
+  });
+
   it("the voice minutes are those of migration 115, the bought voice that of 117", () => {
     const limits = sql("_115_voice_usage.sql");
     assert.match(limits, /CASE tier WHEN 'basic' THEN 3600 WHEN 'premium' THEN 7200 ELSE 0 END/);

@@ -39,6 +39,8 @@ for (const has of ['Сквозная память', 'Динамика бесед
 const premium = text('premium');
 assert(premium[0] === '+ 700 сообщений на 30 дней', premium[0]);
 assert(premium.includes('+ 6 бесед'), 'premium: six conversations');
+// The month summary is the premium plan's; the other cards show it closed.
+assert(premium.includes('+ Итоги месяца') && basic.includes('- Итоги месяца') && free.includes('- Итоги месяца'), 'the month summary row');
 // The minutes of voice are named; listening belongs to premium.
 assert(premium.includes('+ Голосовой ввод и «Слушать»: 120 минут в месяц'), 'premium voice and listening');
 assert(free.includes('+ Сообщение до 1 500 знаков'), 'free: the length of a message');

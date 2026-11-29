@@ -5,11 +5,11 @@ import { buildAll } from './build-site-pages.mjs';
 describe('documents for the public storefront', () => {
   const pages = buildAll();
 
-  it('offers only available plans and a separately priced message pack', () => {
+  it('offers the three plans and a separately priced message pack', () => {
     const html = pages['pricing.html'];
     assert.match(html, /data-plan="free"/);
     assert.match(html, /data-plan="basic"/);
-    assert.doesNotMatch(html, /data-plan="premium"/);
+    assert.match(html, /data-plan="premium"/);
     assert.match(html, /data-product="pack100"/);
     assert.match(html, /990/);
     assert.match(html, /100 сообщений/);
@@ -23,7 +23,7 @@ describe('documents for the public storefront', () => {
     assert.match(offer, /300/);
     assert.match(offer, /990/);
     assert.match(offer, /390/);
-    assert.doesNotMatch(offer, /4(?:\s|&nbsp;)*990/);
+    assert.match(offer, /4(?:\s|&nbsp;)*990/);
     assert.doesNotMatch(offer, /\{\{[^}]+\}\}/);
   });
 

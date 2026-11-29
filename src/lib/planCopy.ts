@@ -54,6 +54,7 @@ export function planRows(plan: Plan, options?: {freeRenewable?: boolean | null})
     { text: 'Динамика бесед', included: plan.features.conversationDynamics },
     { text: 'Прикрепление файлов', included: plan.features.fileAttachments },
     { text: voice, included: plan.voiceInput !== 'none' },
+    { text: 'Итоги месяца', included: plan.features.monthSummary },
   ];
 }
 

@@ -119,6 +119,12 @@ export const PLANS: Record<PlanId, Plan> = {
 };
 
 /**
+ * Messages a person can send in 24 hours. free: without a paid plan (a person with a bought pack too). Enforced by
+ * the database (daily_request_limit, migrations 100 and 117; a test compares). The offer names these numbers.
+ */
+export const DAILY_MESSAGES: Record<PlanId, number> = { free: 50, basic: 200, premium: 1_000 };
+
+/**
  * Bought messages: a pack the person adds to any plan, the free one too. It is spent after the plan's own messages,
  * the pack that ends first goes first, and it lives validMonths from the purchase. Enforced by the database
  * (message_packs, migration 090; a test compares the numbers). Payment for it is not connected yet.

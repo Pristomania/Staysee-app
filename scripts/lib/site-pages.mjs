@@ -3,7 +3,8 @@
 // The legal pages are rendered from the same documents the app shows (docs/legal), so the two never drift apart.
 // The look copies the site's existing document page (privacy.html). Authored copy follows the site's rule: no long dash.
 
-import { PLANS, PACK, VOICE_PACK, DICTATED_CHARS_LIMIT, voiceInputFor } from '../../supabase/functions/_shared/plans.ts';
+import { PLANS, PACK, VOICE_PACK, DAILY_MESSAGES, DICTATED_CHARS_LIMIT, voiceInputFor } from '../../supabase/functions/_shared/plans.ts';
+import { MAX_IMAGES_PER_DAY, MAX_IMAGES_PER_MESSAGE } from '../../supabase/functions/_shared/imageAttachments.ts';
 
 export const SITE_URL = "https://stayseeai.online";
 export const APP_URL = "https://app.stayseeai.online/";
@@ -294,7 +295,9 @@ function planCard(plan, id) {
     ["Сквозная память", plan.features.crossMemory],
     ["Динамика бесед", plan.features.conversationDynamics],
     [plan.features.fileAttachments ? `До ${plan.files} файлов и ${plan.pictures} картинок в месяц` : "Прикрепление файлов", plan.features.fileAttachments],
-    [plan.voiceMinutes ? `Голосовой ввод: ${plan.voiceMinutes} минут в месяц` : "Голосовой ввод", plan.features.voiceInput],
+    // «Слушать» is the premium plan's and shares the minutes with the dictation.
+    [plan.voiceMinutes ? `Голосовой ввод${id === "premium" ? " и «Слушать»" : ""}: ${plan.voiceMinutes} минут в месяц` : "Голосовой ввод", plan.features.voiceInput],
+    ["Итоги месяца", plan.features.monthSummary],
   ];
   const note = plan.periodDays
     ? "неиспользованные сообщения не переносятся, автоматических списаний нет"
@@ -310,15 +313,19 @@ function planCard(plan, id) {
 }
 
 function pricingBody() {
-  const { free, basic } = TARIFFS;
+  const { free, basic, premium } = TARIFFS;
   return `<h1>Тарифы StaySee AI</h1>
     <p class="lead">StaySee AI - приложение для спокойного разговора с ИИ-собеседником Стэйси. Объём тарифа измеряется в сообщениях: одно ваше сообщение вместе с ответом Стэйси считается за одно.</p>
 
+    <style>@media(min-width:641px){.plans{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.plan{padding:24px 18px 20px}}</style>
     <div class="plans">
       ${planCard(free, "free")}
       ${planCard(basic, "basic")}
+      ${planCard(premium, "premium")}
     </div>
-    <p>На платном тарифе можно прикреплять документы .txt, .md, .docx, .pdf (до ${basic.files} в месяц) и картинки (до ${basic.pictures} в месяц). Диктовка распознаётся моделью искусственного интеллекта провайдера Cloud.ru: ${basic.voiceMinutes} минут в месяц, одна запись до ${Math.round(DICTATED_CHARS_LIMIT / 900)} минут; когда минуты закончились, речь распознаётся на самом устройстве.</p>
+    <p>На платных тарифах можно прикреплять документы .txt, .md, .docx, .pdf и картинки: на тарифе «${basic.label}» до ${basic.files} файлов и ${basic.pictures} картинок в месяц, на тарифе «${premium.label}» до ${premium.files} файлов и ${premium.pictures} картинок. Диктовка распознаётся моделью искусственного интеллекта провайдера Cloud.ru: ${basic.voiceMinutes} минут в месяц на тарифе «${basic.label}» и ${premium.voiceMinutes} минут на тарифе «${premium.label}» (вместе с «Слушать»), одна запись до ${Math.round(DICTATED_CHARS_LIMIT / 900)} минут; когда минуты закончились, речь распознаётся на самом устройстве.</p>
+    <p>В сутки есть пределы: за 24 часа не более ${formatRub(DAILY_MESSAGES.basic)} сообщений на тарифе «${basic.label}», не более ${formatRub(DAILY_MESSAGES.premium)} на тарифе «${premium.label}» и не более ${DAILY_MESSAGES.free} без действующего платного тарифа; не более ${MAX_IMAGES_PER_MESSAGE} картинок в одном сообщении и ${MAX_IMAGES_PER_DAY} в сутки.</p>
+    <p>Пока действует платный тариф, повторно купить его или перейти на тариф дешевле нельзя. С тарифа «${basic.label}» можно перейти на тариф «${premium.label}»: оплачивается полная цена, начинается новый срок ${premium.periodDays} дней, остаток сообщений тарифа «${basic.label}» не переносится, купленные пакеты и беседы сохраняются.</p>
     <p class="note" data-beta>Сейчас идёт бета-тестирование. После его окончания цены и объём ресурсов в тарифах могут измениться. Изменения не затрагивают уже оплаченный период и купленные пакеты.</p>
     <section class="note" data-product="pack100">
       <h2>Дополнительные ${PACK.messages} сообщений</h2>
@@ -337,7 +344,7 @@ function pricingBody() {
     <ol>
       <li>Создайте учётную запись в приложении по адресу электронной почты и подтвердите её по ссылке из письма.</li>
       <li>Используйте ${free.messages} бесплатных сообщений. Платить для этого не нужно.</li>
-      <li>Когда сообщения закончатся, приложение сообщит об этом. Можно выбрать тариф «Базовый» или дополнительный пакет сообщений. Если вы никогда не покупали тариф или пакет, бесплатные сообщения возвращаются через ${formatMonths(free.renewMonths)} после вашего последнего сообщения.</li>
+      <li>Когда сообщения закончатся, приложение сообщит об этом. Можно выбрать тариф «Базовый», тариф «Премиум» или дополнительный пакет сообщений. Если вы никогда не покупали тариф или пакет, бесплатные сообщения возвращаются через ${formatMonths(free.renewMonths)} после вашего последнего сообщения.</li>
     </ol>
 
     <h2>Оплата и получение доступа</h2>
@@ -349,10 +356,10 @@ function pricingBody() {
     </ul>
 
     <h2>Возврат</h2>
-    <p>В течение 3 календарных дней после первой оплаты можно запросить полный возврат, если за это время проведено не более 3 диалоговых сеансов. Напишите на <a href="mailto:${SELLER.email}">${SELLER.email}</a> с темой письма «Возврат». Возврат делается в течение 10 рабочих дней тем же способом, которым вы платили. Полные условия - в <a href="/offer.html#sec-6">разделе 6 договора-оферты</a>.</p>
+    <p>В течение 3 календарных дней после первой оплаты можно запросить полный возврат, если за это время использовано не более 3 диалоговых пар (одна пара: ваше сообщение и ответ на него). Напишите на <a href="mailto:${SELLER.email}">${SELLER.email}</a> с темой письма «Возврат». Возврат делается в течение 10 рабочих дней тем же способом, которым вы платили. Полные условия - в <a href="/offer.html#sec-6">разделе 6 договора-оферты</a>.</p>
 
     <h2>Важно знать</h2>
-    <p class="note">StaySee AI не является психологической, психотерапевтической или медицинской помощью и не заменяет консультацию специалиста. Если вам тяжело, обратитесь к специалисту. Бесплатная психологическая помощь: телефон доверия 8-800-2000-122 (круглосуточно, звонок бесплатный). Сервис предназначен для лиц старше 18 лет.</p>
+    <p class="note">StaySee AI не является психологической, психотерапевтической или медицинской помощью и не заменяет консультацию специалиста. Если вам тяжело, обратитесь к специалисту. Линия психологической кризисной поддержки МЧС: +7 (495) 989-50-50. При угрозе жизни или физической опасности: 112 или 103. Сервис предназначен для лиц старше 18 лет.</p>
     <p>Подробнее об условиях: <a href="/offer.html">договор-оферта</a> и <a href="/contacts.html">контакты продавца</a>.</p>`;
 }
 
@@ -389,7 +396,7 @@ function documentBody(md) {
 /** All pages as { file: html }. `docs` carries the markdown of the three legal documents. */
 export function buildSitePages(docs) {
   const description = {
-    "pricing.html": `Тарифы StaySee AI: бесплатный на ${TARIFFS.free.messages} сообщений и тариф «Базовый». Стоимость, состав, оплата и возврат.`,
+    "pricing.html": `Тарифы StaySee AI: бесплатный на ${TARIFFS.free.messages} сообщений, тарифы «Базовый» и «Премиум». Стоимость, состав, оплата и возврат.`,
     "offer.html": "Договор-оферта сервиса StaySee AI.",
     "app-privacy.html": "Политика обработки персональных данных приложения StaySee AI.",
     "consent.html": "Согласие на обработку персональных данных при использовании приложения StaySee AI.",
