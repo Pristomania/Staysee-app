@@ -58,6 +58,8 @@ const kept = [
   "paid_work_slots", "person_alerts", "person_write_days",
   // Migration 122: when a month summary was asked, no text; they go with the conversations (ON DELETE CASCADE).
   "month_summary_runs",
+  // Migration 124: who waits for a reply right now, no text; a row lives seconds.
+  "reply_queue",
   "admin_users", "account_label_assignments",
   "robokassa_test_orders", "billing_live_orders",
 ];

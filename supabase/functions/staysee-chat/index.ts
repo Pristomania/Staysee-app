@@ -16,6 +16,7 @@ import { claimFileUse, readAttachmentAllowance } from "../_shared/attachmentAllo
 import { trimHistoryByChars } from "../_shared/historyWindow.ts";
 import { sendSpendCeilingAlertSafely } from "../_shared/spendCeilingAlert.ts";
 import { claimOwnerReport, claimPaidWork, fileClaimId, forgetOwnerReport, type PaidWork, paidWorkStopped } from "../_shared/paidWork.ts";
+import { askAgainWhenBusy, type ReplyPlace, replyPriority, resolveReplyPlaces, waitForReplyPlace } from "../_shared/replyQueue.ts";
 import { fetchConversationCrossMemoryEnabled } from "../_shared/profilePrefs.ts";
 import {
   buildMemoryContinuityPrompt,
@@ -481,7 +482,7 @@ async function callModel(
 
     let res: Response;
     try {
-      res = await fetch(`${config.baseUrl}/chat/completions`, {
+      res = await askAgainWhenBusy(() => fetch(`${config.baseUrl}/chat/completions`, {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${apiKey}`,
@@ -499,7 +500,7 @@ async function callModel(
           ...(provider === "cloudru" ? {} : { usage: { include: true } }),
           ...(provider === "openrouter" ? { provider: buildChatModelProviderRoute(model) } : {}),
         }),
-      });
+      }));
     } catch (fetchErr) {
       console.error(`[staysee-chat] fetch error ${provider}:`, fetchErr);
       return null;
@@ -618,6 +619,8 @@ Deno.serve(async (req: Request) => {
   // is written down: the next turn is checked against what is written.
   let paidWork: Extract<PaidWork, { state: "taken" }> | null = null;
   let attachmentWork: Extract<PaidWork, { state: "taken" }> | null = null;
+  // The place in the queue for replies (replyQueue.ts), held until the reply has come.
+  let replyPlace: Extract<ReplyPlace, { state: "taken" }> | null = null;
   const costsBeingWritten: Promise<unknown>[] = [];
   const writeCost = (written: Promise<unknown>) => {
     costsBeingWritten.push(written);
@@ -886,6 +889,18 @@ Deno.serve(async (req: Request) => {
         });
       }
     }
+
+    // ── The queue for replies at the busiest moments (replyQueue.ts) ─────────────────
+    // Premium first, then basic, free last. Before the message is counted and before any paid work, so a turn that is
+    // not let in costs the person nothing.
+    const place = await waitForReplyPlace(makeServiceClient(), { userId, priority: replyPriority(userTier, unlimited), places: resolveReplyPlaces(Deno.env.get("STAYSEE_REPLY_PLACES")) });
+    if (place.state === "busy") {
+      console.warn(`[staysee-chat] reply queue full, tier=${userTier}`);
+      return new Response(JSON.stringify({ content: CALM_ERRORS.queueFull }), {
+        status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (place.state === "taken") replyPlace = place;
 
     // ── Photos and screenshots (imageAttachments.ts, imageDescriber.ts) ─────────────
     // Each picture is described once by a cheap vision model; the description lines are added to the message
@@ -1602,6 +1617,8 @@ Deno.serve(async (req: Request) => {
       onSegmentMerge: (meta) => logSegmentMerge(meta),
     });
 
+    // The reply has come: the next person in the queue may start.
+    await replyPlace?.leave();
     result = {
       ...result,
       content: recovery.content,
@@ -2316,6 +2333,7 @@ Deno.serve(async (req: Request) => {
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } finally {
+    EdgeRuntime.waitUntil(Promise.resolve(replyPlace?.leave()));
     const places = [paidWork, attachmentWork].filter((place) => place !== null);
     if (places.length > 0) {
       EdgeRuntime.waitUntil(Promise.allSettled(costsBeingWritten).then(() => Promise.all(places.map((place) => place.release()))));

@@ -438,4 +438,6 @@ export const CALM_ERRORS = {
   duplicate: "Похоже, запрос уже отправляется. Подожди секунду.",
   /** As many turns as allowed are still running (paidWork.ts). Keeps the words the app knows a busy refusal by. */
   busy: "Предыдущее сообщение уже отправляется, я ещё отвечаю. Подожди немного.",
+  /** Waited the longest time in the queue for replies (replyQueue.ts); the message is not counted. */
+  queueFull: "Сейчас очень много людей пишут одновременно. Подожди минуту и отправь ещё раз: это сообщение не засчитано.",
 } as const;
