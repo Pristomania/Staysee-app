@@ -1,3 +1,4 @@
+import { TypingIndicator } from '../chat/TypingIndicator';
 import {
   useEffect,
   useLayoutEffect,
@@ -1557,7 +1558,7 @@ ${built.message}` : built.message));
 
           {isWaiting && (
             <div className="pt-1">
-              <PresenceIndicator theme={theme} />
+              <TypingIndicator />
             </div>
           )}
 
@@ -2099,7 +2100,7 @@ function StreamingMessage({
   if (isWaiting) {
     return (
       <div className="pt-1">
-        <PresenceIndicator theme={theme} />
+        <TypingIndicator />
       </div>
     );
   }
@@ -2212,10 +2213,3 @@ function CaptureNudgePanel({
 }
 
 // Calm presence indicator — a single soft line, slow breathe
-function PresenceIndicator({ theme }: { theme: ReturnType<typeof useTheme>['theme'] }) {
-  return (
-    <div className="h-5 flex items-center pl-0.5">
-      <span className={`block h-px w-7 rounded-full ${theme.divider} animate-presence`} />
-    </div>
-  );
-}

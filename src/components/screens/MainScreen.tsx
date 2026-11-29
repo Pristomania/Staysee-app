@@ -18,6 +18,8 @@ import { insertChatMessage } from '../../lib/chatMessages';
 import { formatRelativeTime } from '../../lib/chatPresentation';
 import { AppContainer } from '../layout';
 import { PlanVerificationNotice } from '../PlanVerificationNotice';
+import stayseeMark from '../../assets/staysee-mark-muted.png';
+import { ThemePicker } from '../ThemePicker';
 import {
   canCreateFromConversationList,
   roomLimitNotice,
@@ -260,10 +262,15 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
       <AppContainer className="flex flex-col flex-1">
         {/* Header */}
         <div className="pt-10 sm:pt-14 pb-5 sm:pb-6 flex items-center justify-between">
-          <div>
-            <h1 className={`${theme.textPrimary} text-xl font-light`}>StaySee AI</h1>
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <img src={stayseeMark} alt="" width={860} height={1195}
+              className="h-10 sm:h-12 w-auto shrink-0" />
+            <div>
+            <h1 data-theme={theme.name} className={`${theme.textPrimary} staysee-wordmark whitespace-nowrap text-base sm:text-xl font-light`} style={{ transformOrigin: 'left center' }}>StaySee AI</h1>
             <p className={`${theme.textMuted} text-xs font-light mt-0.5`}>Ваши беседы</p>
+            </div>
           </div>
+          <ThemePicker compact inline />
           <button
             onClick={() => navigateTo('profile')}
             aria-label="Контекст"

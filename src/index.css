@@ -4,6 +4,27 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Crisp face highlights, without blurred shadows or offset copies of the letters. */
+.staysee-wordmark {
+  transform: scale(1.07, 1.08);
+  transform-origin: center;
+  font-weight: 500;
+  letter-spacing: 0.055em;
+  text-shadow: none;
+  background: linear-gradient(180deg,
+    #fffdf6 18%, #ece9e3 40%, #c4c4bd 55%, #ece9e3 72%, #b1b4af 88%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 0.25px #ece9e3;
+}
+
+.staysee-wordmark[data-theme='light'] {
+  background-image: linear-gradient(180deg,
+    #68645d 18%, #35322d 40%, #24211d 55%, #4a463f 72%, #24211d 88%);
+  -webkit-text-stroke-color: #35322d;
+}
+
 @layer base {
   * {
     -webkit-font-smoothing: antialiased;
@@ -82,16 +103,19 @@
   animation: cursorBlink 1.8s ease-in-out infinite;
 }
 
-/* ── Presence indicator — single line, slow breathe ─────────────────────────── */
-
-@keyframes presence {
-  0%, 100% { opacity: 0.2; transform: scaleX(0.5); }
-  50%      { opacity: 0.5; transform: scaleX(1); }
+/* Visible, gentle typing feedback; static for reduced-motion users. */
+@keyframes typingPulse {
+  0%, 100% { opacity: .6; }
+  50% { opacity: 1; }
 }
-
-.animate-presence {
-  transform-origin: left center;
-  animation: presence 2.2s ease-in-out infinite;
+@keyframes typingDot {
+  0%, 70%, 100% { opacity: .35; transform: translateY(0); }
+  35% { opacity: 1; transform: translateY(-2px); }
+}
+.animate-typing-pulse { animation: typingPulse 1.8s ease-in-out infinite; }
+.animate-typing-dot { animation: typingDot 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-typing-pulse, .animate-typing-dot { animation: none; }
 }
 
 /* ── Legacy fade-in for non-chat screens ─────────────────────────────────────── */
