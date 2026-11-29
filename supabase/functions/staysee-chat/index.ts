@@ -17,6 +17,7 @@ import { trimHistoryByChars } from "../_shared/historyWindow.ts";
 import { sendSpendCeilingAlertSafely } from "../_shared/spendCeilingAlert.ts";
 import { claimOwnerReport, claimPaidWork, fileClaimId, forgetOwnerReport, type PaidWork, paidWorkStopped } from "../_shared/paidWork.ts";
 import { askAgainWhenBusy, type ReplyPlace, replyPriority, resolveReplyPlaces, waitForReplyPlace } from "../_shared/replyQueue.ts";
+import { startTrialReportIfDue } from "../_shared/trialStart.ts";
 import { fetchConversationCrossMemoryEnabled } from "../_shared/profilePrefs.ts";
 import {
   buildMemoryContinuityPrompt,
@@ -1041,6 +1042,14 @@ Deno.serve(async (req: Request) => {
 
     // The atomic guard may have settled expiry after the preliminary check.
     userTier = reserveResult.tier;
+
+    // The last free message was just taken: the look back over the conversation starts now (migration 125), while the
+    // reply is being made, so that it is there before the person leaves. The database says whether it is due.
+    if (userTier === "free" && !unlimited && conversationId) {
+      EdgeRuntime.waitUntil(startTrialReportIfDue({
+        client: quotaServiceClient, userId, conversationId, message, authToken, supabaseUrl, anonKey: supabaseAnonKey,
+      }));
+    }
 
     // The message is taken, so its file is taken too.
     if (takesFile) await claimFileUse(quotaServiceClient, userId, fileId, true);

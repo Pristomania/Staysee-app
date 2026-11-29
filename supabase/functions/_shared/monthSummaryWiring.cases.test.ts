@@ -75,6 +75,15 @@ describe("month-summary", () => {
     assert.ok(MONTH_SUMMARY.correctOnlyWithinMs <= total - 60_000);
   });
 
+  it("takes the thirtieth message, not saved yet, into the report at the end of the free messages and nowhere else", () => {
+    at(/if \(trial && typeof request\.pending === "string"\)/);
+    assert.ok(at(/request\.pending/) < at(/own\.length < variant\.minMessages/));
+  });
+
+  it("does not let the money ceiling take away the one report of a free person: it is made once and costs little", () => {
+    at(/const stopped = trial \? false : await paidWorkStopped\(service, userId\);/);
+  });
+
   it("logs no text of the person", () => {
     for (const line of source.split("\n").filter((l) => /console\./.test(l))) {
       assert.doesNotMatch(line, /content|messages|text|body/i, line);

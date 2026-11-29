@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return respond(405, { error: "method_not_allowed" });
 
   try {
-    const request = await req.json() as { conversationId?: string; userId?: string; action?: string; kind?: string };
+    const request = await req.json() as { conversationId?: string; userId?: string; action?: string; kind?: string; pending?: string };
     const trial = request.kind === "trial";
     const job = JOBS[trial ? "trial" : "month"];
     const variant = trial ? TRIAL_REPORT : MONTH_LOOK_BACK;
@@ -128,11 +128,17 @@ Deno.serve(async (req) => {
       }
       if ((data ?? []).length < PAGE) break;
     }
+    // The thirtieth message goes along with the asking: the app saves it only after its reply (trialStart.ts).
+    if (trial && typeof request.pending === "string") {
+      const content = request.pending.trim().slice(0, 10_000);
+      if (content && own.at(-1)?.content !== content) own.push({ content, createdAt: new Date().toISOString() });
+    }
     if (own.length < variant.minMessages) {
       return respond(200, { state: "too_little", needed: variant.minMessages });
     }
 
-    const stopped = await paidWorkStopped(service, userId);
+    // The report of a free person is made once and costs little: the money ceiling does not take it away.
+    const stopped = trial ? false : await paidWorkStopped(service, userId);
     if (stopped !== false) return stopped ? respond(429, { error: "rate_limit" }) : respond(503, { error: "unavailable" });
     const work = await claimPaidWork(service, userId, "month", { unlimited: rate.unlimited === true });
     if (work.state !== "taken") return work.state === "busy" ? respond(429, { error: "busy" }) : respond(503, { error: "unavailable" });

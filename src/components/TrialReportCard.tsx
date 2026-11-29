@@ -11,8 +11,10 @@ const ASK_AGAIN_MS = 4_000;
 /**
  * «Твои итоги и открытия» in the conversation when the free messages are out: it asks for itself, waits and shows the
  * report with the way to a plan. Give it a key by the conversation.
+ * replyPending: the last reply is still coming. The server has started the report with that message, so the card only
+ * says that it is being made and asks about it afterwards.
  */
-export function TrialReportCard({ userId, conversationId, deps, onConnect }: { userId: string; conversationId: string; deps: MonthSummaryDeps; onConnect(): void }) {
+export function TrialReportCard({ userId, conversationId, deps, onConnect, replyPending = false }: { userId: string; conversationId: string; deps: MonthSummaryDeps; onConnect(): void; replyPending?: boolean }) {
   const { theme } = useTheme();
   const [answer, setAnswer] = useState<MonthAnswer | null>(null);
   const [content, setContent] = useState<string | null>(null);
@@ -21,10 +23,11 @@ export function TrialReportCard({ userId, conversationId, deps, onConnect }: { u
   const card = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    if (replyPending) return;
     let here = true;
     void deps.ask(conversationId, userId, 'status').then((found) => { if (here) setAnswer(found); });
     return () => { here = false; };
-  }, [deps, conversationId, userId]);
+  }, [deps, conversationId, userId, replyPending]);
 
   const state = answer?.state;
   useEffect(() => {
@@ -63,7 +66,7 @@ export function TrialReportCard({ userId, conversationId, deps, onConnect }: { u
     if (content) card.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }, [content]);
 
-  const making = running || (state === 'available');
+  const making = replyPending || running || state === 'available';
   const failed = state === 'failed' && asked.current;
   if (!content && !making && !failed) return null;
 

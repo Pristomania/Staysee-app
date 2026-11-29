@@ -72,7 +72,8 @@ import { usePaywall } from '../../context/PaywallContext';
 import { LowMessagesNotice } from '../LowMessagesNotice';
 import { TrialReportCard } from '../TrialReportCard';
 import { supabaseTrialReportDeps } from '../../lib/monthSummary';
-import { showsTrialReport } from '../../lib/trialReportView';
+import { freeIsOver, isLastFreeMessage, TRIAL_REPORT_COPY } from '../../lib/trialReportView';
+import { FreeEndPlate } from '../FreeEndPlate';
 import { ShortMessageNotice } from '../chat/ShortMessageNotice';
 import { useShortMessageGate } from '../../hooks/useShortMessageGate';
 import { exhaustedReply } from '../../lib/messageCounter';
@@ -706,6 +707,7 @@ export function ChatScreen() {
     pendingDraftRef.current = '';
     pendingTurnRef.current = null;
     setSendError(null);
+    setLastFreeSent(null);
     setSending(false);
     sendLockRef.current = false;
   }, [
@@ -781,6 +783,10 @@ export function ChatScreen() {
     counter,
   });
 
+  // The conversation whose last free message has just been sent: from that moment nothing more goes.
+  const [lastFreeSent, setLastFreeSent] = useState<string | null>(null);
+  const freeOver = freeIsOver(tier, counter, lastFreeSent === currentConversation?.id);
+
   async function handleSend(confirmedShort = false) {
     if (shouldStopVoiceDictation(voice.snapshot.phase)) {
       voice.stop();
@@ -789,8 +795,10 @@ export function ChatScreen() {
     if ((!inputValue.trim() && attachedImages.length === 0) || lengthState.tooLong || fileReading || imagePreparing || sending || sendLockRef.current || !user || !currentConversation) {
       return;
     }
+    if (freeOver) return;
     if (shortGate.holds(confirmedShort)) return;
     const convId = currentConversation.id;
+    if (isLastFreeMessage(tier, counter)) setLastFreeSent(convId);
     const content = inputValue.trim();
     const sentImages = attachedImages;
     // A retry reuses the turn id only for the same text with the same pictures.
@@ -835,6 +843,8 @@ export function ChatScreen() {
 
     const failSend = (userMessage: string) => {
       if (epoch !== generationEpochRef.current) return;
+      // The message did not go: whether it was counted, the counter says.
+      setLastFreeSent(null);
       setSendError(userMessage);
       patchMessages((prev) => prev.filter((m) => m.id !== tempId));
       restoreDraftToInput(content);
@@ -1518,9 +1528,10 @@ ${built.message}` : built.message));
           )}
 
           {/* The free messages are out: what Stacy has understood arrives here (migration 125). */}
-          {user && currentConversation?.id && !trimmedSearch && !isWaiting && !stream.isStreaming && showsTrialReport(tier, counter) && (
+          {user && currentConversation?.id && !trimmedSearch && freeOver && (
             <TrialReportCard
               key={currentConversation.id}
+              replyPending={sending}
               userId={user.id}
               conversationId={currentConversation.id}
               deps={supabaseTrialReportDeps}
@@ -1647,7 +1658,9 @@ ${built.message}` : built.message));
               </div>
             )}
 
-            {counter && counter.warn && !counter.unlimited && (
+            {freeOver ? (
+              <FreeEndPlate busy={sending} onTariffs={() => navigateTo('tariffs')} />
+            ) : counter && counter.warn && !counter.unlimited && (
               <LowMessagesNotice counter={counter} />
             )}
             {user && <VoiceMinutesNotice userId={user.id} minutes={cloudVoice.minutes} />}
@@ -1796,7 +1809,8 @@ ${built.message}` : built.message));
                     ref={inputRef}
                     value={inputValue}
                     onChange={handleInputChange}
-                    placeholder="Напишите как есть…"
+                    placeholder={freeOver ? TRIAL_REPORT_COPY.closed : 'Напишите как есть…'}
+                    readOnly={freeOver}
                     rows={1}
                     enterKeyHint="enter"
                     className={`chat-compose-input flex-1 bg-transparent py-2 outline-none resize-none font-light text-[15px] leading-relaxed ${theme.inputText} ${theme.inputPlaceholder}`}
@@ -1824,7 +1838,23 @@ ${built.message}` : built.message));
                       </span>
                     </button>
                   )}
-                  {sending ? (
+                  {freeOver ? (
+                    // The free messages are out: the arrow is closed from the moment the last one is sent. Once its
+                    // reply has come, a press leads to the tariffs.
+                    <button
+                      type="button"
+                      onClick={() => { if (!sending) navigateTo('tariffs'); }}
+                      aria-label="Отправить"
+                      aria-disabled="true"
+                      data-closed-send
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg opacity-40 ${theme.surface}`}
+                    >
+                      <span className="relative">
+                        <Send className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
+                        <Lock className="absolute -right-2 -top-2 h-2.5 w-2.5 text-[#c9a96e]" strokeWidth={2} />
+                      </span>
+                    </button>
+                  ) : sending ? (
                     <button
                       type="button"
                       onClick={handleStop}
