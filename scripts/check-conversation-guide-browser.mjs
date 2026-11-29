@@ -24,9 +24,31 @@ try {
     assert.deepEqual(errors, []);
     await page.reload();
     await page.getByRole('button', { name: 'light', exact: true }).click();
+    await page.mouse.move(0, 0);
+    const topic = page.locator('[data-guide-topic="tired"]');
+    const normalBorder = await topic.evaluate(el => getComputedStyle(el).borderTopColor);
+    await topic.hover();
+    await page.waitForTimeout(250);
+    const hoverBorder = await topic.evaluate(el => getComputedStyle(el).borderTopColor);
+    assert.notEqual(normalBorder, hoverBorder, 'Gold outline must appear on hover');
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(250);
+    const childHeadingLines = await page.locator('[data-guide-topic="parenting"] h2 button > span.min-w-0 > span').first().evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    });
+    assert.equal(childHeadingLines, 1, 'Parenting title must fit on one line');
     await page.screenshot({ path: `output/conversation-guide/topics-${viewport.width}.png` });
     await page.locator('[data-guide-topic="everyday"] button').first().click();
-    await page.getByRole('button', { name: 'Получилось то, что раньше было трудно', exact: true }).click();
+    await page.getByRole('button', { name: 'Получилось то, что раньше было трудно.', exact: true }).click();
+    const hintLines = await page.getByText('Можно изменить слова под себя.', { exact: true }).evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    });
+    assert.equal(hintLines, 1, 'Short editing hint must fit on one line');
+    assert.ok(await page.locator('label[for="guide-draft"]').evaluate(el => el.getBoundingClientRect().width <= 1), 'Field label must be visually hidden, not removed from accessibility');
     await page.screenshot({ path: `output/conversation-guide/example-${viewport.width}.png` });
     console.log(`${viewport.width}x${viewport.height}: ${result}`);
     await page.close();

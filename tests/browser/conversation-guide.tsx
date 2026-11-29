@@ -24,13 +24,15 @@ export function Harness() {
         replaceNavigation('profile'); navigateTo('conversation-guide'); await settle();
         const root = document.querySelector('#fixture')!;
         const button = (label: string) => {
-          const found = [...root.querySelectorAll('button')].find(b => b.textContent?.trim() === label);
+          const found = [...root.querySelectorAll('button')].find(b => b.textContent?.trim().replace(/\.$/, '') === label.replace(/\.$/, ''));
           if (!found) throw new Error('Нет кнопки: ' + label);
           return found;
         };
         if (root.querySelector('textarea')) throw new Error('Пример открыт до выбора');
         const topics = [...root.querySelectorAll('[data-guide-topic]')];
         if (topics[6]?.getAttribute('data-guide-topic') !== 'everyday') throw new Error('Позитивный блок не в середине');
+        if (topics.some(t => !t.querySelector('h2 button svg[data-guide-icon]'))) throw new Error('Не у всех тем есть значки');
+        if (getComputedStyle(topics[0]).borderTopColor !== getComputedStyle(topics[6]).borderTopColor) throw new Error('Позитивная тема выделена постоянно');
         (topics[0].querySelector('button') as HTMLButtonElement).click(); await settle();
         button('Выходной прошёл, а отдыха будто не было').click(); await settle();
         const input = root.querySelector('textarea')!;
@@ -38,6 +40,25 @@ export function Harness() {
         if (document.activeElement === input) throw new Error('Редактор открывает клавиатуру без запроса');
         const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
         setter.call(input, 'Мои слова'); input.dispatchEvent(new Event('input', { bubbles: true })); await settle();
+        (root.querySelector('button[aria-label="К ситуациям"]') as HTMLButtonElement).click(); await settle();
+        if (!root.querySelector('[data-guide-detail="tired"]')) throw new Error('Верхняя стрелка пропускает ситуации темы');
+        button('Выходной прошёл, а отдыха будто не было').click(); await settle();
+        if (root.querySelector('textarea')!.value !== 'Мои слова') throw new Error('Верхняя стрелка потеряла правку');
+        if (!button('← Предыдущая тема').disabled) throw new Error('На первой теме доступна предыдущая');
+        button('Следующая тема →').click(); await settle();
+        if (!root.querySelector('[data-guide-detail="worries"]') || root.querySelector('textarea')) throw new Error('Следующая тема не открыла свои ситуации');
+        button('← Предыдущая тема').click(); await settle();
+        if (!root.querySelector('[data-guide-detail="tired"]')) throw new Error('Не вернулись к предыдущей теме');
+        for (let index = 1; index < topics.length; index += 1) {
+          button('Следующая тема →').click(); await settle();
+          if (index === 6 && !root.querySelector('[data-guide-detail="everyday"]')) throw new Error('Навигация пропускает позитивную тему');
+        }
+        if (!root.querySelector('[data-guide-detail="support"]') || !button('Следующая тема →').disabled) throw new Error('Граница последней темы не соблюдена');
+        for (let index = topics.length - 1; index > 0; index -= 1) {
+          button('← Предыдущая тема').click(); await settle();
+        }
+        button('Выходной прошёл, а отдыха будто не было').click(); await settle();
+        if (root.querySelector('textarea')!.value !== 'Мои слова') throw new Error('Переход по темам потерял правку');
         button('К ситуациям').click(); await settle();
         button('Выходной прошёл, а отдыха будто не было').click(); await settle();
         if (root.querySelector('textarea')!.value !== 'Мои слова') throw new Error('Потеряна правка');
@@ -64,17 +85,24 @@ export function Harness() {
         button('К беседам').click(); await settle();
         if (document.querySelector('output[aria-label="Экран перехода"]')?.textContent !== 'main') throw new Error('Не открыт список бесед');
         button('К ситуациям').click(); await settle();
+        button('К темам').click(); await settle();
         (root.querySelector('[data-guide-topic="feelings"] button') as HTMLButtonElement).click(); await settle();
         const late = button('Обида вроде на один случай, но вспоминается сразу всё');
         late.scrollIntoView(); await settle(); late.click(); await settle();
         const heading = root.querySelector<HTMLElement>('#guide-example-title')!;
         if (heading.getBoundingClientRect().top < 0 || heading.getBoundingClientRect().top > window.innerHeight) throw new Error('Пример открыт за экраном');
         button('К ситуациям').click(); await settle();
-        if (document.activeElement?.textContent !== 'Обида вроде на один случай, но вспоминается сразу всё') throw new Error('Не восстановлена выбранная ситуация');
+        if (document.activeElement?.textContent?.replace(/\.$/, '') !== 'Обида вроде на один случай, но вспоминается сразу всё') throw new Error('Не восстановлена выбранная ситуация');
+        button('К темам').click(); await settle();
         replaceNavigation('profile'); navigateTo('conversation-guide'); await settle();
         (root.querySelector('button[aria-label="В контекст"]') as HTMLButtonElement).click(); await settle();
         await new Promise(resolve => setTimeout(resolve, 100));
         if (document.querySelector('output[aria-label="Экран перехода"]')?.textContent !== 'profile') throw new Error('Не открыт контекст');
+        button('Не знаю, с чего начать').click(); await settle();
+        if (!button('← Предыдущая тема').disabled) throw new Error('У свободного начала есть предыдущая тема');
+        button('Следующая тема →').click(); await settle();
+        if (!root.querySelector('[data-guide-detail="tired"]')) throw new Error('Свободное начало не ведёт к первой теме');
+        button('К темам').click(); await settle();
         navigateTo('conversation-guide'); await settle(); window.history.back();
         await new Promise(resolve => setTimeout(resolve, 100));
         if (document.querySelector('output[aria-label="Экран перехода"]')?.textContent !== 'profile') throw new Error('Назад браузера не вернул в контекст');
