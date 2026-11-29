@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { FreeEndPlate } from '../../src/components/FreeEndPlate';
 import { TrialReportCard } from '../../src/components/TrialReportCard';
 import { ThemeProvider } from '../../src/context/ThemeContext';
 import type { MonthSummaryDeps } from '../../src/lib/monthSummaryDeps';
@@ -42,11 +44,27 @@ const first = server(false);
 const second = server(true);
 const notDue: MonthSummaryDeps = { ask: async () => ({ state: 'not_due' }), fetch: async () => [], remove: async () => true };
 const showSecond = location.search.includes('failure');
+// The thirtieth reply is still coming: the card only says that the report is being made, and asks afterwards.
+const showPending = location.search.includes('pending');
+let askedWhilePending = 0;
+let release = () => {};
+let tariffs = 0;
+function Pending() {
+  const [pending, setPending] = useState(true);
+  release = () => setPending(false);
+  const deps: MonthSummaryDeps = { ...first.deps, ask: (...args) => { if (pending) askedWhilePending += 1; return first.deps.ask(...args); } };
+  return (
+    <>
+      <TrialReportCard userId="u" conversationId="c" deps={deps} replyPending={pending} onConnect={() => { connected += 1; }} />
+      <FreeEndPlate busy={pending} onTariffs={() => { tariffs += 1; }} />
+    </>
+  );
+}
 
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider>
     <div className="p-4 space-y-4">
-      <TrialReportCard userId="u" conversationId="c" deps={showSecond ? second.deps : first.deps} onConnect={() => { connected += 1; }} />
+      {showPending ? <Pending /> : <TrialReportCard userId="u" conversationId="c" deps={showSecond ? second.deps : first.deps} onConnect={() => { connected += 1; }} />}
       <div data-not-due><TrialReportCard userId="u" conversationId="d" deps={notDue} onConnect={() => {}} /></div>
     </div>
   </ThemeProvider>,
@@ -73,6 +91,18 @@ async function run() {
     await until(() => words().includes('Стэйси собирает твои итоги'), 'сам не начал');
     check(document.querySelector('[data-not-due]')!.textContent === '', 'показан тому, кому не положено');
     passed.push('начинает сам и говорит, что собирает; кому не положено, не виден');
+    if (showPending) {
+      const plate = () => document.querySelector<HTMLButtonElement>('[data-free-end] button')!;
+      await pause(900);
+      check(askedWhilePending === 0 && source.starts() === 0, 'спрашивал, пока ответ не пришёл');
+      check(document.querySelector('[data-free-end]')!.textContent!.includes('подключи тариф') && plate().disabled, 'нет таблички тарифов или по ней можно уйти до ответа');
+      release();
+      await pause(300);
+      plate().click();
+      await pause();
+      check(!plate().disabled && tariffs === 1, 'табличка не ведёт к тарифам');
+      passed.push('пока идёт 30-й ответ, только говорит, что собирает; табличка тарифов ждёт ответа');
+    }
     if (showSecond) {
       await until(() => words().includes('Не получилось собрать итоги'), 'о неудаче не сказано');
       await pause(500);

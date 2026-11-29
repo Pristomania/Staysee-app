@@ -5,7 +5,7 @@
  */
 import { conversationsFileText, parseConversationExport } from './conversationDownload';
 import { monthNote, parseMonthAnswer, summaryBlocks } from './monthSummaryView';
-import { showsTrialReport } from './trialReportView';
+import { freeIsOver, isLastFreeMessage, showsTrialReport } from './trialReportView';
 
 // No Node types in the app's check: the two helpers these cases need.
 function assert(condition: unknown, message = 'assertion failed'): asserts condition {
@@ -61,6 +61,17 @@ same(showsTrialReport('free', { ...spent, unlimited: true }), false);
 same(showsTrialReport('free', { ...spent, renewalDisabled: true }), false, 'a person who has bought something');
 same(showsTrialReport('basic', spent), false);
 same(showsTrialReport('free', null), false);
+// From the moment the last free message is sent: the arrow closes before the reply has come.
+const one = { unlimited: false, available: 1, renewalDisabled: false };
+same(isLastFreeMessage('free', one), true);
+same(isLastFreeMessage('free', { ...one, available: 2 }), false);
+same(isLastFreeMessage('basic', one), false);
+same(isLastFreeMessage('free', { ...one, unlimited: true }), false);
+same(freeIsOver('free', one, true), true, 'sent, the counter not read again yet');
+same(freeIsOver('free', one, false), false);
+same(freeIsOver('free', spent, false), true);
+same(freeIsOver('basic', one, true), false, 'paid meanwhile: open again');
+same(freeIsOver('free', null, true), false);
 
 const trial = parseConversationExport({ ...taken, trialReports: [{ content: '## Что повторялось\nтекст', createdAt: '2026-11-29T10:00:00Z' }] });
 assert(trial);

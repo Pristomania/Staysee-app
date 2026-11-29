@@ -1,0 +1,30 @@
+// The end of the free messages in the chat (owner's decision of 29.11.2026): with the thirtieth message the send arrow
+// closes, the report starts to show, and the way to the tariffs stands above the input.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const chat = read('src/components/screens/ChatScreen.tsx');
+
+describe('the end of the free messages in the chat', () => {
+  it('knows it from the moment the last free message is sent, and forgets it when that message did not go', () => {
+    assert.match(chat, /const freeOver = freeIsOver\(tier, counter, lastFreeSent === currentConversation\?\.id\);/);
+    assert.match(chat, /if \(freeOver\) return;/);
+    assert.match(chat, /if \(isLastFreeMessage\(tier, counter\)\) setLastFreeSent\(convId\);/);
+    const failed = chat.slice(chat.indexOf('const failSend ='), chat.indexOf('const userCapture ='));
+    assert.match(failed, /setLastFreeSent\(null\);/);
+  });
+
+  it('closes the arrow, also while the last reply is being made, and leads to the tariffs once it has come', () => {
+    // The closed arrow stands before the «stop» one: it shows from the moment the last message is sent.
+    assert.match(chat, /\{freeOver \? \(\s*(\/\/[^\n]*\s*)*<button\s+type="button"\s+onClick=\{\(\) => \{ if \(!sending\) navigateTo\('tariffs'\); \}\}\s+aria-label="Отправить"\s+aria-disabled="true"\s+data-closed-send/);
+    assert.match(chat, /\) : sending \? \(\s*<button\s+type="button"\s+onClick=\{handleStop\}/);
+    assert.match(chat, /readOnly=\{freeOver\}/);
+  });
+
+  it('shows the way to the tariffs above the input and the report with its reply still on the way', () => {
+    assert.match(chat, /\{freeOver \? \(\s*<FreeEndPlate busy=\{sending\} onTariffs=\{\(\) => navigateTo\('tariffs'\)\} \/>/);
+    assert.match(chat, /!trimmedSearch && freeOver && \(\s*<TrialReportCard[\s\S]{0,200}?replyPending=\{sending\}/);
+  });
+});
