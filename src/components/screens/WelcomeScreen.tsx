@@ -60,7 +60,7 @@ export function WelcomeScreen() {
             Здесь можно побыть собой.
           </p>
 
-          <div className="mt-5 flex justify-end">
+          <div className="mt-3 flex justify-center">
             <ThemePicker compact />
           </div>
         </div>
