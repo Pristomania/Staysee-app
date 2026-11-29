@@ -901,6 +901,7 @@ Deno.serve(async (req: Request) => {
       });
     }
     if (place.state === "taken") replyPlace = place;
+    else if (place.state === "unavailable") console.error("[staysee-chat] reply queue unavailable");
 
     // ── Photos and screenshots (imageAttachments.ts, imageDescriber.ts) ─────────────
     // Each picture is described once by a cheap vision model; the description lines are added to the message

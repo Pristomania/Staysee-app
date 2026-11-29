@@ -124,6 +124,10 @@ describe("the chat's use of it", () => {
     at(/place\.state === "busy"[\s\S]{0,200}?CALM_ERRORS\.queueFull[\s\S]{0,120}?status: 429/);
   });
 
+  it("says in the journal when the queue could not be asked: it holds nobody back, so it must not fail silently", () => {
+    at(/place\.state === "unavailable"\) console\.error\("\[staysee-chat\] reply queue unavailable"\)/);
+  });
+
   it("gives the place back as soon as the reply has come, and also when the turn fails", () => {
     const freed = at(/await replyPlace\?\.leave\(\);\n\s*result = \{/);
     assert.ok(freed > at(/await runReplyRecoveryRoutes\(/));
