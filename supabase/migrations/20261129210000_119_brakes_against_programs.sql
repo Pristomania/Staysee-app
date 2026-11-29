@@ -96,7 +96,16 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON SEQUEN
 -- A profile: the app only makes it (the number and the address). Its other fields (plan, deletion dates, memory
 -- switches) are changed by the database's own functions.
 REVOKE INSERT, UPDATE, DELETE ON public.profiles FROM authenticated;
-GRANT INSERT (id, email) ON public.profiles TO authenticated;
+-- The address column exists in the live database; a database built from these files alone has only the number.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_attribute
+             WHERE attrelid = 'public.profiles'::pg_catalog.regclass AND attname = 'email' AND NOT attisdropped) THEN
+    GRANT INSERT (id, email) ON public.profiles TO authenticated;
+  ELSE
+    GRANT INSERT (id) ON public.profiles TO authenticated;
+  END IF;
+END $$;
 
 -- ── 4. The size of what a person can save ──────────────────────────────────────────────────────────────────
 -- Far above anything the app writes (the longest saved message on 29.11.2026 had 7 260 signs). NOT VALID: rows that

@@ -51,8 +51,9 @@ describe("the brakes against programs on the real database", { skip: !process.en
   it("a person reads their profile and cannot change what the database decides", async () => {
     const own = await must(person.from("profiles").select("id").eq("id", userId), "own profile") as Array<{ id: string }>;
     assert.equal(own.length, 1);
-    refused((await person.from("profiles").update({ plan: "premium" }).eq("id", userId)).error, "changing the profile");
-    refused((await person.from("profiles").insert({ id: userId, plan: "premium" })).error, "a profile with a plan");
+    // created_at is in every build of the database; the live one has more such columns (plan, deletion dates).
+    refused((await person.from("profiles").update({ created_at: new Date().toISOString() }).eq("id", userId)).error, "changing the profile");
+    refused((await person.from("profiles").insert({ id: userId, created_at: new Date().toISOString() })).error, "a profile with other fields");
   });
 
   it("a visitor without a sign-in writes nothing", async () => {
