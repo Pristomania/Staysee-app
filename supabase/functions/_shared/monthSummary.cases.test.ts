@@ -68,6 +68,9 @@ describe("the report at the end of the free messages", () => {
     assert.doesNotMatch(system.content, /разбор месяца|на следующий месяц/);
     assert.match(user.content, /за всё время \(02\.11–01\.12, одна беседа\)/);
     assert.equal(TRIAL_REPORT.windowDays, null, "the whole history");
+    // The owner, 29.11: also what to look at, as questions the person may ask themselves.
+    assert.match(system.content, /## Что запомнилось[\s\S]*## На что обратить внимание/);
+    assert.match(system.content, /2–3 открытых вопроса[\s\S]*без советов/);
     // The owner, 29.11: no dates and no greeting. The days stand before the messages only to show their order.
     assert.match(system.content, /Дат в тексте не пиши/);
     assert.match(system.content, /без приветствия/);

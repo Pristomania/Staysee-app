@@ -56,7 +56,7 @@ try {
     const read = await fetch(`${url}/rest/v1/progress_entries?select=content&entry_type=eq.trial&conversation_id=eq.${conversationId}`, { headers: asPerson });
     const entries = await read.json().catch(() => []);
     const text = entries[0]?.content ?? '';
-    check('the free person reads one report with its three sections', entries.length === 1 && ['## Что повторялось', '## Что изменилось', '## Что запомнилось'].every((part) => text.includes(part)), `${entries.length} entry, ${text.length} characters`);
+    check('the free person reads one report with its sections', entries.length === 1 && ['## Что повторялось', '## Что изменилось', '## Что запомнилось', '## На что обратить внимание'].every((part) => text.includes(part)), `${entries.length} entry, ${text.length} characters`);
     check('not a word about paying', !/оплат|тариф|платн|подписк|₽/i.test(text));
     check('it starts with the first section, without a greeting', text.startsWith('## '), JSON.stringify(text.slice(0, 40)));
     // Months as whole words only: one of them hides inside an ordinary word.
