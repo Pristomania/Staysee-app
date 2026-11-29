@@ -37,6 +37,12 @@ describe("the letter", () => {
     assert.ok(text.includes("ничего плохого не произошло") && text.includes("Что сделать: Ничего делать не нужно."));
   });
 
+  it("speaks of the missing copy by itself, not as a break-in", () => {
+    const text = composeSecurityNotice([{ code: "backup", count: 1 }], at);
+    assert.ok(text.startsWith("⚠️ StaySee: не сделана копия базы") && text.includes("Что сделать:"));
+    assert.ok(composeSecurityNotice([{ code: "backup", count: 1 }, { code: "flood", count: 400 }], at).includes("копия базы"));
+  });
+
   it("has words for every finding", () => {
     for (const code of ["password_tries", "admin_call", "maintenance_call", "flood", "ssh_login", "keys_changed", "spend"] as const) {
       assert.ok(composeSecurityNotice([{ code, count: 3 }], at).includes("•"), code);

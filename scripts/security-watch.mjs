@@ -6,7 +6,7 @@
 //   . /root/server-env.sh && node security-watch.mjs --hello    send the message that the watch is switched on
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 
@@ -30,7 +30,7 @@ export function parseSshLine(text) {
   return m ? { method: m[1], key: m[2] ?? null } : null;
 }
 
-export function findingsFrom({ access, ssh, keysChanged, bigSpenders, now, knownKeys }) {
+export function findingsFrom({ access, ssh, keysChanged, bigSpenders, backupFresh, now, knownKeys }) {
   const rows = access.map(parseAccessLine).filter((row) => row && !OWN.has(row.ip) && now - row.at < DAY);
   const count = (keep) => rows.filter(keep).length;
   const answered = (row) => row.status >= 200 && row.status < 300 && row.method !== 'OPTIONS';
@@ -45,6 +45,7 @@ export function findingsFrom({ access, ssh, keysChanged, bigSpenders, now, known
     { code: 'ssh_login', count: strangers },
     { code: 'keys_changed', count: keysChanged ? 1 : 0 },
     { code: 'spend', count: bigSpenders },
+    { code: 'backup', count: backupFresh ? 0 : 1 },
   ].filter((finding) => finding.count > 0);
 }
 
@@ -53,6 +54,16 @@ function journalLines(path) {
   if (!existsSync(path)) return [];
   const raw = readFileSync(path);
   return (path.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8').split('\n');
+}
+
+/** A daily copy (scripts/daily-backup.sh) made within the last 26 hours and not empty. */
+function freshCopy(dir, now) {
+  if (!existsSync(dir)) return false;
+  return readdirSync(dir).some((name) => {
+    if (!name.endsWith('.dump')) return false;
+    const file = statSync(`${dir}/${name}`);
+    return now - file.mtimeMs < DAY + 2 * 60 * 60 * 1000 && file.size >= 1_000_000;
+  });
 }
 
 const run = (command, args) => execFileSync(command, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -84,7 +95,8 @@ async function main() {
   const bigSpenders = Number(run('docker', ['exec', 'staysee-selfhost-db', 'psql', '-U', 'postgres', '-At', '-c',
     "SELECT count(*) FROM (SELECT user_id FROM public.ai_usage_logs WHERE created_at > now() - interval '24 hours' GROUP BY user_id HAVING sum(cost) * 90 > 300) x"]).trim()) || 0;
 
-  const findings = findingsFrom({ access, ssh, keysChanged, bigSpenders, now: Date.now(), knownKeys });
+  const backupFresh = freshCopy('/root/backups/daily', Date.now());
+  const findings = findingsFrom({ access, ssh, keysChanged, bigSpenders, backupFresh, now: Date.now(), knownKeys });
   console.log(`${new Date().toISOString()} journals read: ${access.length} web lines; found: ${findings.map((f) => `${f.code}=${f.count}`).join(' ') || 'nothing'}`);
   if (dry) return;
   if (findings.length > 0 && !(await tellOwner({ findings }))) process.exit(1);

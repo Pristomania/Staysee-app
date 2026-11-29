@@ -8,7 +8,7 @@ const NOW = Date.parse('2026-11-30T06:00:00Z');
 const line = (ip, path, status, { method = 'POST', when = '30/Nov/2026:03:00:00 +0000' } = {}) =>
   `${ip} - - [${when}] "${method} ${path} HTTP/2.0" ${status} 10 "-" "agent"`;
 const many = (count, make) => Array.from({ length: count }, (_, i) => make(i));
-const quiet = { access: [], ssh: [], keysChanged: false, bigSpenders: 0, now: NOW, knownKeys: ['SHA256:mine'] };
+const quiet = { access: [], ssh: [], keysChanged: false, bigSpenders: 0, backupFresh: true, now: NOW, knownKeys: ['SHA256:mine'] };
 const codes = (input) => findingsFrom({ ...quiet, ...input }).map((finding) => `${finding.code}:${finding.count}`);
 
 describe('reading the journals', () => {
@@ -41,6 +41,10 @@ describe('reading the journals', () => {
     assert.deepEqual(codes({ access: [line('203.0.113.5', '/supabase/rest/v1/rpc/admin_overview', 200), line('203.0.113.5', '/supabase/rest/v1/rpc/grant_message_pack', 204),
       line('203.0.113.5', '/supabase/rest/v1/rpc/set_user_plan', 403), line('203.0.113.5', '/supabase/functions/v1/backfill-conversation-summaries', 200)] }),
     ['admin_call:2', 'maintenance_call:1']);
+  });
+
+  it('tells when there is no fresh copy of the database', () => {
+    assert.deepEqual(codes({ backupFresh: false }), ['backup:1']);
   });
 
   it('tells about a flood, a strange sign-in to the server, changed keys and big spending', () => {
