@@ -1,5 +1,5 @@
 /** The code on the app against other people's eyes (owner's request of 29.11.2026). Run: npx tsx src/lib/appLock.cases.test.ts */
-import { AWAY_LOCK_MS, checkAppCode, hasAppCode, isAppCode, removeAppCode, saveAppCode, shouldAskAfterAway, WRONG_CODE_LIMIT } from './appLock.ts';
+import { AWAY_LOCK_MS, checkAppCode, hasAppCode, isAppCode, removeAppCode, saveAppCode, shouldAskAfterAway, shouldOfferAppCode, skipAppCodeOffer, WRONG_CODE_LIMIT } from './appLock.ts';
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -52,6 +52,16 @@ async function main() {
   assert(!hasAppCode(broken, 'anna') && !(await saveAppCode(broken, 'anna', '4821')), 'a browser that keeps nothing cannot have a code, and says so');
   store.setItem('staysee-app-code:anna', 'rubbish');
   assert((await checkAppCode(store, 'anna', '4821')).state === 'exhausted', 'a spoiled record is not an open door');
+
+  const fresh = memory();
+  assert(shouldOfferAppCode(fresh, 'anna'), 'offered to someone new on this device');
+  await saveAppCode(fresh, 'anna', '4821');
+  assert(!shouldOfferAppCode(fresh, 'anna'), 'not offered when there is a code');
+  removeAppCode(fresh, 'anna');
+  assert(shouldOfferAppCode(fresh, 'anna'), 'offered again after the code went with a sign-out or five wrong tries');
+  skipAppCodeOffer(fresh, 'anna');
+  assert(!shouldOfferAppCode(fresh, 'anna') && shouldOfferAppCode(fresh, 'boris'), 'skipped by one account only');
+  assert(!shouldOfferAppCode(broken, 'anna'), 'not offered where nothing is kept');
 
   console.log('appLock OK');
 }
