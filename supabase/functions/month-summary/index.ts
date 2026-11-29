@@ -7,6 +7,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { APPROVED_MODEL_DEEPSEEK_V4_PRO_CLOUDRU } from "../_shared/approvedModels.ts";
 import { resolveVerifiedChatUser } from "../_shared/authUser.ts";
+import { buildChatModelParameters } from "../_shared/chatModelParameters.ts";
 import { checkConversationAccess } from "../_shared/conversationAccess.ts";
 import { checkRateLimit, makeServiceClient } from "../_shared/cost.ts";
 import { CLOUDRU_API_KEY_ENV, CLOUDRU_BASE_URL } from "../_shared/modelHost.ts";
@@ -152,7 +153,12 @@ Deno.serve(async (req) => {
       const answer = await fetch(`${CLOUDRU_BASE_URL}/chat/completions`, {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: SUMMARY_MODEL, messages, temperature: 0.3, max_tokens: 12_000 }),
+        body: JSON.stringify({
+          model: SUMMARY_MODEL,
+          messages,
+          max_tokens: 12_000,
+          ...(variant.thinking ? { temperature: 0.3 } : buildChatModelParameters(SUMMARY_MODEL, 0.3)),
+        }),
         signal: AbortSignal.timeout(Math.max(1, Math.min(CALL_TIMEOUT_MS, deadline - Date.now()))),
       });
       if (!answer.ok) {

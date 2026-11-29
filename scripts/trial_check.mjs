@@ -58,6 +58,9 @@ try {
     const text = entries[0]?.content ?? '';
     check('the free person reads one report with its three sections', entries.length === 1 && ['## Что повторялось', '## Что изменилось', '## Что запомнилось'].every((part) => text.includes(part)), `${entries.length} entry, ${text.length} characters`);
     check('not a word about paying', !/оплат|тариф|платн|подписк|₽/i.test(text));
+    check('it starts with the first section, without a greeting', text.startsWith('## '), JSON.stringify(text.slice(0, 40)));
+    // Months as whole words only: one of them hides inside an ordinary word.
+    check('no dates', !/\d{1,2}\.\d{2}(?!\d)|(?<![а-яё])(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?![а-яё])/i.test(text));
     const quotes = [...text.matchAll(/«([^»]{2,})»/g)].map((found) => found[1]);
     const wrong = quotes.filter((quote) => !messages.some((message) => flat(message).includes(flat(quote))));
     check('every quote stands word for word in a message', wrong.length === 0, `${quotes.length} quotes`);

@@ -9,6 +9,7 @@ import { describe, it } from "node:test";
 import {
   buildMonthRequest,
   makeMonthSummary,
+  MONTH_LOOK_BACK,
   MONTH_SUMMARY,
   type OwnMessage,
   selectMessages,
@@ -67,6 +68,14 @@ describe("the report at the end of the free messages", () => {
     assert.doesNotMatch(system.content, /разбор месяца|на следующий месяц/);
     assert.match(user.content, /за всё время \(02\.11–01\.12, одна беседа\)/);
     assert.equal(TRIAL_REPORT.windowDays, null, "the whole history");
+    // The owner, 29.11: no dates and no greeting. The days stand before the messages only to show their order.
+    assert.match(system.content, /Дат в тексте не пиши/);
+    assert.match(system.content, /без приветствия/);
+    assert.doesNotMatch(system.content, /с датами|ДД\.ММ|суть, дата|Пиши коротко: человек/);
+    // It is waited for on the screen, so the model answers without long thinking; the month summary keeps the trial's way.
+    assert.equal(TRIAL_REPORT.thinking, false);
+    assert.equal(MONTH_LOOK_BACK.thinking, true);
+    assert.match(MONTH_LOOK_BACK.system, /рядом дата в виде ДД\.ММ/);
     assert.ok(TRIAL_REPORT.minMessages <= 5);
     const text = await makeMonthSummary(MESSAGES, async () => body("«выдумано» и «Ёлку ставить не хочу»"), () => 0, TRIAL_REPORT);
     assert.match(text, /выдумано и «Ёлку ставить не хочу»/);
