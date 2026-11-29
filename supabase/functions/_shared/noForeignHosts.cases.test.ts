@@ -90,6 +90,6 @@ describe("the app sets up no reserve", () => {
     assert.doesNotMatch(month, /openrouter\.ai|OPENROUTER_API_KEY/);
     assert.match(month, /CLOUDRU_BASE_URL/);
     assert.match(month, /APPROVED_MODEL_DEEPSEEK_V4_PRO_CLOUDRU/);
-    assert.match(month, /callKind: "month_summary"/);
+    assert.match(month, /callKind: "month_summary"[\s\S]*callKind: "trial_report"/);
   });
 });

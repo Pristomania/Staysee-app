@@ -4,8 +4,10 @@ import { parseMonthAnswer, type MonthAnswer } from './monthSummaryView';
 import { deleteProgressEntry, type ProgressEntry } from './progressDiary';
 import type { MonthSummaryDeps } from './monthSummaryDeps';
 
-/** Where the month summary of this conversation stands («status»), or asking for a new one («start»). */
-export async function askMonthSummary(conversationId: string, userId: string, action: 'status' | 'start'): Promise<MonthAnswer> {
+type Kind = 'month' | 'trial';
+
+/** Where the look back of this conversation stands («status»), or asking for a new one («start»). */
+export async function askMonthSummary(conversationId: string, userId: string, action: 'status' | 'start', kind: Kind = 'month'): Promise<MonthAnswer> {
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token;
   const { url, anonKey } = resolveSupabasePublicConfig();
@@ -14,7 +16,7 @@ export async function askMonthSummary(conversationId: string, userId: string, ac
     const res = await fetch(`${url}/functions/v1/month-summary`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: anonKey },
-      body: JSON.stringify({ conversationId, userId, action }),
+      body: JSON.stringify({ conversationId, userId, action, kind }),
     });
     return parseMonthAnswer(res.status, await res.json());
   } catch {
@@ -22,14 +24,14 @@ export async function askMonthSummary(conversationId: string, userId: string, ac
   }
 }
 
-/** The saved summaries of the conversation, the newest first; null when they could not be read. */
-export async function fetchMonthSummaries(userId: string, conversationId: string): Promise<ProgressEntry[] | null> {
+/** The saved looks back of the conversation, the newest first; null when they could not be read. */
+export async function fetchMonthSummaries(userId: string, conversationId: string, kind: Kind = 'month'): Promise<ProgressEntry[] | null> {
   const { data, error } = await supabase
     .from('progress_entries')
     .select('id, user_id, entry_date, entry_type, content, conversation_id, created_at')
     .eq('user_id', userId)
     .eq('conversation_id', conversationId)
-    .eq('entry_type', 'monthly')
+    .eq('entry_type', kind === 'trial' ? 'trial' : 'monthly')
     .order('created_at', { ascending: false })
     .limit(24);
   if (error) {
@@ -39,4 +41,14 @@ export async function fetchMonthSummaries(userId: string, conversationId: string
   return (data ?? []) as ProgressEntry[];
 }
 
-export const supabaseMonthSummaryDeps: MonthSummaryDeps = { ask: askMonthSummary, fetch: fetchMonthSummaries, remove: deleteProgressEntry };
+export const supabaseMonthSummaryDeps: MonthSummaryDeps = {
+  ask: (conversationId, userId, action) => askMonthSummary(conversationId, userId, action),
+  fetch: (userId, conversationId) => fetchMonthSummaries(userId, conversationId),
+  remove: deleteProgressEntry,
+};
+
+export const supabaseTrialReportDeps: MonthSummaryDeps = {
+  ask: (conversationId, userId, action) => askMonthSummary(conversationId, userId, action, 'trial'),
+  fetch: (userId, conversationId) => fetchMonthSummaries(userId, conversationId, 'trial'),
+  remove: deleteProgressEntry,
+};

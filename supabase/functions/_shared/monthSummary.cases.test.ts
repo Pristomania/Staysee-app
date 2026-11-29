@@ -13,6 +13,7 @@ import {
   type OwnMessage,
   selectMessages,
   stripUnmatchedQuotes,
+  TRIAL_REPORT,
   unmatchedQuotes,
 } from "./monthSummary.ts";
 
@@ -54,6 +55,21 @@ describe("what the model is given", () => {
 
   it("takes everything when it fits", () => {
     assert.deepEqual(selectMessages(MESSAGES, MONTH_SUMMARY.maxChars), { chosen: MESSAGES, all: true });
+  });
+});
+
+describe("the report at the end of the free messages", () => {
+  it("is given everything the person wrote, with its own sections and not a word about paying", async () => {
+    const [system, user] = buildMonthRequest(MESSAGES, true, TRIAL_REPORT);
+    for (const rule of [/только сообщения самого человека/, /буква в букву/, /Из файла/, /Не ставь диагнозов/, /Не упоминай оплату/, /## Что повторялось[\s\S]*## Что изменилось[\s\S]*## Что запомнилось/]) {
+      assert.match(system.content, rule);
+    }
+    assert.doesNotMatch(system.content, /разбор месяца|на следующий месяц/);
+    assert.match(user.content, /за всё время \(02\.11–01\.12, одна беседа\)/);
+    assert.equal(TRIAL_REPORT.windowDays, null, "the whole history");
+    assert.ok(TRIAL_REPORT.minMessages <= 5);
+    const text = await makeMonthSummary(MESSAGES, async () => body("«выдумано» и «Ёлку ставить не хочу»"), () => 0, TRIAL_REPORT);
+    assert.match(text, /выдумано и «Ёлку ставить не хочу»/);
   });
 });
 

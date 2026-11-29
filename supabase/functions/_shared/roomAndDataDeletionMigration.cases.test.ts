@@ -60,6 +60,8 @@ const kept = [
   "month_summary_runs",
   // Migration 124: who waits for a reply right now, no text; a row lives seconds.
   "reply_queue",
+  // Migration 125: when the report at the end of the free messages was made, no text; goes with the conversation.
+  "trial_report_runs",
   "admin_users", "account_label_assignments",
   "robokassa_test_orders", "billing_live_orders",
 ];

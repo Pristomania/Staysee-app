@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
 
 import { MONTH_SUMMARY } from "./monthSummary.ts";
 
+// The same function also makes the report at the end of the free messages (kind "trial").
+
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (path: string) => readFileSync(resolve(here, path), "utf8").replace(/\r\n/g, "\n");
 const source = read("../month-summary/index.ts");
@@ -24,19 +26,21 @@ describe("month-summary", () => {
   it("lets in only the signed-in owner of a conversation, with paid access and the premium plan or no limits", () => {
     at(/resolveVerifiedChatUser\(/);
     at(/checkConversationAccess\(userSupabase, conversationId\)/);
-    assert.ok(at(/rate\.unlimited === true \|\| isFeatureAvailable\(rate\.tier, "monthSummary"\)/) < at(/month_summary_state/));
+    assert.ok(at(/rate\.unlimited === true \|\| isFeatureAvailable\(rate\.tier, "monthSummary"\)/) < at(/rpc\(job\.state/));
+    // The report at the end of the free messages asks no plan: who it is due to is decided in the database (migration 125).
+    at(/!trial && !\(access\.paidFeatures && \(rate\.unlimited === true \|\| isFeatureAvailable/);
     at(/\.eq\("user_id", userId\)/);
   });
 
   it("gives the model only the person's own messages of this conversation for thirty days", () => {
     at(/\.from\("messages"\)[\s\S]{0,300}?\.eq\("conversation_id", conversationId\)[\s\S]{0,200}?\.eq\("sender", "user"\)[\s\S]{0,200}?\.gte\("created_at", since\)/);
-    at(/MONTH_SUMMARY\.windowDays/);
-    assert.ok(at(/own\.length < MONTH_SUMMARY\.minMessages/) < at(/claim_month_summary/));
+    at(/variant\.windowDays === null \? new Date\(0\)/);
+    assert.ok(at(/own\.length < variant\.minMessages/) < at(/rpc\(job\.claim/));
   });
 
   it("starts nothing paid before the money ceiling, a free place and the run are taken", () => {
     const model = at(/\/chat\/completions/);
-    const order = [at(/await paidWorkStopped\(/), at(/await claimPaidWork\(service, userId, "month"/), at(/rpc\("claim_month_summary"/), at(/EdgeRuntime\.waitUntil\(/)];
+    const order = [at(/await paidWorkStopped\(/), at(/await claimPaidWork\(service, userId, "month"/), at(/rpc\(job\.claim/), at(/EdgeRuntime\.waitUntil\(/)];
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
     assert.ok(model > 0);
     at(/status: "running"|state: "running"[\s\S]{0,80}?202|respond\(202, \{ state: "running" \}\)/);
@@ -51,9 +55,11 @@ describe("month-summary", () => {
   });
 
   it("writes down every answered call, saves through the server and gives the place back after the cost", () => {
-    assert.ok(at(/callKind: "month_summary"/) < at(/finish_reason !== "stop"/), "written down before the answer is judged");
-    at(/rpc\("finish_month_summary"/);
-    at(/rpc\("fail_month_summary"/);
+    assert.ok(at(/callKind: job\.callKind/) < at(/finish_reason !== "stop"/), "written down before the answer is judged");
+    at(/month: \{ state: "month_summary_state", claim: "claim_month_summary", finish: "finish_month_summary", fail: "fail_month_summary", callKind: "month_summary" \}/);
+    at(/trial: \{ state: "trial_report_state", claim: "claim_trial_report", finish: "finish_trial_report", fail: "fail_trial_report", callKind: "trial_report" \}/);
+    at(/rpc\(job\.finish/);
+    at(/rpc\(job\.fail/);
     at(/await Promise\.allSettled\(costs\);\s*await work\.release\(\);/);
   });
 

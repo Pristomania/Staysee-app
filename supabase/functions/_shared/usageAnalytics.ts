@@ -57,6 +57,7 @@ export type UsageCallKind =
   // The weekly reflection under «Динамика».
   | "weekly_reflection"
   | "month_summary"
+  | "trial_report"
   | "structured_turn_shadow";
 
 export type UsageCostCategory = "automatic" | "technical";

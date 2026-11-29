@@ -1,11 +1,12 @@
 /** «Итоги месяца» on the screen, without the network: the meaning of the server's answers, the words, the layout. */
 
 export type MonthAnswer =
-  | { state: 'available' | 'running' | 'failed' | 'too_many' | 'refused' }
+  | { state: 'available' | 'running' | 'failed' | 'too_many' | 'refused' | 'done' | 'not_due' }
   | { state: 'wait'; nextAt: string }
   | { state: 'too_little'; needed: number };
 
-const PLAIN = ['available', 'running', 'failed', 'too_many'] as const;
+// 'done' and 'not_due' belong to the report at the end of the free messages.
+const PLAIN = ['available', 'running', 'failed', 'too_many', 'done', 'not_due'] as const;
 
 /** Anything the screen does not know is «refused»: it never shows a summary as being made when nothing is. */
 export function parseMonthAnswer(status: number, body: unknown): MonthAnswer {
