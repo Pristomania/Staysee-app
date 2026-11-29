@@ -63,7 +63,7 @@ export function LoginScreen() {
   return (
     <div className={`min-h-screen ${theme.bg} flex flex-col`}>
       <AppContainer className="flex-1 flex flex-col py-10 sm:py-12">
-        <button
+        <button data-usage-id="LoginScreen.button.1"
           type="button"
           onClick={() => navigateTo('welcome')}
           className={`self-start mb-5 sm:mb-6 ${theme.textMuted} transition-opacity duration-300 opacity-70 hover:opacity-100 text-lg`}
@@ -86,7 +86,7 @@ export function LoginScreen() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          <form data-usage-id="LoginScreen.form.2" onSubmit={handleSubmit} className="space-y-3.5">
             <div className="relative">
               <Mail className={`absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 ${theme.textMuted}`} strokeWidth={1.5} />
               <input
@@ -115,7 +115,7 @@ export function LoginScreen() {
                 placeholder="Пароль"
                 required
               />
-              <button
+              <button data-usage-id="LoginScreen.button.3"
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 className={`absolute right-4 top-1/2 -translate-y-1/2 ${theme.textMuted} transition-colors duration-200`}
@@ -133,7 +133,7 @@ export function LoginScreen() {
               <p className={`${theme.textSecondary} text-xs font-light pt-0.5 text-center`}>{info}</p>
             )}
 
-            <button
+            <button data-usage-id="LoginScreen.button.4"
               type="button"
               disabled={resetBusy || !email.trim()}
               onClick={async () => {
@@ -157,7 +157,7 @@ export function LoginScreen() {
               {resetBusy ? 'Отправляю…' : 'Забыли пароль?'}
             </button>
 
-            <button
+            <button data-usage-id="LoginScreen.button.5"
               type="submit"
               disabled={loading}
               className={`
@@ -175,7 +175,7 @@ export function LoginScreen() {
 
           <div className="text-center space-y-2">
             <p className={`${theme.textMuted} text-xs font-light`}>Впервые здесь?</p>
-            <button
+            <button data-usage-id="LoginScreen.button.6"
               type="button"
               onClick={() => navigateTo('register')}
               className={`${theme.textSecondary} text-sm font-light underline underline-offset-4 decoration-dotted transition-opacity duration-200 hover:opacity-80`}

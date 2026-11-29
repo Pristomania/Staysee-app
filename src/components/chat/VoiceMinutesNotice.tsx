@@ -20,14 +20,14 @@ export function VoiceMinutesNotice({ userId, minutes }: { userId: string; minute
     <div role="status" data-voice-minutes={notice.kind} className={`mb-2 rounded-xl border px-4 py-3 ${theme.surface} ${theme.border}`}>
       <p className={`mb-2.5 text-sm font-light leading-relaxed ${theme.textSecondary}`}>{notice.text}</p>
       <div className="flex gap-2">
-        <button
+        <button data-usage-id="VoiceMinutesNotice.button.1"
           type="button"
           onClick={() => navigateTo('tariffs')}
           className={`flex-1 rounded-lg border py-2.5 text-sm font-light ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`}
         >
           Докупить минуты
         </button>
-        <button
+        <button data-usage-id="VoiceMinutesNotice.button.2"
           type="button"
           onClick={() => { putOff.add(`${userId}:${notice.kind}`); setPutOffCount((count) => count + 1); }}
           className={`flex-1 rounded-lg border py-2.5 text-sm font-light ${theme.btnBg} ${theme.btnBorder} ${theme.textSecondary}`}

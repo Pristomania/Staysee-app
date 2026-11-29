@@ -134,7 +134,7 @@ export function PaymentTestPanel(
   const productButtons = (
     <div className="mt-4 grid gap-2 sm:grid-cols-3">
       {products.map((p) => (
-        <button
+        <button data-usage-id="PaymentTestPanel.button.1"
           type="button"
           key={p.id}
           ref={(node) => {
@@ -190,7 +190,7 @@ export function PaymentTestPanel(
           ref={repeatDisclosure}
           className={`${theme.textSecondary} text-sm`}
         >
-          <summary className="cursor-pointer">
+          <summary data-usage-id="PaymentTestPanel.summary.2" className="cursor-pointer">
             Проверить ещё один продукт
           </summary>
           {productButtons}
@@ -227,7 +227,7 @@ export function PaymentTestPanel(
       )}
       {choose && productButtons}
       {state.phase === "pending" && state.checkout && (
-        <button
+        <button data-usage-id="PaymentTestPanel.button.2"
           type="button"
           className={`${button} mt-4 w-full`}
           disabled={submitting}
@@ -251,7 +251,7 @@ export function PaymentTestPanel(
         </button>
       )}
       {state.phase === "pending" && !state.checkout && (
-        <button
+        <button data-usage-id="PaymentTestPanel.button.3"
           type="button"
           className={`${button} mt-3 w-full`}
           onClick={() => void controller?.retry()}
@@ -260,7 +260,7 @@ export function PaymentTestPanel(
         </button>
       )}
       {state.attempt && ["error", "pending"].includes(state.phase) && (
-        <button
+        <button data-usage-id="PaymentTestPanel.button.4"
           type="button"
           className={`${button} mt-3 w-full`}
           onClick={() => {

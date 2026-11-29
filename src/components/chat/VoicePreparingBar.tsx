@@ -51,7 +51,7 @@ export function VoicePreparingBar(props: {
       {display.detail && (
         <span className={`shrink-0 text-xs tabular-nums ${mutedClass}`}>{display.detail}</span>
       )}
-      <button
+      <button data-usage-id="VoicePreparingBar.button.1"
         type="button"
         onClick={onCancel}
         aria-label="Отменить загрузку голосового пакета"

@@ -105,14 +105,14 @@ function DeleteAction({
         />
       ) : state === 'confirming' ? (
         <div className="flex gap-2">
-          <button
+          <button data-usage-id="PrivacyScreen.button.1"
             type="button"
             onClick={onCancel}
             className={`flex-1 py-2 rounded-lg border text-xs font-light transition-colors duration-200 ${theme.btnBg} ${theme.btnBorder} ${theme.textMuted}`}
           >
             Отмена
           </button>
-          <button
+          <button data-usage-id="PrivacyScreen.button.2"
             type="button"
             onClick={onConfirm}
             className="flex-1 py-2 rounded-lg border text-xs font-light transition-colors duration-200 border-red-400/20 bg-red-400/5 hover:bg-red-400/10 text-red-400/70"
@@ -121,7 +121,7 @@ function DeleteAction({
           </button>
         </div>
       ) : (
-        <button
+        <button data-usage-id="PrivacyScreen.button.3"
           type="button"
           onClick={onStart}
           disabled={state === 'loading'}
@@ -330,7 +330,7 @@ export function PrivacyScreen() {
               { title: 'Политика обработки персональных данных', screen: 'policy' as const },
               { title: 'Согласие на обработку персональных данных', screen: 'consent' as const },
             ].map(({ title, screen }) => (
-              <button
+              <button data-usage-id="PrivacyScreen.button.4" data-usage-variant={screen}
                 key={screen}
                 type="button"
                 onClick={() => navigateTo(screen)}
@@ -425,7 +425,7 @@ export function PrivacyScreen() {
                   <p className={`${theme.textMuted} text-xs font-light leading-relaxed`}>
                     {`${credit.detail} · ${credit.licence}`}
                   </p>
-                  <a
+                  <a data-usage-id="PrivacyScreen.a.5"
                     href={credit.url}
                     target="_blank"
                     rel="noreferrer noopener"

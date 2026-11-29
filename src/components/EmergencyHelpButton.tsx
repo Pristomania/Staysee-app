@@ -26,7 +26,7 @@ export function EmergencyHelpButton() {
 
   return (
     <>
-      <button
+      <button data-usage-id="EmergencyHelpButton.button.1"
         type="button"
         onClick={() => setOpen(true)}
         className={`shrink-0 p-2 rounded-lg transition-opacity duration-300 opacity-70 hover:opacity-100 ${theme.surfaceHover}`}
@@ -45,7 +45,7 @@ export function EmergencyHelpButton() {
           aria-modal="true"
           aria-labelledby="emergency-help-title"
         >
-          <button
+          <button data-usage-id="EmergencyHelpButton.button.2"
             type="button"
             className="absolute inset-0 bg-black/55"
             aria-label={EMERGENCY_HELP_COPY.close}
@@ -60,7 +60,7 @@ export function EmergencyHelpButton() {
               className={`space-y-3 ${theme.textSecondary} text-sm font-light leading-relaxed`}
               linkClassName={`${theme.textPrimary} underline underline-offset-4 whitespace-nowrap`}
             />
-            <button
+            <button data-usage-id="EmergencyHelpButton.button.3"
               ref={closeRef}
               type="button"
               onClick={() => setOpen(false)}

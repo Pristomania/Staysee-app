@@ -123,14 +123,14 @@ function ConversationMemoryActions({
           autoFocus
         />
         <div className="flex gap-2">
-          <button
+          <button data-usage-id="MemoryScreen.button.1"
             type="button"
             onClick={onAdd}
             className={`px-3 py-1.5 rounded-lg text-xs ${theme.surfaceHover} ${theme.textSecondary}`}
           >
             Добавить
           </button>
-          <button
+          <button data-usage-id="MemoryScreen.button.2"
             type="button"
             onClick={() => {
               setAddField(null);
@@ -150,7 +150,7 @@ function ConversationMemoryActions({
       <p className={`${theme.textMuted} text-[11px] font-light`}>Добавить в раздел:</p>
       <div className="flex flex-wrap gap-1.5">
         {MEMORY_DISPLAY_SECTIONS.map((section) => (
-          <button
+          <button data-usage-id="MemoryScreen.button.3"
             key={section.id}
             type="button"
             onClick={() => setAddField(ADD_FIELD_FOR_SECTION[section.id])}
@@ -222,7 +222,7 @@ function CollapsibleMemoryDisplaySection({
 
   return (
     <div className="space-y-0">
-      <button
+      <button data-usage-id="MemoryScreen.button.4"
         type="button"
         onClick={onToggle}
         aria-expanded={isOpen}
@@ -256,7 +256,7 @@ function CollapsibleMemoryDisplaySection({
                           if (e.key === 'Escape') setEditingKey(null);
                         }}
                       />
-                      <button
+                      <button data-usage-id="MemoryScreen.button.5"
                         type="button"
                         onClick={() => commitEdit(item)}
                         className={`shrink-0 p-2 rounded-lg ${theme.surfaceHover}`}
@@ -264,7 +264,7 @@ function CollapsibleMemoryDisplaySection({
                       >
                         <Check className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
                       </button>
-                      <button
+                      <button data-usage-id="MemoryScreen.button.6"
                         type="button"
                         onClick={() => setEditingKey(null)}
                         className={`shrink-0 p-2 rounded-lg ${theme.surfaceHover}`}
@@ -278,7 +278,7 @@ function CollapsibleMemoryDisplaySection({
                       <p className={`flex-1 min-w-0 ${theme.textSecondary} text-[13px] font-light leading-[1.65]`}>
                         {normalizeMemoryTextForDisplay(item.text)}
                       </p>
-                      <button
+                      <button data-usage-id="MemoryScreen.button.7"
                         type="button"
                         onClick={() => startEdit(item)}
                         className={`shrink-0 p-1.5 rounded-lg opacity-60 hover:opacity-100 ${theme.surfaceHover}`}
@@ -723,7 +723,7 @@ export function MemoryScreen() {
             <>
             <div className={`${cardBase} px-4 py-3.5 mb-4`}>
               {!exportChoiceOpen ? (
-                <button
+                <button data-usage-id="MemoryScreen.button.8"
                   type="button"
                   onClick={() => setExportChoiceOpen(true)}
                   className={`inline-flex items-center gap-1.5 text-sm font-light ${theme.textSecondary}`}
@@ -737,7 +737,7 @@ export function MemoryScreen() {
                     Выгрузка памяти по всем беседам — выберите формат:
                   </p>
                   <div className="flex gap-2">
-                    <button
+                    <button data-usage-id="MemoryScreen.button.9"
                       type="button"
                       disabled={exportBusy}
                       onClick={() => void handleExport('pdf')}
@@ -745,7 +745,7 @@ export function MemoryScreen() {
                     >
                       PDF
                     </button>
-                    <button
+                    <button data-usage-id="MemoryScreen.button.10"
                       type="button"
                       disabled={exportBusy}
                       onClick={() => void handleExport('json')}
@@ -753,7 +753,7 @@ export function MemoryScreen() {
                     >
                       JSON
                     </button>
-                    <button
+                    <button data-usage-id="MemoryScreen.button.11"
                       type="button"
                       onClick={() => { setExportChoiceOpen(false); setExportError(null); }}
                       className={`px-3 py-1.5 rounded-lg text-xs ${theme.textMuted}`}
@@ -805,7 +805,7 @@ export function MemoryScreen() {
                       : 'Сейчас не используется в этой беседе.'}
                   </p>
                   <details className={`${cardBase} overflow-hidden ${conversationCrossMemoryOn ? '' : 'opacity-70'}`}>
-                    <summary className={`cursor-pointer list-none px-4 py-3.5 flex items-center gap-3 ${theme.surfaceHover}`}>
+                    <summary data-usage-id="MemoryScreen.summary.12" className={`cursor-pointer list-none px-4 py-3.5 flex items-center gap-3 ${theme.surfaceHover}`}>
                       <Brain className={`w-4 h-4 ${theme.textMuted} shrink-0`} strokeWidth={1.5} />
                       <span className={`${theme.textSecondary} text-sm font-light flex-1`}>
                         Обо мне · {memoryV3AccountWide.length}
@@ -840,7 +840,7 @@ export function MemoryScreen() {
 
                   {showLegacyCompatibility && (
                     <details className={`${cardBase} overflow-hidden opacity-80`}>
-                      <summary className={`cursor-pointer list-none px-4 py-3.5 flex items-center gap-3 ${theme.surfaceHover}`}>
+                      <summary data-usage-id="MemoryScreen.summary.13" className={`cursor-pointer list-none px-4 py-3.5 flex items-center gap-3 ${theme.surfaceHover}`}>
                         <History className={`w-4 h-4 ${theme.textMuted} shrink-0`} strokeWidth={1.5} />
                         <span className={`${theme.textSecondary} text-sm font-light flex-1`}>
                           Старая память беседы — для сравнения
@@ -937,7 +937,7 @@ export function MemoryScreen() {
 
               {showLegacyCompatibility && (
                 <details className={`${cardBase} mt-4 overflow-hidden opacity-80`}>
-                  <summary className={`cursor-pointer list-none px-4 py-3.5 flex items-center gap-3 ${theme.surfaceHover}`}>
+                  <summary data-usage-id="MemoryScreen.summary.14" className={`cursor-pointer list-none px-4 py-3.5 flex items-center gap-3 ${theme.surfaceHover}`}>
                     <History className={`w-4 h-4 ${theme.textMuted} shrink-0`} strokeWidth={1.5} />
                     <span className={`${theme.textSecondary} text-sm font-light flex-1`}>
                       Старая сквозная память — для сравнения
@@ -956,14 +956,14 @@ export function MemoryScreen() {
                     autoFocus
                   />
                   <div className="flex gap-2">
-                    <button
+                    <button data-usage-id="MemoryScreen.button.12"
                       type="button"
                       onClick={() => void addGlobalMemory()}
                       className={`px-3 py-1.5 rounded-lg text-xs ${theme.surfaceHover} ${theme.textSecondary}`}
                     >
                       Сохранить
                     </button>
-                    <button
+                    <button data-usage-id="MemoryScreen.button.13"
                       type="button"
                       onClick={() => {
                         setAddingGlobal(false);
@@ -980,7 +980,7 @@ export function MemoryScreen() {
                   )}
                 </div>
               ) : crossMemoryOn ? (
-                <button
+                <button data-usage-id="MemoryScreen.button.14"
                   type="button"
                   onClick={() => setAddingGlobal(true)}
                   className={`mb-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-light ${theme.border} ${theme.surfaceHover} ${theme.textSecondary}`}
@@ -1027,7 +1027,7 @@ export function MemoryScreen() {
 
               {deprecatedGlobalRows.length > 0 && (
                 <div className="mt-4">
-                  <button
+                  <button data-usage-id="MemoryScreen.button.15"
                     type="button"
                     onClick={() => setDeprecatedOpen((v) => !v)}
                     className={`${cardBase} w-full px-4 py-3 text-left flex items-center justify-between`}
@@ -1112,7 +1112,7 @@ function GlobalMemoryRow({
             className={`flex-1 rounded-lg border px-3 py-2 text-sm font-light resize-none ${theme.border} ${theme.surface} ${theme.textPrimary} bg-transparent`}
           />
           <div className="flex flex-col gap-1 shrink-0">
-            <button
+            <button data-usage-id="MemoryScreen.button.16"
               type="button"
               onClick={() => {
                 onSave(draft);
@@ -1122,7 +1122,7 @@ function GlobalMemoryRow({
             >
               <Check className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
             </button>
-            <button
+            <button data-usage-id="MemoryScreen.button.17"
               type="button"
               onClick={() => {
                 setDraft(row.content);
@@ -1141,7 +1141,7 @@ function GlobalMemoryRow({
           </p>
           {!readOnly && (
             <>
-              <button
+              <button data-usage-id="MemoryScreen.button.18"
                 type="button"
                 onClick={() => setEditing(true)}
                 className={`shrink-0 p-1.5 rounded-lg opacity-60 hover:opacity-100 ${theme.surfaceHover}`}

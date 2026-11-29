@@ -80,7 +80,7 @@ export function ResetPasswordScreen() {
               Каждая ссылка из письма работает один раз. Запросите новую на экране входа — «Забыли пароль?».
               Старый пароль при этом не меняется, пока вы не сохраните новый на этом экране.
             </p>
-            <button
+            <button data-usage-id="ResetPasswordScreen.button.1"
               type="button"
               onClick={() => {
                 void abandonPasswordRecovery().then(() => replaceNavigation('login'));
@@ -111,7 +111,7 @@ export function ResetPasswordScreen() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          <form data-usage-id="ResetPasswordScreen.form.2" onSubmit={handleSubmit} className="space-y-3.5">
             <div className="relative">
               <Lock className={`absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 ${theme.textMuted}`} strokeWidth={1.5} />
               <input
@@ -127,7 +127,7 @@ export function ResetPasswordScreen() {
                 minLength={PASSWORD_MIN_LENGTH}
                 autoComplete="new-password"
               />
-              <button
+              <button data-usage-id="ResetPasswordScreen.button.3"
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 className={`absolute right-4 top-1/2 -translate-y-1/2 ${theme.textMuted} transition-colors duration-200`}
@@ -159,7 +159,7 @@ export function ResetPasswordScreen() {
               <p className="text-red-400/75 text-xs font-light pt-0.5 text-center">{error}</p>
             )}
 
-            <button
+            <button data-usage-id="ResetPasswordScreen.button.4"
               type="submit"
               disabled={loading}
               className={`
@@ -174,7 +174,7 @@ export function ResetPasswordScreen() {
           </form>
 
           <div className="text-center mt-8">
-            <button
+            <button data-usage-id="ResetPasswordScreen.button.5"
               type="button"
               onClick={() => {
                 void abandonPasswordRecovery().then(() => replaceNavigation('login'));

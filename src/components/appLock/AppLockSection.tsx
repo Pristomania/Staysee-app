@@ -51,7 +51,7 @@ export function AppLockSection({ userId, cardClass, onPassword }: { userId: stri
 
   return (
     <div data-app-lock-section>
-      <button
+      <button data-usage-id="AppLockSection.button.1"
         type="button"
         onClick={() => {
           setNote(null);
@@ -68,8 +68,8 @@ export function AppLockSection({ userId, cardClass, onPassword }: { userId: stri
       {note && <p className={`${theme.textSecondary} mt-2 px-1 text-xs font-light`} role="status">{note}</p>}
       {step.name === 'menu' && (
         <div className="mt-1.5 space-y-1.5">
-          <button type="button" onClick={() => { setNote(null); setStep({ name: 'current', then: 'change' }); }} className={action}>Сменить код</button>
-          <button type="button" onClick={() => { setNote(null); setStep({ name: 'current', then: 'off' }); }} className={action}>Выключить код</button>
+          <button data-usage-id="AppLockSection.button.2" type="button" onClick={() => { setNote(null); setStep({ name: 'current', then: 'change' }); }} className={action}>Сменить код</button>
+          <button data-usage-id="AppLockSection.button.3" type="button" onClick={() => { setNote(null); setStep({ name: 'current', then: 'off' }); }} className={action}>Выключить код</button>
         </div>
       )}
       {step.name === 'current' && (

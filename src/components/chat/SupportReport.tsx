@@ -16,7 +16,7 @@ export function SupportReport({ state, onPress }: { state: SupportReportState; o
           Не получилось отправить. Напишите на support.stayseeai@gmail.com.
         </p>
       )}
-      <button
+      <button data-usage-id="SupportReport.button.1"
         type="button"
         data-support-report
         disabled={state === 'sending'}

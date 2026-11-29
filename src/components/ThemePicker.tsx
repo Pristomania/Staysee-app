@@ -51,7 +51,7 @@ export function ThemePicker({ compact = false, inline = false }: { compact?: boo
           const sw = THEME_PREVIEW[name];
 
           return (
-            <button
+            <button data-usage-id="ThemePicker.button.1" data-usage-variant={name}
               key={name}
               type="button"
               onClick={() => setTheme(name)}
