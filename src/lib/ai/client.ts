@@ -138,6 +138,18 @@ export async function reportSpendLimit(deps: ChatTransportDeps = defaultChatTran
   }
 }
 
+/** «стоп»: asks the server to take the turn back. 'too_late': its reply is saved already. */
+export async function cancelAiTurn(requestId: string, userId: string, conversationId: string, deps: ChatTransportDeps = defaultChatTransportDeps): Promise<'cancelled' | 'too_late' | 'other'> {
+  try {
+    const sent = await sendAuthorizedChatRequest({ body: { capabilities: 'cancel_turn', requestId, userId, conversationId }, deps });
+    if (!sent.ok || !sent.response.ok) return 'other';
+    const state = ((await sent.response.json()) as { state?: unknown }).state;
+    return state === 'cancelled' || state === 'too_late' ? state : 'other';
+  } catch {
+    return 'other';
+  }
+}
+
 /**
  * Sends one message to the staysee-chat edge function.
  * Returns a discriminated result — callers must not persist non-success content as AI.
@@ -226,6 +238,9 @@ export async function sendAiMessage(
     }
 
     const data = await response.json().catch(() => ({}));
+    if (data.cancelled === true) {
+      return { status: 'cancelled', userMessage: 'Отправка остановлена. Сообщение не списано.' };
+    }
     const content = typeof data.content === 'string' ? data.content : '';
     if (!content.trim()) {
       return {

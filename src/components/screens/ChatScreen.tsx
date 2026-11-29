@@ -11,8 +11,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../lib/supabase';
-import { getImagesCapability, isAiRequestAborted, isAiSendSuccess, reportSpendLimit, sendAiMessage } from '../../lib/ai/client';
-import { resolveTurnId, type PendingTurn } from '../../lib/chatTurn';
+import { getImagesCapability, isAiRequestAborted, isAiSendSuccess, reportSpendLimit, cancelAiTurn, sendAiMessage } from '../../lib/ai/client';
+import { resolveTurnId, waitForSavedTurn, type PendingTurn } from '../../lib/chatTurn';
 import { buildClientTimeGap } from '../../lib/timeGap';
 import { Send, Square, X, Brain, Feather, Activity, Search, ChevronUp, ChevronDown, Shield, Mic, Plus, Lock, Image as ImageIcon } from 'lucide-react';
 import { formatMessageTime } from '../../lib/formatMessageTime';
@@ -685,9 +685,26 @@ export function ChatScreen() {
     await Promise.all(toDelete.map((id) => deleteChatMessage(id)));
   }, []);
 
+  /** «стоп» on the server: the message is the person's again; a reply saved before the press arrived is shown. */
+  async function takeBack(turnId: string, conversationId: string, draft: string) {
+    if (!user) return;
+    const state = await cancelAiTurn(turnId, user.id, conversationId);
+    if (state === 'too_late') {
+      const saved = await fetchTurnMessages(conversationId, turnId);
+      if (saved.user && saved.ai && openConversationRef.current === conversationId) {
+        const pair = [saved.user, saved.ai];
+        patchMessages((prev) => dedupeMessages([...prev, ...pair]));
+        setInputValue((current) => (current === draft ? '' : current));
+      }
+    }
+    void refreshPlan();
+  }
+
   const handleStop = useCallback(() => {
     const draft = pendingDraftRef.current;
     const persisted = persistedTurnRef.current;
+    const turn = pendingTurnRef.current;
+    const stoppedIn = currentConversation?.id;
     cancelActiveGeneration();
     void rollbackPersistedTurn();
     patchMessages((prev) => {
@@ -710,6 +727,9 @@ export function ChatScreen() {
     setLastFreeSent(null);
     setSending(false);
     sendLockRef.current = false;
+    if (turn && stoppedIn) void takeBack(turn.turnId, stoppedIn, draft);
+    // takeBack is made anew on every render; this callback with it when the conversation or the person changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     cancelActiveGeneration,
     patchMessages,
@@ -717,6 +737,8 @@ export function ChatScreen() {
     restoreDraftToInput,
     markInputKind,
     rollbackPersistedTurn,
+    currentConversation?.id,
+    user?.id,
   ]);
 
   // ── Data fetchers ──────────────────────────────────────────────────────────────
@@ -786,6 +808,8 @@ export function ChatScreen() {
   // The conversation whose last free message has just been sent: from that moment nothing more goes.
   const [lastFreeSent, setLastFreeSent] = useState<string | null>(null);
   const freeOver = freeIsOver(tier, counter, lastFreeSent === currentConversation?.id);
+  // «стоп» is the premium plan's (and an account without limits); the others wait for the reply (29.11.2026).
+  const canStop = tier === 'premium' || !!counter?.unlimited;
 
   async function handleSend(confirmedShort = false) {
     if (shouldStopVoiceDictation(voice.snapshot.phase)) {
@@ -913,19 +937,29 @@ export function ChatScreen() {
         if (epoch !== generationEpochRef.current) return;
 
         if (!isAiSendSuccess(aiResult)) {
-          // A refusal because the messages are spent says the day they come back (the server's own text is the fallback).
-          const dated = aiResult.status === 'rate_limit' && counter ? exhaustedReply(counter, tier, undefined, aiResult.userMessage) : null;
-          failSend(
-            dated ??
-              aiResult.userMessage ??
-              'Сейчас не могу ответить. Попробуй ещё раз.',
-          );
-          if (aiResult.supportReport) setSupportReport('offer');
-          return;
+          // The server keeps the reply even when it did not reach the app (migration 127): it is looked for first,
+          // for longer when the connection is what failed.
+          const lost = aiResult.status === 'network_error' || aiResult.status === 'http_error' || aiResult.status === 'empty_response';
+          const saved = aiResult.status === 'limit_error' || aiResult.status === 'images_error' ? null
+            : await waitForSavedTurn(() => fetchTurnMessages(convId, turnId), { attempts: lost ? 5 : 1, stillWanted: () => epoch === generationEpochRef.current });
+          if (epoch !== generationEpochRef.current) return;
+          if (!saved) {
+            // A refusal because the messages are spent says the day they come back (the server's own text is the fallback).
+            const dated = aiResult.status === 'rate_limit' && counter ? exhaustedReply(counter, tier, undefined, aiResult.userMessage) : null;
+            failSend(
+              dated ??
+                aiResult.userMessage ??
+                'Сейчас не могу ответить. Попробуй ещё раз.',
+            );
+            if (aiResult.supportReport) setSupportReport('offer');
+            return;
+          }
+          aiText = prepareAiDisplayText(saved.ai.content);
+          userContent = saved.user?.content ?? content;
+        } else {
+          aiText = prepareAiDisplayText(aiResult.content);
+          userContent = aiResult.userText ?? content;
         }
-
-        aiText = prepareAiDisplayText(aiResult.content);
-        userContent = aiResult.userText ?? content;
       }
 
       if (!notesNudgeFromUser && detectAiNotesNudge(aiText)) {
@@ -1854,7 +1888,7 @@ ${built.message}` : built.message));
                         <Lock className="absolute -right-2 -top-2 h-2.5 w-2.5 text-[#c9a96e]" strokeWidth={2} />
                       </span>
                     </button>
-                  ) : sending ? (
+                  ) : sending && canStop ? (
                     <button
                       type="button"
                       onClick={handleStop}
@@ -1866,6 +1900,16 @@ ${built.message}` : built.message));
                         strokeWidth={1.5}
                         fill="currentColor"
                       />
+                    </button>
+                  ) : sending ? (
+                    <button
+                      type="button"
+                      disabled
+                      aria-label="Стейси отвечает"
+                      data-waiting
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${theme.surface}`}
+                    >
+                      <span className={`h-3.5 w-3.5 animate-spin rounded-full border ${theme.spinnerBorder} ${theme.spinnerTop}`} />
                     </button>
                   ) : (
                     <button

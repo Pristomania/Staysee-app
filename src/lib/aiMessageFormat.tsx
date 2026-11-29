@@ -1,24 +1,7 @@
 import type { ReactNode } from 'react';
-const LEGACY_TAIL_RE =
-  /\n*\(Мысль ещё не закончилась[^)]*\)\s*$/i;
-
-function stripOrphanContinueMarkers(text: string): string {
-  return text
-    .replace(/([—–-])\s*\n+\s*дальше[.!…:]*\s*\n+\s*/giu, '$1 ')
-    .replace(/\n{2,}\s*дальше[.!…:]*\s*\n{2,}/giu, '\n\n')
-    .replace(/(^|\n)\s*дальше[.!…:]*\s*(?=\n)/giu, '$1')
-    .replace(/\s+дальше[.!…:]*\s+(?=[а-яё])/giu, ' ')
-    .trim();
-}
-
-export function stripMarkdownFormatting(text: string): string {
-  return text
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/\*([^*]+)\*/g, '$1')
-    .replace(/__([^_]+)__/g, '$1')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/^[-*•]\s+/gm, '');
-}
+import { prepareAiDisplayText } from '../../supabase/functions/_shared/replyDisplayText';
+// The server saves the reply with the same rule (migration 127).
+export { prepareAiDisplayText, stripMarkdownFormatting } from '../../supabase/functions/_shared/replyDisplayText';
 
 export interface AiMessageStyle {
   baseTextClass: string;
@@ -26,16 +9,6 @@ export interface AiMessageStyle {
 
 /** Matches Context screen paragraph spacing (ProfileScreen block.text). */
 const PARA_CLASS = 'mb-2.5 last:mb-0';
-
-/** Single pipeline for save, stream, and final render — avoids layout shifts at handoff. */
-export function prepareAiDisplayText(text: string): string {
-  return stripOrphanContinueMarkers(
-    stripMarkdownFormatting(text)
-      .replace(LEGACY_TAIL_RE, '')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim(),
-  );
-}
 
 /** @deprecated Use prepareAiDisplayText */
 export function polishAiDisplayText(text: string): string {

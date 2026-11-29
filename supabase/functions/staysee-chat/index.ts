@@ -19,6 +19,8 @@ import { claimOwnerReport, claimPaidWork, fileClaimId, forgetOwnerReport, type P
 import { askAgainWhenBusy, type ReplyPlace, replyPriority, resolveReplyPlaces, waitForReplyPlace } from "../_shared/replyQueue.ts";
 import { startTrialReportIfDue } from "../_shared/trialStart.ts";
 import { giveBackTurn, type TakenTurn } from "../_shared/giveBackTurn.ts";
+import { beginTurn, readSavedReply, turnKey } from "../_shared/chatTurns.ts";
+import { prepareAiDisplayText } from "../_shared/replyDisplayText.ts";
 import { fetchConversationCrossMemoryEnabled } from "../_shared/profilePrefs.ts";
 import {
   buildMemoryContinuityPrompt,
@@ -632,6 +634,18 @@ Deno.serve(async (req: Request) => {
     taken.fileRequest = null;
     if (turn.userId) await giveBackTurn(makeServiceClient(), turn);
   };
+  // The turn the server keeps while it is being answered (migration 127); ended as failed if no reply gets saved.
+  let openTurn: { userId: string; requestId: string } | null = null;
+  const failTurn = async () => {
+    const turn = openTurn;
+    openTurn = null;
+    if (!turn) return;
+    try {
+      await makeServiceClient().rpc("fail_chat_turn", { p_user_id: turn.userId, p_request_id: turn.requestId });
+    } catch {
+      // A turn that never ends is given back after eight minutes.
+    }
+  };
   const costsBeingWritten: Promise<unknown>[] = [];
   const writeCost = (written: Promise<unknown>) => {
     costsBeingWritten.push(written);
@@ -652,12 +666,13 @@ Deno.serve(async (req: Request) => {
     let message = typedMessage;
     const isImagesCapabilityCheck = body.capabilities === "images";
     const isLimitReport = body.capabilities === "report_limit";
+    const isCancelTurn = body.capabilities === "cancel_turn";
     const hasImages =
       body.images !== undefined &&
       body.images !== null &&
       !(Array.isArray(body.images) && body.images.length === 0);
 
-    if (!isImagesCapabilityCheck && !isLimitReport && (typeof message !== "string" || (message.trim() === "" && !hasImages))) {
+    if (!isImagesCapabilityCheck && !isLimitReport && !isCancelTurn && (typeof message !== "string" || (message.trim() === "" && !hasImages))) {
       return new Response(
         JSON.stringify({ error: "message is required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -684,7 +699,8 @@ Deno.serve(async (req: Request) => {
       req.headers.get("x-real-ip") ??
       "unknown";
 
-    const ipCheck = checkIpVelocity(clientIp);
+    // «стоп» follows its message at once; it asks nothing of a model and is limited in the database.
+    const ipCheck = isCancelTurn ? { allowed: true as const } : checkIpVelocity(clientIp);
     if (!ipCheck.allowed) {
       console.warn(`[staysee-chat] IP velocity blocked: ${clientIp} reason=${ipCheck.reason}`);
       return new Response(
@@ -778,6 +794,21 @@ Deno.serve(async (req: Request) => {
       userId,
       Deno.env.get("STAYSEE_LEGACY_SUMMARY_OFF"),
     );
+
+    // ── «стоп» (the premium plan): the turn is taken back before its reply is saved ──
+    if (isCancelTurn) {
+      const key = turnKey(requestId);
+      const answer = (status: number, state: string) => new Response(JSON.stringify({ state }), {
+        status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+      if (!key) return answer(400, "unknown");
+      const rate = await checkRateLimit(createClient(supabaseUrl, supabaseAnonKey, { global: { headers: { Authorization: `Bearer ${authToken}` } } }), userId);
+      if (!(rate.unlimited === true || rate.tier === "premium")) {
+        return answer(403, "not_in_plan");
+      }
+      const { data, error } = await makeServiceClient().rpc("cancel_chat_turn", { p_user_id: userId, p_request_id: key, p_conversation_id: conversationId });
+      return error || typeof data !== "string" ? answer(503, "unavailable") : answer(200, data);
+    }
 
     // ── L7: Duplicate prevention ────────────────────────────────────────────
 
@@ -899,6 +930,33 @@ Deno.serve(async (req: Request) => {
           status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+    }
+
+    // ── The turn is kept by the server (migration 127) ───────────────────────────────
+    // A repeated send of a message already answered gets the saved reply and takes nothing; one still being answered
+    // waits. Before the queue, the pictures and the taking of the message.
+    const requestKey = turnKey(requestId);
+    if (requestKey && conversationId) {
+      const standing = await beginTurn(makeServiceClient(), userId, requestKey, conversationId);
+      if (standing === "answered") {
+        const saved = await readSavedReply(makeServiceClient(), conversationId, requestKey);
+        if (saved) {
+          return new Response(JSON.stringify({ content: saved.content, userText: saved.userText }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+      }
+      if (standing === "cancelled") {
+        return new Response(JSON.stringify({ content: "", cancelled: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (standing === "answering") {
+        return new Response(JSON.stringify({ content: CALM_ERRORS.busy }), {
+          status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (standing === "new") openTurn = { userId, requestId: requestKey };
     }
 
     // ── The queue for replies at the busiest moments (replyQueue.ts) ─────────────────
@@ -1068,6 +1126,12 @@ Deno.serve(async (req: Request) => {
 
     // The message is taken, so its file is taken too.
     if (takesFile && (await claimFileUse(quotaServiceClient, userId, fileId, true))?.allowed) taken.fileRequest = fileId ?? null;
+    // Written down beside the turn: if this worker dies, what was taken is given back (migration 127).
+    if (openTurn) {
+      await quotaServiceClient.rpc("note_chat_turn", {
+        p_user_id: userId, p_request_id: openTurn.requestId, p_from_pack: taken.fromPack, p_pictures: taken.pictures, p_file_request: taken.fileRequest,
+      });
+    }
 
     // Durable memory corrections by word patterns were removed here on 20.11.2026 (owner's rule: no decisions by words in app code).
     // The table memory_corrections never got a single row; a wrong remembered fact is the job of the memory itself (Memory V3).
@@ -1973,7 +2037,33 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    if (userId && clientConnected) {
+    // ── The pair is kept before anything else is done with it (migration 127) ──
+    let turnSaved = false;
+    const worthKeeping = !!result.content?.trim() && !isCalmFallbackContent;
+    if (openTurn && worthKeeping) {
+      const { data: outcome, error: saveError } = await quotaServiceClient.rpc("complete_chat_turn", {
+        p_user_id: userId,
+        p_request_id: openTurn.requestId,
+        p_user_content: userTextField.userText ?? String(typedMessage).trim(),
+        p_ai_content: prepareAiDisplayText(result.content),
+        p_sent_at: new Date(startMs).toISOString(),
+      });
+      if (outcome === "cancelled") {
+        // «стоп»: nothing is saved or shown, the message is the person's again.
+        await giveBack();
+        await failTurn();
+        return new Response(JSON.stringify({ content: "", cancelled: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (saveError) console.error("[staysee-chat] turn not saved:", saveError.code ?? "unknown");
+      if (outcome === "saved") {
+        turnSaved = true;
+        openTurn = null;
+      }
+    }
+
+    if (userId && (clientConnected || turnSaved)) {
       const svc = makeServiceClient();
       const memoryV3ShadowPromise = conversationId &&
           result.content &&
@@ -2211,7 +2301,7 @@ Deno.serve(async (req: Request) => {
                       packetForSummary.conversationMeta?.summary_updated_at ?? null,
                     transcriptLen: transcriptForSummary.length,
                     messagesSinceSummary: packetForSummary.messagesSinceSummary + 2,
-                    clientConnected,
+                    clientConnected: clientConnected || turnSaved,
                   });
 
                   if (!bgShould) {
@@ -2337,7 +2427,7 @@ Deno.serve(async (req: Request) => {
           checkMemoryV3StaleConversations(svc),
         ])
       );
-    } else if (userId && !clientConnected) {
+    } else if (userId && !clientConnected && !turnSaved) {
       console.log("[staysee-chat] client disconnected — skip memory, summary");
     }
 
@@ -2363,6 +2453,7 @@ Deno.serve(async (req: Request) => {
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } finally {
+    if (openTurn) EdgeRuntime.waitUntil(failTurn());
     EdgeRuntime.waitUntil(Promise.resolve(replyPlace?.leave()));
     const places = [paidWork, attachmentWork].filter((place) => place !== null);
     if (places.length > 0) {

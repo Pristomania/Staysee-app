@@ -19,7 +19,7 @@ describe('the end of the free messages in the chat', () => {
   it('closes the arrow, also while the last reply is being made, and leads to the tariffs once it has come', () => {
     // The closed arrow stands before the «stop» one: it shows from the moment the last message is sent.
     assert.match(chat, /\{freeOver \? \(\s*(\/\/[^\n]*\s*)*<button\s+type="button"\s+onClick=\{\(\) => \{ if \(!sending\) navigateTo\('tariffs'\); \}\}\s+aria-label="Отправить"\s+aria-disabled="true"\s+data-closed-send/);
-    assert.match(chat, /\) : sending \? \(\s*<button\s+type="button"\s+onClick=\{handleStop\}/);
+    assert.match(chat, /\) : sending && canStop \? \(\s*<button\s+type="button"\s+onClick=\{handleStop\}/);
     assert.match(chat, /readOnly=\{freeOver\}/);
   });
 

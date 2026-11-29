@@ -195,11 +195,12 @@ export function validateAtomicQuotaWiring(source: string): void {
   );
   const recordPos = recordIndexes[0];
 
-  const clientConnectedBlock = handler.search(/if\s*\(\s*userId\s*&&\s*clientConnected\s*\)/);
-  assert(clientConnectedBlock >= 0, "if (userId && clientConnected) block must exist");
+  // Since migration 127 the memory work also runs for a saved turn whose connection was lost.
+  const clientConnectedBlock = handler.search(/if\s*\(\s*userId\s*&&\s*\(\s*clientConnected\s*\|\|\s*turnSaved\s*\)\s*\)/);
+  assert(clientConnectedBlock >= 0, "if (userId && (clientConnected || turnSaved)) block must exist");
   assert(
     recordPos < clientConnectedBlock,
-    "recordTokenUsage must appear before if (userId && clientConnected)",
+    "recordTokenUsage must appear before if (userId && (clientConnected || turnSaved))",
   );
 
   const accountingRe =
