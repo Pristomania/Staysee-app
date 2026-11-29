@@ -27,6 +27,10 @@ verify_jwt = false
 [functions.memory-health-check]
 verify_jwt = false
 
+# The server's daily reading of its journals (scripts/security-watch.mjs); it also checks MEMORY_HEALTH_SECRET itself.
+[functions.security-notice]
+verify_jwt = true
+
 # No bearer JWT on Auth hooks: auth-email verifies Standard Webhooks signatures before any reads or sends.
 [functions.auth-email]
 verify_jwt = false

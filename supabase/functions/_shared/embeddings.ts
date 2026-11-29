@@ -126,8 +126,9 @@ async function requestVectors(inputs: string[], host: HostRequest, config: Embed
     });
 
     if (!res.ok) {
-      const errText = await res.text();
-      console.warn("[embeddings] API failed:", res.status, errText.slice(0, 200));
+      // The status only: the body of a refusal may repeat the words that were sent, and journals are kept for 90 days.
+      await res.body?.cancel().catch(() => {});
+      console.warn("[embeddings] API failed:", res.status);
       throw new EmbeddingHttpError(res.status);
     }
 

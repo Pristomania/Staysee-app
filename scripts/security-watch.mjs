@@ -1,0 +1,100 @@
+// Run on the server once a day (cron, /etc/cron.d/staysee-security): reads the journals of the last 24 hours and, when
+// something is worth it, has the owner told in plain words (function security-notice). Keeps only counts.
+//
+//   . /root/server-env.sh && node security-watch.mjs            read, and send if something is found
+//   . /root/server-env.sh && node security-watch.mjs --dry      read and print, send nothing
+//   . /root/server-env.sh && node security-watch.mjs --hello    send the message that the watch is switched on
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { pathToFileURL } from 'node:url';
+
+const DAY = 24 * 60 * 60 * 1000;
+/** The server's own address and its inside one: its own checks are not strangers. */
+const OWN = new Set(['155.212.133.56', '127.0.0.1', '::1']);
+const THRESHOLDS = { passwordTries: 20, flood: 300 };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function parseAccessLine(text) {
+  const m = /^(\S+) \S+ \S+ \[(\d{2})\/(\w{3})\/(\d{4}):(\d{2}):(\d{2}):(\d{2}) ([+-]\d{2})(\d{2})\] "(\S+) (\S+)[^"]*" (\d{3}) /.exec(text);
+  if (!m) return null;
+  const [, ip, day, month, year, hour, minute, second, zoneHours, zoneMinutes, method, path, status] = m;
+  const offset = (Number(zoneHours) * 60 + Math.sign(Number(zoneHours) || 1) * Number(zoneMinutes)) * 60_000;
+  const at = Date.UTC(Number(year), MONTHS.indexOf(month), Number(day), Number(hour), Number(minute), Number(second)) - offset;
+  return { ip, at, method, path, status: Number(status) };
+}
+
+export function parseSshLine(text) {
+  const m = /Accepted (\S+) for \S+ from \S+ port \d+ ssh2(?:: \S+ (SHA256:\S+))?/.exec(text);
+  return m ? { method: m[1], key: m[2] ?? null } : null;
+}
+
+export function findingsFrom({ access, ssh, keysChanged, bigSpenders, now, knownKeys }) {
+  const rows = access.map(parseAccessLine).filter((row) => row && !OWN.has(row.ip) && now - row.at < DAY);
+  const count = (keep) => rows.filter(keep).length;
+  const answered = (row) => row.status >= 200 && row.status < 300 && row.method !== 'OPTIONS';
+  const passwordTries = count((r) => r.path.includes('/auth/v1/token') && r.path.includes('grant_type=password') && [400, 401, 429].includes(r.status));
+  const flood = count((r) => r.status === 429);
+  const strangers = ssh.map(parseSshLine).filter((login) => login && (login.method !== 'publickey' || !knownKeys.includes(login.key))).length;
+  return [
+    { code: 'password_tries', count: passwordTries >= THRESHOLDS.passwordTries ? passwordTries : 0 },
+    { code: 'admin_call', count: count((r) => answered(r) && /\/rpc\/(admin_|grant_|void_|set_user_plan|reserve_|confirm_|get_memory_lifecycle_cost)/.test(r.path)) },
+    { code: 'maintenance_call', count: count((r) => answered(r) && /\/functions\/v1\/(backfill-conversation-summaries|consolidate-user-life-memory|purge-scheduled-rooms|security-notice)/.test(r.path)) },
+    { code: 'flood', count: flood >= THRESHOLDS.flood ? flood : 0 },
+    { code: 'ssh_login', count: strangers },
+    { code: 'keys_changed', count: keysChanged ? 1 : 0 },
+    { code: 'spend', count: bigSpenders },
+  ].filter((finding) => finding.count > 0);
+}
+
+// ── On the server ──────────────────────────────────────────────────────────────────────────────────────────
+function journalLines(path) {
+  if (!existsSync(path)) return [];
+  const raw = readFileSync(path);
+  return (path.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8').split('\n');
+}
+
+const run = (command, args) => execFileSync(command, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+
+async function tellOwner(body) {
+  const response = await fetch(`${process.env.SUPABASE_URL}/functions/v1/security-notice`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.ANON_KEY}`, apikey: process.env.ANON_KEY, 'X-Health-Secret': process.env.MEMORY_HEALTH_SECRET },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+  });
+  console.log(`${new Date().toISOString()} message to the owner: HTTP ${response.status}`);
+  return response.ok;
+}
+
+async function main() {
+  if (process.argv.includes('--hello')) process.exit((await tellOwner({ test: true })) ? 0 : 1);
+  const dry = process.argv.includes('--dry');
+  const access = ['/var/log/nginx/access.log', '/var/log/nginx/access.log.1', '/var/log/nginx/access.log.2.gz'].flatMap(journalLines);
+  const ssh = run('journalctl', ['-u', 'ssh', '--since', '24 hours ago', '--no-pager']).split('\n');
+
+  // The keys that may sign in were written down when the watch was set up; a change of the lists is told once.
+  const keyFiles = ['/root/.ssh/authorized_keys', '/home/deploy/.ssh/authorized_keys'].filter((file) => existsSync(file));
+  const knownKeys = keyFiles.flatMap((file) => run('ssh-keygen', ['-lf', file]).split('\n').map((row) => row.split(' ')[1]).filter(Boolean));
+  const stamp = createHash('sha256').update(keyFiles.map((file) => readFileSync(file, 'utf8')).join('\n--\n')).digest('hex');
+  const stampFile = '/root/.staysee-security-keys';
+  const keysChanged = existsSync(stampFile) && readFileSync(stampFile, 'utf8').trim() !== stamp;
+
+  const bigSpenders = Number(run('docker', ['exec', 'staysee-selfhost-db', 'psql', '-U', 'postgres', '-At', '-c',
+    "SELECT count(*) FROM (SELECT user_id FROM public.ai_usage_logs WHERE created_at > now() - interval '24 hours' GROUP BY user_id HAVING sum(cost) * 90 > 300) x"]).trim()) || 0;
+
+  const findings = findingsFrom({ access, ssh, keysChanged, bigSpenders, now: Date.now(), knownKeys });
+  console.log(`${new Date().toISOString()} journals read: ${access.length} web lines; found: ${findings.map((f) => `${f.code}=${f.count}`).join(' ') || 'nothing'}`);
+  if (dry) return;
+  if (findings.length > 0 && !(await tellOwner({ findings }))) process.exit(1);
+  // Written only now: a change that could not be told is told the next day.
+  writeFileSync(stampFile, `${stamp}\n`, { mode: 0o600 });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.error(`security watch failed: ${error?.message ?? 'unknown'}`);
+    process.exit(1);
+  });
+}
