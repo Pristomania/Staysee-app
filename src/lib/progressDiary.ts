@@ -89,18 +89,15 @@ export async function getWeeklyCooldownStatus(
   };
 }
 
-export async function fetchSelfNotes(
-  userId: string,
-  conversationId: string,
-): Promise<ProgressEntry[]> {
+/** All the notes of the person: they are tied to no conversation (owner's decision of 29.11.2026). */
+export async function fetchSelfNotes(userId: string): Promise<ProgressEntry[]> {
   const { data, error } = await supabase
     .from('progress_entries')
     .select('id, user_id, entry_date, entry_type, content, conversation_id, created_at')
     .eq('user_id', userId)
-    .eq('conversation_id', conversationId)
     .in('entry_type', NOTE_TYPES)
     .order('created_at', { ascending: false })
-    .limit(80);
+    .limit(500);
 
   if (error) {
     console.error('[reflection] notes fetch:', error.message);
@@ -131,18 +128,8 @@ export async function fetchWeeklyDynamics(
 
 export async function addSelfNote(
   userId: string,
-  conversationId: string,
   content: string,
   kind: SelfNoteKind,
-): Promise<ProgressEntry | null> {
-  return addProgressNote(userId, conversationId, content, kind);
-}
-
-export async function addProgressNote(
-  userId: string,
-  conversationId: string,
-  content: string,
-  entryType: ProgressEntryType = 'insight',
 ): Promise<ProgressEntry | null> {
   const trimmed = content.trim();
   if (!trimmed) return null;
@@ -151,9 +138,8 @@ export async function addProgressNote(
     .from('progress_entries')
     .insert({
       user_id: userId,
-      conversation_id: conversationId,
       content: trimmed,
-      entry_type: entryType,
+      entry_type: kind,
       entry_date: new Date().toISOString().slice(0, 10),
     })
     .select()

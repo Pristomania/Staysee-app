@@ -182,7 +182,8 @@ function AppContent() {
       case 'conversation-dynamics':
         return user ? <ProtectedConversationScreen paid><ConversationDynamicsScreen /></ProtectedConversationScreen> : <WelcomeScreen />;
       case 'conversation-notes':
-        return user ? <ProtectedConversationScreen><ConversationNotesScreen /></ProtectedConversationScreen> : <WelcomeScreen />;
+        // The notes are the person's own, tied to no conversation: no conversation's lock stands before them.
+        return user ? <ConversationNotesScreen /> : <WelcomeScreen />;
       case 'privacy':     return <PrivacyScreen key={user?.id??'public'} />;
       case 'disclaimer':  return <DisclaimerScreen />;
       case 'terms':       return <TermsScreen />;

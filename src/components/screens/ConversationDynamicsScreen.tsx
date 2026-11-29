@@ -24,7 +24,6 @@ import {
   fetchRepeatingThemes,
   fetchLinkedMemoryPairs,
   fetchMessageActivityForConversation,
-  fetchTensionsForConversation,
   type ConversationDynamicsData,
 } from '../../lib/conversationDynamicsView';
 import { DYNAMICS_COPY, DYNAMICS_WEEKLY_TREND_MIN_WEEKLIES } from '../../lib/dynamicsCopy';
@@ -385,10 +384,9 @@ export function ConversationDynamicsScreen() {
     setLoading(true);
     setError(null);
     try {
-      const [weeklyRows, repeatingThemes, tensions, linkedPairs, activity, cd] = await Promise.all([
+      const [weeklyRows, repeatingThemes, linkedPairs, activity, cd] = await Promise.all([
         fetchWeeklyDynamics(user.id, convId),
         fetchRepeatingThemes(convId),
-        fetchTensionsForConversation(user.id, convId),
         fetchLinkedMemoryPairs(convId),
         fetchMessageActivityForConversation(convId),
         getWeeklyCooldownStatus(convId),
@@ -398,7 +396,6 @@ export function ConversationDynamicsScreen() {
       setDynamicsData({
         repeatingThemes,
         weeklies: weeklyRows,
-        tensions,
         linkedPairs,
         messageActivity: activity,
       });
@@ -476,11 +473,6 @@ export function ConversationDynamicsScreen() {
     changing &&
     !changing.empty &&
     (changing.newItems.length > 0 || changing.fadedItems.length > 0);
-
-  function aliveSublabel(source: string): string | undefined {
-    if (source === 'tension') return DYNAMICS_COPY.fromNote;
-    return undefined;
-  }
 
   async function handleWeekly() {
     if (!user || !convId) return;
@@ -752,7 +744,6 @@ export function ConversationDynamicsScreen() {
                 <TextCard
                   key={`${item.source}-${item.text}`}
                   text={item.text}
-                  sublabel={aliveSublabel(item.source)}
                   theme={theme}
                 />
               ))

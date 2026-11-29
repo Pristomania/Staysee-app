@@ -1,15 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Check, Feather, Pencil, Plus, X } from 'lucide-react';
 import { ConfirmDeleteButton } from '../ConfirmDeleteButton';
 import { ConversationHubNav } from '../ConversationHubNav';
 import { useAuth } from '../../context/AuthContext';
-import {useConversationLease} from '../../context/ConversationLeaseContext';
-import {readIfCurrent} from '../../lib/accessGeneration';
-import {conversationClient} from '../../lib/conversationAccessBrowser';
 import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
 import { REFLECTION_COPY, type SelfNoteKind } from '../../lib/reflectionCopy';
-import { ConversationScopePicker } from '../ConversationScopePicker';
 import {
   addSelfNote,
   deleteProgressEntry,
@@ -305,14 +301,11 @@ function NotesBottomBar({
   );
 }
 
+/** One list of the person's notes: they are tied to no conversation. From a chat the tabs lead back to it. */
 export function ConversationNotesScreen() {
   const { user } = useAuth();
-  const lease=useConversationLease();
   const {
     currentConversation,
-    setCurrentConversation,
-    conversations,
-    setConversations,
     navigateBack,
     notesReturnScreen,
     notesCaptureLaunch,
@@ -323,12 +316,6 @@ export function ConversationNotesScreen() {
 
   const fromProfile = notesReturnScreen === 'profile';
 
-  const [convOptions, setConvOptions] = useState<{ id: string; title: string }[]>([]);
-  const [selectedConvId, setSelectedConvId] = useState<string | null>(
-    fromProfile ? null : (currentConversation?.id ?? null),
-  );
-  const [convsLoading, setConvsLoading] = useState(fromProfile);
-
   const [notes, setNotes] = useState<ProgressEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [noteKind, setNoteKind] = useState<SelfNoteKind>('insight');
@@ -338,63 +325,24 @@ export function ConversationNotesScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notesTab, setNotesTab] = useState<NotesTab>('insight');
   const [writeSheetOpen, setWriteSheetOpen] = useState(false);
-  const conversationsRef = useRef(conversations);
-  const selectedConvIdRef = useRef(selectedConvId);
-  const currentConversationIdRef = useRef(currentConversation?.id);
-  conversationsRef.current = conversations;
-  selectedConvIdRef.current = selectedConvId;
-  currentConversationIdRef.current = currentConversation?.id;
-
-  const convId = fromProfile ? selectedConvId : currentConversation?.id;
-  const convTitle =
-    conversations.find((c) => c.id === convId)?.title
-    ?? currentConversation?.title;
-
   const cardBase = [
     'w-full rounded-xl border transition-all duration-300',
     theme.surface,
     theme.border,
   ].join(' ');
 
-  useEffect(() => {
-    if(!fromProfile||!user)return;
-    let active=true;
-    const isCurrent=()=>active&&lease?.isCurrent()!==false;
-    setConvsLoading(true);
-    void readIfCurrent(()=>conversationClient.list(user.id),isCurrent).then(rows=>{
-      if(!rows||!isCurrent())return;
-      setConversations(rows);
-      const list=rows.filter(row=>row.user_id===user.id&&row.can_read===true);
-      setConvOptions(list.map(c=>({id:c.id,title:c.title||'Без названия'})));
-      const wanted=selectedConvIdRef.current??currentConversationIdRef.current;
-      const initial=list.some(c=>c.id===wanted)?wanted:list[0]?.id??null;
-      if(initial){
-        setSelectedConvId(initial);
-        const conv=list.find(c=>c.id===initial);
-        if(conv&&isCurrent())setCurrentConversation(conv);
-      }
-      setConvsLoading(false);
-    }).catch(()=>{if(isCurrent())setConvsLoading(false);});
-    return()=>{active=false;};
-  },[fromProfile,setConversations,setCurrentConversation,user?.id,lease]);
-
-  function handleSelectConversation(id: string) {
-    setSelectedConvId(id);
-    const conv = conversations.find((c) => c.id === id);
-    if (conv) setCurrentConversation(conv);
-  }
-
+  const userId = user?.id;
   const load = useCallback(async () => {
-    if (!user || !convId) {
+    if (!userId) {
       setLoading(false);
       setNotes([]);
       return;
     }
     setLoading(true);
-    const noteRows = await fetchSelfNotes(user.id, convId);
+    const noteRows = await fetchSelfNotes(userId);
     setNotes(noteRows);
     setLoading(false);
-  }, [user, convId]);
+  }, [userId]);
 
   useEffect(() => {
     void load();
@@ -422,10 +370,10 @@ export function ConversationNotesScreen() {
   }
 
   async function handleSaveNote() {
-    if (!user || !convId || !draft.trim()) return;
+    if (!user || !draft.trim()) return;
     setSaving(true);
     setError(null);
-    const row = await addSelfNote(user.id, convId, draft, noteKind);
+    const row = await addSelfNote(user.id, draft, noteKind);
     if (row) {
       setDraft('');
       setNotes((prev) => [row, ...prev]);
@@ -480,13 +428,7 @@ export function ConversationNotesScreen() {
             pinned
             onBack={goBack}
             title={REFLECTION_COPY.title}
-            subtitle={
-              fromProfile
-                ? 'Записки только для выбранной беседы'
-                : convTitle
-                  ? `${REFLECTION_COPY.subtitle} · ${convTitle}`
-                  : REFLECTION_COPY.subtitle
-            }
+            subtitle={REFLECTION_COPY.subtitle}
             backLabel={notesBackLabel}
           />
         )}
@@ -495,36 +437,7 @@ export function ConversationNotesScreen() {
           <p className="text-red-400/80 text-xs font-light text-center mb-4">{error}</p>
         )}
 
-        {fromProfile && (
-          <section className="mb-6">
-            <p className={sectionLabel}>Беседа</p>
-            <p className={`${theme.textMuted} text-xs font-light mb-3 leading-relaxed opacity-85`}>
-              Инсайты и напряжения — отдельно в каждом чате.
-            </p>
-            {convsLoading ? (
-              <div className="flex justify-center py-6">
-                <div className={`w-5 h-5 border-2 ${theme.spinnerBorder} ${theme.spinnerTop} rounded-full animate-spin`} />
-              </div>
-            ) : (
-              <ConversationScopePicker
-                cardClass={cardBase}
-                options={convOptions}
-                selectedId={selectedConvId}
-                onSelect={handleSelectConversation}
-              />
-            )}
-          </section>
-        )}
-
-        {!convId ? (
-          fromProfile && !convsLoading ? (
-            <p className={`${theme.textMuted} text-sm font-light leading-relaxed`}>
-              Выберите беседу — ниже появятся записки.
-            </p>
-          ) : null
-        ) : (
-          <>
-        <ConversationHubNav active="notes" show={!fromProfile && !!convId} />
+        <ConversationHubNav active="notes" show={!fromProfile && !!currentConversation?.id} />
         <p className={sectionLabel}>{REFLECTION_COPY.notesSection}</p>
 
         <div
@@ -616,13 +529,10 @@ export function ConversationNotesScreen() {
             )
           ) : null}
         </div>
-          </>
-        )}
       </StickyScreenLayout>
 
-      {convId && <NotesBottomBar theme={theme} onWrite={openWrite} />}
+      <NotesBottomBar theme={theme} onWrite={openWrite} />
 
-      {convId && (
       <WriteNoteSheet
         open={writeSheetOpen}
         noteKind={noteKind}
@@ -637,7 +547,6 @@ export function ConversationNotesScreen() {
         onDraftChange={setDraft}
         onSave={() => void handleSaveNote()}
       />
-      )}
     </>
   );
 }

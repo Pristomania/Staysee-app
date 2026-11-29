@@ -157,7 +157,6 @@ function baseData(overrides: Partial<Parameters<typeof buildChangingView>[0]> = 
   return {
     repeatingThemes: [],
     weeklies: [],
-    tensions: [],
     linkedPairs: [],
     messageActivity: { recentCount: 0, previousCount: 0 },
     ...overrides,
@@ -281,24 +280,13 @@ console.log("All buildRepeatingView behavioral cases passed.");
 
 console.log("\n=== buildAliveView source tagging (behavioral) ===\n");
 
-// The old summary's open_loops no longer feed this view -- only the person's own notes
-// (tensions) and the weekly reflection do. Tension notes come through tagged 'tension'
-// and an exact duplicate is shown once.
+// Notes belong to the person, not to a conversation (29.11.2026): the view of a conversation takes nothing from them,
+// even when handed something that looks like them. The old summary's open_loops are not read either.
 {
   const result = buildAliveView(baseData({
-    tensions: [
-      { content: 'конфликт с мамой' } as never,
-      { content: 'конфликт с мамой' } as never,
-      { content: 'тревога перед экзаменом' } as never,
-    ],
-  }));
-  const distinctTension = result.find((r) => r.text === 'тревога перед экзаменом');
-  if (!distinctTension) throw new Error('expected distinct tension item to appear in buildAliveView output');
-  assertMatch(distinctTension.source, /^tension$/, 'a tensions entry should be tagged source tension');
-  const duplicateCount = result.filter((r) => r.text === 'конфликт с мамой').length;
-  assertMatch(String(duplicateCount), /^1$/, 'a duplicated tension note should be shown once');
-  const legacy = result.filter((r) => (r.source as string) === 'open_loops').length;
-  assertMatch(String(legacy), /^0$/, 'nothing is tagged with the retired open_loops source');
+    tensions: [{ content: 'конфликт с мамой' }],
+  } as never));
+  assertMatch(String(result.length), /^0$/, 'a note never appears in the dynamics of a conversation');
 }
 
 // A line in the latest weekly matching the "unfinished" phrasing should
