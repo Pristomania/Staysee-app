@@ -14,4 +14,6 @@ size=$(stat -c %s "$file.part")
 [ "$size" -ge 1000000 ] || { echo "$(date -u +%FT%TZ) the copy is too small: $size bytes"; exit 1; }
 mv "$file.part" "$file"
 find "$dir" -name 'staysee-*.dump' -mtime +13 -delete
+# The policy promises that deleted data leaves the copies within 90 days: the ones made by hand before a change go too.
+find /root/backups -maxdepth 1 -name '*.dump' -mtime +80 -delete
 echo "$(date -u +%FT%TZ) copy made: $file, $size bytes; kept: $(find "$dir" -name 'staysee-*.dump' | wc -l)"
