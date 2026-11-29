@@ -125,10 +125,6 @@ export function ProfileScreen() {
       )}
 
       <section className="mb-6">
-        <ThemePicker />
-      </section>
-
-      <section className="mb-6">
         <p className={sectionLabel}>Беседы</p>
         <div className="space-y-1.5">
           <CabinetRow
@@ -226,6 +222,10 @@ export function ProfileScreen() {
         <LogOut className={`w-4 h-4 ${theme.textSecondary} opacity-75`} strokeWidth={1.5} />
         <span className={`${theme.textSecondary} text-sm font-light`}>{ROOM_COPY.leaveRoom}</span>
       </button>
+
+      <section className="mx-auto mb-6 w-full max-w-[360px]">
+        <ThemePicker />
+      </section>
 
       {/* Two different things: the data of the account (free plan only, the account stays) and the room itself. */}
       {planLoaded && tier === 'free' && (

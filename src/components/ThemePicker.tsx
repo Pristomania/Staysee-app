@@ -18,7 +18,8 @@ export function ThemePicker({ compact = false }: { compact?: boolean }) {
   if (compact) {
     return (
       <div role="group" aria-label="Оформление" className="inline-flex items-center gap-1" style={{ '--theme-control-accent': THEME_PREVIEW[themeName].accent } as CSSProperties}>
-        <Palette className={`mr-1 h-3.5 w-3.5 ${theme.textMuted}`} strokeWidth={1.5} aria-hidden />
+        <span className={`mr-1 text-xs font-light ${theme.textSecondary}`}>Темы</span>
+        <Palette className={`mr-1 h-[18px] w-[18px] ${theme.textSecondary}`} strokeWidth={1.5} aria-hidden />
         {ORDER.map((name) => (
           <button key={name} type="button" onClick={() => setTheme(name)}
             aria-label={allThemes[name].label} title={allThemes[name].label}
