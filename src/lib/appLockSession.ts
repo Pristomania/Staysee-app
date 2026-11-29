@@ -3,6 +3,7 @@
  * set the code. Kept in memory only, so that a page opened again asks anew.
  */
 let openFor: string | null = null;
+let version = 0;
 const listeners = new Set<() => void>();
 
 export const appLockSession = {
@@ -13,6 +14,12 @@ export const appLockSession = {
   },
   close(): void {
     openFor = null;
+    for (const listener of listeners) listener();
+  },
+  /** Counts saved codes, so that every screen that shows whether there is one looks again. */
+  version: (): number => version,
+  codeSaved(): void {
+    version += 1;
     for (const listener of listeners) listener();
   },
   subscribe(listener: () => void): () => void {

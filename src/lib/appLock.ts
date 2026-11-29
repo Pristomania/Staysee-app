@@ -93,6 +93,26 @@ export async function checkAppCode(store: CodeStore, userId: string, code: strin
   return wrong >= WRONG_CODE_LIMIT ? { state: 'exhausted' } : { state: 'wrong', left: WRONG_CODE_LIMIT - wrong };
 }
 
+const skippedKey = (userId: string) => `staysee-app-code-skipped:${userId}`;
+
+/** The offer to set a code, made on a device once: «Пропустить» (or switching the code off) is remembered there. */
+export function shouldOfferAppCode(store: CodeStore, userId: string): boolean {
+  try {
+    return store.getItem(keyOf(userId)) === null && store.getItem(skippedKey(userId)) === null;
+  } catch {
+    // A browser that keeps nothing cannot have a code: it is not offered.
+    return false;
+  }
+}
+
+export function skipAppCodeOffer(store: CodeStore, userId: string): void {
+  try {
+    store.setItem(skippedKey(userId), '1');
+  } catch {
+    // Nothing is kept: the offer will come again.
+  }
+}
+
 export function shouldAskAfterAway(leftAt: number | null, now: number): boolean {
   return leftAt !== null && now - leftAt >= AWAY_LOCK_MS;
 }

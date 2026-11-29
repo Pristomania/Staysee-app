@@ -197,11 +197,12 @@ function AppContent() {
 
 /** The code on the app (when the person has set one) covers everything the app shows, its offers to pay included. */
 function CodedApp({ children }: { children: React.ReactNode }) {
-  const { user, signOut } = useAuth();
-  const { replaceNavigation } = useApp();
+  const { user, signOut, passwordRecoveryPending } = useAuth();
+  const { replaceNavigation, currentScreen } = useApp();
   return (
     <AppLockGate
       userId={user?.id ?? null}
+      offer={!passwordRecoveryPending && currentScreen !== 'reset-password'}
       onPassword={async () => {
         await signOut();
         replaceNavigation('login');

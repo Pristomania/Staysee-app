@@ -1,38 +1,49 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTheme } from '../../context/ThemeContext';
-import { AWAY_LOCK_MS, checkAppCode, hasAppCode, shouldAskAfterAway } from '../../lib/appLock';
+import { AWAY_LOCK_MS, checkAppCode, hasAppCode, shouldAskAfterAway, shouldOfferAppCode, skipAppCodeOffer } from '../../lib/appLock';
 import { appLockSession, rememberAppCodeNotice } from '../../lib/appLockSession';
 import { CodePad } from './CodePad';
+import { NewCode } from './NewCode';
 
 /**
  * Covers the app while it waits for the person's code: when the page is opened, after five minutes away from it and
- * after five minutes without a touch. The app underneath stays as it was and cannot be reached.
+ * after five minutes without a touch. The app underneath stays as it was and cannot be reached. To a person who has no
+ * code on this device and has not said no, it first offers to set one (right after registration, owner's request).
  */
 export function AppLockGate(props: {
   userId: string | null;
   /** Signs the person out: the password is then the only way in. */
   onPassword(): Promise<void>;
+  /** false while something else must be done first (a new password after the link from a letter). */
+  offer?: boolean;
   children: ReactNode;
 }) {
-  const { userId, onPassword, children } = props;
+  const { userId, onPassword, offer = true, children } = props;
   const { theme } = useTheme();
   const openFor = useSyncExternalStore(appLockSession.subscribe, appLockSession.openFor);
   const locked = !!userId && openFor !== userId && hasAppCode(window.localStorage, userId);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Looks again when a code is saved or the offer is answered: both are written to the device, not to this screen.
+  useSyncExternalStore(appLockSession.subscribe, appLockSession.version);
+  // A browser that cannot keep the answer: not asked again until the next sign-in.
+  const [gaveUp, setGaveUp] = useState<string | null>(null);
+  useEffect(() => setGaveUp(null), [userId]);
+  const offering = !!userId && offer && !locked && gaveUp !== userId && shouldOfferAppCode(window.localStorage, userId);
+  const covered = locked || offering;
   const under = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const element = under.current;
     if (!element) return;
-    if (locked) {
+    if (covered) {
       element.setAttribute('inert', '');
       (document.activeElement as HTMLElement | null)?.blur?.();
     } else {
       element.removeAttribute('inert');
       setProblem(null);
     }
-  }, [locked]);
+  }, [covered]);
 
   // While open: ask again after a long absence, and after a long time without a touch.
   useEffect(() => {
@@ -67,6 +78,13 @@ export function AppLockGate(props: {
     };
   }, [userId, locked]);
 
+  /** «Пропустить», or a code that could not be kept. */
+  function noCode(user: string) {
+    skipAppCodeOffer(window.localStorage, user);
+    if (shouldOfferAppCode(window.localStorage, user)) setGaveUp(user);
+    appLockSession.codeSaved();
+  }
+
   async function withPassword() {
     setBusy(true);
     try {
@@ -96,7 +114,7 @@ export function AppLockGate(props: {
 
   return (
     <>
-      <div ref={under} aria-hidden={locked || undefined}>
+      <div ref={under} aria-hidden={covered || undefined}>
         {children}
       </div>
       {locked && (
@@ -109,6 +127,29 @@ export function AppLockGate(props: {
           <button type="button" disabled={busy} onClick={() => void withPassword()} className={`mt-7 text-xs font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}>
             Забыли код? Войти с паролем
           </button>
+        </div>
+      )}
+      {offering && userId && (
+        <div data-app-code-offer role="dialog" aria-modal="true" aria-label="Код на вход" className={`fixed inset-0 z-[2147483000] ${theme.bg} flex flex-col items-center justify-center overflow-y-auto px-6 py-8`}>
+          <p className={`${theme.textPrimary} text-lg font-light mb-4 text-center`}>Поставить код на вход?</p>
+          <div className="w-full max-w-xs">
+            <NewCode
+              key={userId}
+              userId={userId}
+              first="Никто, взяв ваш телефон, не прочитает беседы. Придумайте 4 цифры: приложение будет спрашивать их при открытии и после 5 минут отсутствия."
+              onDone={(saved) => {
+                if (!saved) noCode(userId);
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => noCode(userId)}
+            className={`mt-7 text-sm font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}
+          >
+            Пропустить
+          </button>
+          <p className={`mt-3 text-xs font-light text-center ${theme.textMuted}`}>Включить или поменять код можно в разделе «Контекст».</p>
         </div>
       )}
     </>

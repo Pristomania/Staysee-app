@@ -3,6 +3,7 @@ import { AppLockGate } from '../../src/components/appLock/AppLockGate';
 import { AppLockSection } from '../../src/components/appLock/AppLockSection';
 import { ThemeProvider } from '../../src/context/ThemeContext';
 import { appLockSession } from '../../src/lib/appLockSession';
+import { removeAppCode } from '../../src/lib/appLock';
 import '../../src/index.css';
 
 // The code on the app, as the cabinet and the whole app wire it. The result lands in window.__lockResult.
@@ -10,6 +11,9 @@ import '../../src/index.css';
 const USER = 'browser-check';
 let passwordAsked = 0;
 const onPassword = async () => { passwordAsked += 1; };
+
+localStorage.clear();
+sessionStorage.clear();
 
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider>
@@ -24,6 +28,7 @@ createRoot(document.getElementById('root')!).render(
 
 const pause = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms));
 const lock = () => document.querySelector('[data-app-lock]');
+const offer = () => document.querySelector('[data-app-code-offer]');
 const section = () => document.querySelector<HTMLElement>('[data-app-lock-section]')!;
 const check = (yes: unknown, message: string) => { if (!yes) throw Error(message); };
 const until = async (done: () => unknown, message: string) => {
@@ -45,22 +50,19 @@ async function run() {
   const passed: string[] = [];
   const done = (value: unknown) => { (window as unknown as { __lockResult: unknown }).__lockResult = value; };
   try {
-    localStorage.clear();
-    sessionStorage.clear();
-    await pause();
-    check(!lock() && section().textContent!.includes('выключен'), 'код есть до того, как его поставили');
-
-    section().querySelector('button')!.click();
-    await pause();
-    await type(section(), '4821');
-    check(section().textContent!.includes('Повторите код'), 'не просит повторить');
-    await type(section(), '4822');
-    await until(() => section().textContent!.includes('Коды не совпали'), 'разные коды приняты');
-    await type(section(), '4821');
-    await type(section(), '4821');
-    await until(() => section().textContent!.includes('Код включён'), 'код не включился');
-    check(!lock() && section().textContent!.includes('включён'), 'закрылось сразу после установки');
-    passed.push('код ставится с повтором и не спрашивается сразу');
+    // The page starts as for a person just registered: nothing kept on the device.
+    await until(() => offer(), 'при первом входе код не предложен');
+    check(document.querySelector('[data-secret]')!.closest('[inert]'), 'под предложением можно нажимать');
+    if (location.search.includes('offer')) return done({ ok: true, held: true });
+    await type(offer()!, '4821');
+    check(offer()!.textContent!.includes('Повторите код'), 'не просит повторить');
+    await type(offer()!, '4822');
+    await until(() => offer()!.textContent!.includes('Коды не совпали'), 'разные коды приняты');
+    await type(offer()!, '4821');
+    await type(offer()!, '4821');
+    await until(() => !offer(), 'код не поставился');
+    check(!lock() && section().textContent!.includes('включён'), 'закрылось сразу после установки или кабинет не знает о коде');
+    passed.push('при первом входе предлагает поставить код, с повтором, и не спрашивает сразу');
 
     appLockSession.close();
     await pause();
@@ -104,6 +106,49 @@ async function run() {
     await until(() => passwordAsked === 1, 'после пятой ошибки не ушло на пароль');
     check(sessionStorage.getItem('staysee:app-code-notice') === '1', 'нет сообщения для экрана входа');
     passed.push('пятая ошибка ведёт на вход с паролем');
+
+    // Signed in by the password again: the old code is gone, a new one is offered; this time the person skips it.
+    removeAppCode(localStorage, USER);
+    appLockSession.codeSaved();
+    await until(() => offer() && !lock(), 'после входа с паролем код не предложен снова');
+    [...offer()!.querySelectorAll('button')].find((b) => b.textContent === 'Пропустить')!.click();
+    await pause();
+    check(!offer() && !document.querySelector('[inert]'), '«Пропустить» не пропускает');
+    appLockSession.close();
+    await pause();
+    check(!offer() && !lock(), 'после «Пропустить» предлагает снова');
+    passed.push('«Пропустить» пропускает и запоминается');
+
+    // The cabinet: switched on, changed, switched off.
+    const press = async (label: string) => { [...section().querySelectorAll('button')].find((b) => b.textContent === label)!.click(); await pause(); };
+    section().querySelector('button')!.click();
+    await pause();
+    await type(section(), '1111');
+    await type(section(), '1111');
+    await until(() => section().textContent!.includes('Код включён'), 'из кабинета код не включился');
+    section().querySelector('button')!.click();
+    await pause();
+    await press('Сменить код');
+    await type(section(), '9999');
+    await until(() => section().textContent!.includes('Осталось попыток: 4'), 'смена без текущего кода');
+    await type(section(), '1111');
+    await until(() => section().textContent!.includes('Придумайте 4 цифры'), 'после текущего кода не просит новый');
+    await type(section(), '2580');
+    await type(section(), '2580');
+    await until(() => section().textContent!.includes('Код изменён'), 'код не сменился');
+    appLockSession.close();
+    await pause();
+    await type(lock()!, '1111');
+    await until(() => lock()?.textContent?.includes('Неверный код'), 'старый код подошёл');
+    await type(lock()!, '2580');
+    await until(() => !lock(), 'новый код не подошёл');
+    section().querySelector('button')!.click();
+    await pause();
+    await press('Выключить код');
+    await type(section(), '2580');
+    await until(() => section().textContent!.includes('Код выключен') && section().textContent!.includes('выключен'), 'код не выключился');
+    check(!offer(), 'после выключения предлагает снова');
+    passed.push('в кабинете код включается, меняется и выключается');
 
     done({ ok: true, passed });
   } catch (error) {

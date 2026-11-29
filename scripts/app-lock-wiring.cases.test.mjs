@@ -20,6 +20,10 @@ describe('the code on the app', () => {
     assert.match(signIn, /appLockSession\.open\(signedIn\.id\)/);
   });
 
+  it('is offered on entry, but never over the screen of a new password', () => {
+    assert.match(read('src/App.tsx'), /offer=\{!passwordRecoveryPending && currentScreen !== 'reset-password'\}/);
+  });
+
   it('is offered in the cabinet, and five wrong tries are explained on the sign-in screen', () => {
     assert.match(read('src/components/screens/ProfileScreen.tsx'), /<AppLockSection\n\s+userId=\{user\.id\}/);
     assert.match(read('src/components/screens/LoginScreen.tsx'), /peekAppCodeNotice\(\) \? APP_CODE_EXHAUSTED_COPY : null/);
