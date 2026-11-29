@@ -71,6 +71,25 @@ export interface AdminPersonCard {
   errors_7d: number;
 }
 
+/** What a person has used (admin_person_usage, migration 121). Money in dollars; the database may hand numbers as text. */
+export interface AdminPersonUsage {
+  unlimited: boolean;
+  tier: string;
+  stopped_by_money: boolean;
+  period_started_at: string;
+  messages_used: number;
+  messages_limit: number | null;
+  pack_messages_left: number;
+  spent_usd: number | string;
+  ceiling_usd: number | string | null;
+  day_spent_usd: number | string;
+  day_ceiling_usd: number | string | null;
+  month_spent_usd: number | string;
+  month_ceiling_usd: number | string | null;
+  voice: { limit_seconds: number | null; used_seconds: number | string; pack_seconds_left?: number | string } | null;
+  attachments: { pictures_used: number; pictures_limit: number; files_used: number; files_limit: number } | null;
+}
+
 export interface AdminAnswerFeedbackRow {
   created_at: string;
   verdict: string;

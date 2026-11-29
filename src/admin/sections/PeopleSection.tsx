@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import type { AdminPeoplePage, AdminPersonCard } from '../../lib/admin/adminTypes';
-import { describeAdminError, kindsForClass, labelChangeMessage, toPersonRow } from '../../lib/admin/adminViewModels';
+import type { AdminPeoplePage, AdminPersonCard, AdminPersonUsage } from '../../lib/admin/adminTypes';
+import { describeAdminError, kindsForClass, labelChangeMessage, toPersonRow, usageLines } from '../../lib/admin/adminViewModels';
 import { costClassTitle, formatMoscow } from '../../lib/admin/format';
 import { LabelSelect } from '../LabelSelect';
 import { Notice, Pager, SectionTitle, Table } from '../ui';
@@ -222,6 +222,88 @@ function RestoreResource({ userId }: { userId: string }) {
   );
 }
 
+/** «Израсходовано» and «Начислить сообщения»: what the person has used, and messages added when they ask for them. */
+function PersonUsage({ userId, onGranted }: { userId: string; onGranted(): void }) {
+  const { call } = useAdmin();
+  const usage = useAdminLoad<AdminPersonUsage>('usage', { user_id: userId });
+  const [amount, setAmount] = useState('100');
+  // The number of one press: asked again with it, the server gives nothing more.
+  const [asked, setAsked] = useState<{ messages: number; requestId: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
+  const messages = Number(amount);
+  const valid = Number.isInteger(messages) && messages >= 1 && messages <= 1000;
+
+  async function grant() {
+    if (!asked || busy) return;
+    setBusy(true);
+    const result = await call('grant_messages', { user_id: userId, messages: asked.messages, request_id: asked.requestId });
+    setBusy(false);
+    if (!result.ok) {
+      setNote({ text: describeAdminError(result.reason), error: true });
+      return;
+    }
+    setNote({ text: `Начислено сообщений: ${asked.messages}.`, error: false });
+    setAsked(null);
+    usage.reload();
+    onGranted();
+  }
+
+  return (
+    <div className="text-sm">
+      <SectionTitle>Израсходовано</SectionTitle>
+      {usage.error && <Notice tone="error">{usage.error}</Notice>}
+      {!usage.data && usage.loading && <Notice tone="quiet">Считаем…</Notice>}
+      {usage.data && (
+        <ul className="text-neutral-700">
+          {usageLines(usage.data).map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
+
+      <SectionTitle>Начислить сообщения</SectionTitle>
+      {note && <Notice tone={note.error ? 'error' : 'quiet'}>{note.text}</Notice>}
+      {asked ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-neutral-900">
+            Начислить этому человеку сообщений: {asked.messages}? Они тратятся, когда закончатся сообщения тарифа, и действуют 12 месяцев.
+          </span>
+          <button type="button" disabled={busy} onClick={() => void grant()} className="rounded bg-neutral-900 px-3 py-1 text-white disabled:opacity-50">
+            {busy ? 'Начисляем…' : 'Да, начислить'}
+          </button>
+          <button type="button" disabled={busy} onClick={() => setAsked(null)} className="rounded border border-neutral-300 bg-white px-3 py-1">
+            Отмена
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="number"
+            min={1}
+            max={1000}
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            aria-label="Сколько сообщений начислить"
+            className="w-24 rounded border border-neutral-300 px-2 py-1"
+          />
+          <button
+            type="button"
+            disabled={!valid}
+            onClick={() => {
+              setNote(null);
+              setAsked({ messages, requestId: crypto.randomUUID() });
+            }}
+            className="rounded border border-neutral-300 bg-white px-3 py-1 disabled:opacity-50"
+          >
+            Начислить
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PersonCardPanel(props: { userId: string; busy: boolean; onAsk(target: LabelTarget, toKey: string): void; onClose(): void }) {
   const { labels } = useAdmin();
   const card = useAdminLoad<AdminPersonCard>('person', { user_id: props.userId });
@@ -265,6 +347,7 @@ function PersonCardPanel(props: { userId: string; busy: boolean; onAsk(target: L
         </span>
       </div>
 
+      <PersonUsage userId={props.userId} onGranted={card.reload} />
       <RestoreResource userId={props.userId} />
 
       <SectionTitle>Согласия</SectionTitle>

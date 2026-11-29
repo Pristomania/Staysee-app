@@ -1,3 +1,4 @@
+import type { AdminPersonUsage } from './adminTypes';
 import type { AdminCostKind, AdminCosts, AdminPersonRow } from './adminTypes';
 import { costClassTitle, costKindTitle, formatMoscow, formatUsd, type CostClass } from './format';
 
@@ -100,4 +101,46 @@ export function describeAdminError(reason: string): string {
 /** The question asked before a label is changed. */
 export function labelChangeMessage(personEmail: string, fromTitle: string, toTitle: string): string {
   return `Поменять метку у ${personEmail}: ${fromTitle} → ${toTitle}?`;
+}
+
+/** The panel counts money at 90 rubles a dollar, as the limits are set. */
+const RUBLES_PER_DOLLAR = 90;
+
+function rubles(usd: number | string | null | undefined): string {
+  const value = Number(usd ?? 0) * RUBLES_PER_DOLLAR;
+  return `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(Number.isFinite(value) ? value : 0)} ₽`;
+}
+
+const minutes = (seconds: number | string | null | undefined) => Math.round(Number(seconds ?? 0) / 60);
+
+/** The card's «Израсходовано»: one plain line for each thing that is counted. */
+export function usageLines(usage: AdminPersonUsage): string[] {
+  const lines: string[] = [];
+  if (usage.stopped_by_money) lines.push('Отправка сейчас остановлена: расход дошёл до предела.');
+  lines.push(usage.messages_limit === null
+    ? `Сообщения в этом периоде: ${usage.messages_used}, без лимита`
+    : `Сообщения в этом периоде: ${usage.messages_used} из ${usage.messages_limit}`);
+  if (usage.pack_messages_left > 0) lines.push(`Добавленные сообщения: осталось ${usage.pack_messages_left}`);
+  if (usage.unlimited) {
+    lines.push(`Расход за сутки: ${rubles(usage.day_spent_usd)} из ${rubles(usage.day_ceiling_usd)}`);
+    lines.push(`Расход за 30 дней: ${rubles(usage.month_spent_usd)} из ${rubles(usage.month_ceiling_usd)}`);
+  } else {
+    const ceiling = usage.ceiling_usd === null ? '' : ` из предела ${rubles(usage.ceiling_usd)}`;
+    const raised = usage.ceiling_usd !== null && usage.pack_messages_left > 0 ? ' (добавленные сообщения поднимают предел)' : '';
+    lines.push(`Расход за период: ${rubles(usage.spent_usd)}${ceiling}${raised}`);
+    lines.push(`Расход за 30 дней: ${rubles(usage.month_spent_usd)}`);
+  }
+  const voice = usage.voice;
+  if (voice) {
+    const bought = Number(voice.pack_seconds_left ?? 0) > 0 ? `, докуплено ещё ${minutes(voice.pack_seconds_left)} мин` : '';
+    if (voice.limit_seconds === null) lines.push(`Голос: ${minutes(voice.used_seconds)} мин, без лимита`);
+    else if (voice.limit_seconds === 0 && !bought) lines.push('Голос: на этом тарифе нет');
+    else lines.push(`Голос: ${minutes(voice.used_seconds)} из ${minutes(voice.limit_seconds)} мин${bought}`);
+  }
+  const files = usage.attachments;
+  if (files) {
+    const part = (used: number, limit: number) => (usage.unlimited ? `${used}` : `${used} из ${limit}`);
+    lines.push(`Картинки: ${part(files.pictures_used, files.pictures_limit)} · Файлы: ${part(files.files_used, files.files_limit)}`);
+  }
+  return lines;
 }

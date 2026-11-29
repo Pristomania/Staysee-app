@@ -105,6 +105,9 @@ async function readBody(req: Request, limit: number): Promise<Uint8Array | null>
 
 /** Far above the longest reply (about 6 300 signs on 29.11.2026). */
 const MAX_SPEECH_CHARACTERS = 15_000;
+/** Russian speech runs at about 14 signs a second; counted a little slower, with a minute to spare. */
+const SPEECH_CHARACTERS_PER_SECOND = 12;
+const SPEECH_GRACE_SECONDS = 60;
 
 /** Done when the cost of the request is written: until then the minutes do not show it, so its place stays taken. */
 type Turn = { written: Promise<unknown> };
@@ -148,7 +151,11 @@ async function speak(req: Request, deps: VoiceDeps, person: { userId: string; to
   const parts = splitForSpeech(speechTextOf(reply.content));
   if (parts.length === 0) return json(400, { error: "nothing_to_say" });
   // A saved row can be far longer than any reply: it would be read for money long after the minutes ran out.
-  if (parts.reduce((sum, part) => sum + part.length, 0) > MAX_SPEECH_CHARACTERS) return json(400, { error: "too_long" });
+  const characters = parts.reduce((sum, part) => sum + part.length, 0);
+  if (characters > MAX_SPEECH_CHARACTERS) return json(400, { error: "too_long" });
+  // A reading that clearly does not fit into the minutes left is not started.
+  const left = remaining(allowance);
+  if (left !== null && characters / SPEECH_CHARACTERS_PER_SECOND > left + SPEECH_GRACE_SECONDS) return json(403, { error: "minutes_used" });
 
   const started = Date.now();
   const stop = new AbortController();

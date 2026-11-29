@@ -372,3 +372,24 @@ describe("the limits of the voice that a program would try", () => {
     assert.equal(spoken.length, 0);
   });
 });
+
+describe("a reading that does not fit into the minutes left", () => {
+  const premium = (used: number) => ({ ...PREMIUM, unlimited: false, limit_seconds: 7200, used_seconds: used });
+  const long = async () => ({ content: "Это предложение про обычный день. ".repeat(60), conversationId: CONVERSATION });
+
+  it("is not started", async () => {
+    const { deps, spoken, costs } = setup({ allowanceIs: premium(7190), loadReply: long });
+    const response = await handleVoice(speak(), deps);
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "minutes_used" });
+    assert.equal(spoken.length + costs.length, 0);
+  });
+
+  it("starts when it fits, with a minute to spare, and for an account without a limit", async () => {
+    for (const allowanceIs of [premium(7000), premium(7140), PREMIUM]) {
+      const { deps, settled } = setup({ allowanceIs, loadReply: async () => ({ content: "Короткий ответ.", conversationId: CONVERSATION }) });
+      assert.equal((await handleVoice(speak(), deps)).status, 200);
+      await settled();
+    }
+  });
+});

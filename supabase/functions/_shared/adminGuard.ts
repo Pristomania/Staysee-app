@@ -85,9 +85,9 @@ export function decideAdminAccess(input: {
 
 // ── The request ──────────────────────────────────────────────────────────────────────────────────────────
 
-export type AdminAction = "overview" | "people" | "person" | "costs" | "feedback" | "errors" | "labels" | "set_label" | "restore_resource";
+export type AdminAction = "overview" | "people" | "person" | "usage" | "costs" | "feedback" | "errors" | "labels" | "set_label" | "restore_resource" | "grant_messages";
 
-const ACTIONS: readonly AdminAction[] = ["overview", "people", "person", "costs", "feedback", "errors", "labels", "set_label", "restore_resource"];
+const ACTIONS: readonly AdminAction[] = ["overview", "people", "person", "usage", "costs", "feedback", "errors", "labels", "set_label", "restore_resource", "grant_messages"];
 
 export type AdminRequestResult =
   | { ok: true; action: AdminAction; params: Record<string, unknown> }
@@ -143,9 +143,19 @@ export function parseAdminRequest(body: unknown, nowMs: number = Date.now()): Ad
     }
 
     case "restore_resource":
+    case "usage":
     case "person": {
       if (typeof raw.user_id !== "string" || !UUID_RE.test(raw.user_id)) return BAD;
       return { ok: true, action, params: { user_id: raw.user_id } };
+    }
+
+    case "grant_messages": {
+      if (typeof raw.user_id !== "string" || !UUID_RE.test(raw.user_id)) return BAD;
+      // One press, one number: asked again with it, nothing more is given.
+      if (typeof raw.request_id !== "string" || !UUID_RE.test(raw.request_id)) return BAD;
+      const messages = intIn(raw.messages, 0, 1, 1000);
+      if (raw.messages === undefined || messages === null) return BAD;
+      return { ok: true, action, params: { user_id: raw.user_id, messages, request_id: raw.request_id } };
     }
 
     case "set_label": {
@@ -216,5 +226,9 @@ export function adminRpcCall(
       return { name: "admin_set_label", args: { p_admin_id: adminId, p_user_id: params.user_id, p_label_key: params.label_key } };
     case "restore_resource":
       return { name: "admin_restore_resource", args: { p_admin_id: adminId, p_user_id: params.user_id } };
+    case "usage":
+      return { name: "admin_person_usage", args: { p_user_id: params.user_id } };
+    case "grant_messages":
+      return { name: "admin_grant_messages", args: { p_admin_id: adminId, p_user_id: params.user_id, p_messages: params.messages, p_request_id: params.request_id } };
   }
 }

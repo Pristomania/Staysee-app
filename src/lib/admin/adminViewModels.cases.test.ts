@@ -3,7 +3,7 @@
  * Run: npx tsx src/lib/admin/adminViewModels.cases.test.ts
  */
 
-import { costsForClass, describeAdminError, kindsForClass, labelChangeMessage, pageInfo, splitCostTotals, toPersonRow } from './adminViewModels.ts';
+import { costsForClass, describeAdminError, kindsForClass, labelChangeMessage, pageInfo, splitCostTotals, toPersonRow, usageLines } from './adminViewModels.ts';
 import { costKindTitle } from './format.ts';
 import type { AdminCosts, AdminPersonRow } from './adminTypes.ts';
 
@@ -176,3 +176,33 @@ assert(!/not_admin|403/.test(describeAdminError('not_admin')), 'a refusal for a 
 console.log('✓ the words for a failure');
 
 console.log('All adminViewModels cases passed.');
+
+// ── what a person has used ──────────────────────────────────────────────────────────────────────────────
+const basic = {
+  unlimited: false, tier: 'basic', stopped_by_money: false, period_started_at: '2026-11-20T00:00:00Z',
+  messages_used: 120, messages_limit: 300, pack_messages_left: 0,
+  spent_usd: '6', ceiling_usd: '13.3333', day_spent_usd: 1, day_ceiling_usd: null, month_spent_usd: 7, month_ceiling_usd: null,
+  voice: { limit_seconds: 3600, used_seconds: 720, pack_seconds_left: 0 },
+  attachments: { pictures_used: 3, pictures_limit: 30, files_used: 1, files_limit: 10 },
+};
+const spaced = (lines: string[]) => lines.map((text) => text.replace(/\u00a0/g, ' '));
+same(spaced(usageLines(basic)), [
+  'Сообщения в этом периоде: 120 из 300',
+  'Расход за период: 540 ₽ из предела 1 200 ₽',
+  'Расход за 30 дней: 630 ₽',
+  'Голос: 12 из 60 мин',
+  'Картинки: 3 из 30 · Файлы: 1 из 10',
+], 'a paid plan');
+same(spaced(usageLines({ ...basic, stopped_by_money: true, pack_messages_left: 50 })).slice(0, 4), [
+  'Отправка сейчас остановлена: расход дошёл до предела.',
+  'Сообщения в этом периоде: 120 из 300',
+  'Добавленные сообщения: осталось 50',
+  'Расход за период: 540 ₽ из предела 1 200 ₽ (добавленные сообщения поднимают предел)',
+], 'stopped, with added messages');
+same(spaced(usageLines({ ...basic, unlimited: true, messages_limit: null, day_spent_usd: 0.1333, day_ceiling_usd: 7.7778, month_spent_usd: 3.7778, month_ceiling_usd: 66.6667, voice: { limit_seconds: null, used_seconds: 90 } })), [
+  'Сообщения в этом периоде: 120, без лимита',
+  'Расход за сутки: 12 ₽ из 700 ₽',
+  'Расход за 30 дней: 340 ₽ из 6 000 ₽',
+  'Голос: 2 мин, без лимита',
+  'Картинки: 3 · Файлы: 1',
+], 'an account without limits');

@@ -77,7 +77,13 @@ export function createVoiceClient(deps: {
       return { text: data.text, remainingSeconds: typeof data.remainingSeconds === 'number' ? data.remainingSeconds : null };
     },
     async speak(messageId, signal) {
-      const response = await send('speak', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messageId }), signal });
+      const ask = () => send('speak', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messageId }), signal });
+      let response = await ask();
+      // A reading stopped a moment ago may still be giving its place back: one more try.
+      if (response.status === 429) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        if (!signal.aborted) response = await ask();
+      }
       if (!response.ok || !response.body) throw await refusal(response);
       return response;
     },

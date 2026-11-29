@@ -29,6 +29,8 @@ export interface SpeechState {
   messageId: string | null;
   phase: 'idle' | 'loading' | 'playing';
   failedMessageId: string | null;
+  /** The reading did not start because it does not fit into the voice minutes left. */
+  notEnoughMinutes?: boolean;
 }
 
 export interface SpeechPlayer {
@@ -119,10 +121,11 @@ export function createSpeechPlayer(deps: {
       if (pending.length >= 2) schedule(pending.slice(0, pending.length - (pending.length % 2)));
       if (playing.sources.length === 0) throw new Error('no_sound');
       streamEnded = true;
-    } catch {
+    } catch (error) {
       if (!mine()) return;
       release();
-      publish({ messageId: null, phase: 'idle', failedMessageId: messageId });
+      const short = (error as { code?: unknown } | null)?.code === 'minutes_used';
+      publish({ messageId: null, phase: 'idle', failedMessageId: messageId, ...(short ? { notEnoughMinutes: true } : {}) });
     }
   }
 

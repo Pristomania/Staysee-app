@@ -35,6 +35,8 @@ Deno.serve(async (req) => {
 
   // The place this request holds while it spends money (paidWork.ts); given back whatever happens.
   let paidWork: Extract<PaidWork, { state: "taken" }> | null = null;
+  // The next look back is counted from the cost records, so the place is given back after this one is written.
+  let costWritten: Promise<unknown> = Promise.resolve();
 
   try {
     const body = await req.json() as { conversationId?: string; userId?: string };
@@ -151,7 +153,7 @@ Deno.serve(async (req) => {
       },
       // The owner's rule: every paid call is written down.
       (usage) => {
-        EdgeRuntime.waitUntil(logOpenRouterUsage(makeServiceClient(), buildUsageLogRow({
+        costWritten = logOpenRouterUsage(makeServiceClient(), buildUsageLogRow({
           userId,
           conversationId,
           model: REFLECTION_MODEL,
@@ -161,7 +163,8 @@ Deno.serve(async (req) => {
           memoryTokens: 0,
           summaryTokens: 0,
           callKind: "weekly_reflection",
-        })));
+        }));
+        EdgeRuntime.waitUntil(costWritten);
       },
     );
 
@@ -176,7 +179,7 @@ Deno.serve(async (req) => {
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } finally {
-    const released = paidWork?.release();
-    if (released) EdgeRuntime.waitUntil(released);
+    const held = paidWork;
+    if (held) EdgeRuntime.waitUntil(Promise.allSettled([costWritten]).then(() => held.release()));
   }
 });

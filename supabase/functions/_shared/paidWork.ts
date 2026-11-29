@@ -5,7 +5,7 @@
  * (or runs out by itself).
  */
 
-export type PaidWorkKind = "chat" | "dictation" | "speech" | "reflection";
+export type PaidWorkKind = "chat" | "dictation" | "speech" | "reflection" | "attachment";
 
 /** How much of a kind one person may have running, and after how long an unreturned place is free again. */
 const PLACES: Record<PaidWorkKind, { max: number; ttlSeconds: number }> = {
@@ -13,9 +13,11 @@ const PLACES: Record<PaidWorkKind, { max: number; ttlSeconds: number }> = {
   chat: { max: 2, ttlSeconds: 200 },
   // One recording at a time: its minutes are counted before the next one is let in.
   dictation: { max: 1, ttlSeconds: 200 },
-  // Two: pressing «Слушать» on another reply while the first is stopping must not be refused.
-  speech: { max: 2, ttlSeconds: 420 },
+  // One: the minutes left are checked per reading. The app tries once more when the one just stopped is still leaving.
+  speech: { max: 1, ttlSeconds: 420 },
   reflection: { max: 1, ttlSeconds: 200 },
+  // A turn with a file or pictures: the month's count is made when the turn is done, so the next one waits for it.
+  attachment: { max: 1, ttlSeconds: 200 },
 };
 
 interface RpcClient {

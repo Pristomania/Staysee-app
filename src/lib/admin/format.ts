@@ -47,6 +47,11 @@ const COST_KIND_TITLES: Record<string, string> = {
   long_message_summary: 'Сжатие длинных сообщений',
   image_description: 'Описание картинок',
   embedding: 'Векторы для поиска по памяти',
+  recall_gate: 'Поиск по прошлому: разбор вопроса',
+  recall_rerank: 'Поиск по прошлому: отбор найденного',
+  weekly_reflection: 'Оглянуться за неделю',
+  voice_dictation: 'Голос: диктовка',
+  voice_speech: 'Голос: чтение вслух',
 };
 
 /** Calls made outside the app (checks, comparisons, one-off runs) are written with the kind `offapp:<what it was for>`. */
