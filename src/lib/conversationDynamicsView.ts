@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { dedupeMemoryItems, normalizeDedupKey } from './memoryDisplay';
-import { filterTensionNotes, type ProgressEntry } from './progressDiary';
+import type { ProgressEntry } from './progressDiary';
 import { selectRepeatingThemes } from './dynamicsThemes';
 import { exportMemoryV3Data } from './memoryV3Viewer';
 
@@ -50,7 +50,7 @@ export function humanizeRepeatingTheme(text: string): string {
 
 export interface DynamicsAliveItem {
   text: string;
-  source: 'tension' | 'weekly';
+  source: 'weekly';
 }
 
 export interface LinkedMemoryPair {
@@ -63,7 +63,6 @@ export interface ConversationDynamicsData {
   /** Confirmed recurring patterns of this conversation, from the new memory. */
   repeatingThemes: string[];
   weeklies: ProgressEntry[];
-  tensions: ProgressEntry[];
   linkedPairs: LinkedMemoryPair[];
   messageActivity: MessageActivityWindow;
 }
@@ -182,12 +181,6 @@ export function buildRepeatingView(data: ConversationDynamicsData): DynamicsRepe
 export function buildAliveView(data: ConversationDynamicsData): DynamicsAliveItem[] {
   const items: DynamicsAliveItem[] = [];
 
-  for (const entry of data.tensions) {
-    const text = entry.content.trim();
-    if (!text) continue;
-    if (items.some((i) => isSimilarText(i.text, text))) continue;
-    items.push({ text, source: 'tension' });
-  }
   const latestWeekly = data.weeklies[0];
   if (latestWeekly) {
     for (const text of extractUnfinishedFromWeekly(latestWeekly.content)) {
@@ -260,23 +253,4 @@ export async function fetchLinkedMemoryPairs(conversationId: string): Promise<Li
     pairs.push({ newClaim: item.claim, oldClaim: old.claim, newUpdatedAt: item.updatedAt });
   }
   return pairs.sort((a, b) => (a.newUpdatedAt < b.newUpdatedAt ? 1 : -1));
-}
-
-export async function fetchTensionsForConversation(
-  userId: string,
-  conversationId: string,
-): Promise<ProgressEntry[]> {
-  const { data, error } = await supabase
-    .from('progress_entries')
-    .select('id, user_id, entry_date, entry_type, content, conversation_id, created_at')
-    .eq('user_id', userId)
-    .eq('conversation_id', conversationId)
-    .eq('entry_type', 'tension')
-    .order('created_at', { ascending: false })
-    .limit(40);
-  if (error) {
-    console.error('[dynamics] tensions:', error.message);
-    return [];
-  }
-  return filterTensionNotes((data ?? []) as ProgressEntry[]);
 }

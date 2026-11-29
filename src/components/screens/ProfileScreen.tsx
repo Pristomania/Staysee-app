@@ -142,7 +142,7 @@ export function ProfileScreen() {
           />
           <CabinetRow
             icon={Feather}
-            title="Записки бесед"
+            title="Записки"
             theme={theme}
             cardClass={card}
             onClick={() => {

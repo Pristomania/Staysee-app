@@ -1,7 +1,7 @@
 /** Тёплые формулировки StaySee — «Записки себе». */
 export const REFLECTION_COPY = {
   title: 'Записки себе',
-  subtitle: 'Только эта беседа — без перекрёста',
+  subtitle: 'Ваши личные записи, отдельно от бесед',
   writeSection: 'Выписываю важное',
   writeHint:
     'Пиши любые мысли, чувства или важные для себя вещи — не для чата со StaySee.',
@@ -40,7 +40,7 @@ export const REFLECTION_COPY = {
   deleteCancel: 'Отмена',
   clearMemoryConfirm: 'Очистить всю память беседы?',
   clearMemoryYes: 'Очистить',
-  openAria: 'Записки себе — только эта беседа',
+  openAria: 'Записки себе',
 } as const;
 
 export type SelfNoteKind = 'insight' | 'tension';
