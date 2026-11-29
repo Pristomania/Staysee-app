@@ -12,7 +12,7 @@ const LINES = {
   ssh_login: (n: number) => `был вход на сервер с незнакомым ключом или по паролю: ${n} раз`,
   keys_changed: (n: number) => `изменился список ключей, которыми входят на сервер (${n})`,
   spend: (n: number) => `у некоторых аккаунтов расход за сутки больше 300 ₽: ${n}`,
-  backup: (_n: number) => "ежедневная копия базы не сделана или повреждена",
+  backup: () => "ежедневная копия базы не сделана или повреждена",
 } as const;
 
 export type SecurityFinding = { code: keyof typeof LINES; count: number };
