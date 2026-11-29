@@ -70,6 +70,9 @@ import {conversationClient} from '../../lib/conversationAccessBrowser';
 import {readIfCurrent,commitIfCurrent,requirePersistedTurn} from '../../lib/accessGeneration';
 import { usePaywall } from '../../context/PaywallContext';
 import { LowMessagesNotice } from '../LowMessagesNotice';
+import { TrialReportCard } from '../TrialReportCard';
+import { supabaseTrialReportDeps } from '../../lib/monthSummary';
+import { showsTrialReport } from '../../lib/trialReportView';
 import { ShortMessageNotice } from '../chat/ShortMessageNotice';
 import { useShortMessageGate } from '../../hooks/useShortMessageGate';
 import { exhaustedReply } from '../../lib/messageCounter';
@@ -1512,6 +1515,17 @@ ${built.message}` : built.message));
             <div className="pt-1">
               <PresenceIndicator theme={theme} />
             </div>
+          )}
+
+          {/* The free messages are out: what Stacy has understood arrives here (migration 125). */}
+          {user && currentConversation?.id && !trimmedSearch && !isWaiting && !stream.isStreaming && showsTrialReport(tier, counter) && (
+            <TrialReportCard
+              key={currentConversation.id}
+              userId={user.id}
+              conversationId={currentConversation.id}
+              deps={supabaseTrialReportDeps}
+              onConnect={() => navigateTo('tariffs')}
+            />
           )}
 
           <div ref={messagesEndRef} className="h-1" aria-hidden />

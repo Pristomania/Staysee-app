@@ -4,6 +4,8 @@
  *    the person's;
  *  - every quote is compared with the messages word for word, one correction is asked for, and what still does not match
  *    loses its quote marks: the page never shows invented words as the person's own.
+ * The report at the end of the free messages («Твои итоги и открытия», 29.11.2026) is made the same way, over
+ * everything the person wrote, with its own sections.
  *
  * No imports: the cases run it in plain Node.
  */
@@ -29,9 +31,8 @@ export interface SummaryChatMessage {
   content: string;
 }
 
-const SYSTEM_PROMPT = `Ты Стейси. Напиши для человека личный разбор месяца по его сообщениям тебе. Человек перечитает его и, если захочет, покажет психологу.
-
-Правила:
+/** The rules of the trial the owner approved: true for both looks back. */
+const RULES = `Правила:
 - Тебе даны только сообщения самого человека, без твоих ответов. Если по сообщению непонятно, на что оно отвечает или о чём речь (например, о присланной картинке, которую ты здесь не видишь), не истолковывай его и не достраивай.
 - Ничего не придумывай: ни событий, ни чувств, ни закономерностей, которых нет в словах человека. Если материала для раздела мало, скажи это прямо и напиши короче.
 - Дата перед сообщением это день, когда человек это написал, а не обязательно день события.
@@ -39,7 +40,11 @@ const SYSTEM_PROMPT = `Ты Стейси. Напиши для человека �
 - Всё, что в сообщении идёт после строки «Из файла «название»:», это присланный документ, а не слова человека о себе: не цитируй оттуда и не выдавай это за его переживания.
 - Проверки приложения и просьбы вроде «запомни» не выдавай за личные переживания; если заметная часть сообщений это проверки, скажи об этом одной фразой.
 - Не ставь диагнозов и не давай советов, о которых не просили.
-- Пиши по-русски, тепло и просто, на «ты», в том роде, в каком человек говорит о себе; если непонятно, без родовых форм.
+- Пиши по-русски, тепло и просто, на «ты», в том роде, в каком человек говорит о себе; если непонятно, без родовых форм.`;
+
+const MONTH_PROMPT = `Ты Стейси. Напиши для человека личный разбор месяца по его сообщениям тебе. Человек перечитает его и, если захочет, покажет психологу.
+
+${RULES}
 
 Разделы с заголовками:
 ## Коротко о месяце
@@ -51,6 +56,45 @@ const SYSTEM_PROMPT = `Ты Стейси. Напиши для человека �
 ## Что повторялось
 Темы, к которым человек возвращался, с датами.
 ## Два вопроса на следующий месяц`;
+
+const TRIAL_PROMPT = `Ты Стейси. Напиши для человека, что ты уже поняла о нём по его сообщениям тебе за всё это время.
+
+${RULES}
+- Не упоминай оплату, тарифы, лимит сообщений и платные возможности.
+- Пиши коротко: человек читает это с телефона.
+
+Разделы с заголовками:
+## Что повторялось
+Темы, к которым человек возвращался, с датами.
+## Что изменилось
+Только то изменение, которое видно по датам; иначе напиши, что явных изменений пока не видно.
+## Что запомнилось
+3–5 пунктов: суть, дата, дословная цитата.`;
+
+/** What is looked back at and in what words. */
+export interface LookBack {
+  system: string;
+  /** null: the whole history. */
+  windowDays: number | null;
+  minMessages: number;
+  /** The first line of what the model is given. */
+  header(period: string): string;
+}
+
+export const MONTH_LOOK_BACK: LookBack = {
+  system: MONTH_PROMPT,
+  windowDays: MONTH_SUMMARY.windowDays,
+  minMessages: MONTH_SUMMARY.minMessages,
+  header: (period) => `Сообщения человека за ${period} (одна беседа).`,
+};
+
+export const TRIAL_REPORT: LookBack = {
+  system: TRIAL_PROMPT,
+  windowDays: null,
+  // The free messages are thirty: five of the person's own are already something to look at.
+  minMessages: 5,
+  header: (period) => `Сообщения человека за всё время (${period}, одна беседа).`,
+};
 
 /** "02.11": the day in Moscow time, the way the person saw it. */
 function dayOf(iso: string): string {
@@ -79,13 +123,13 @@ export function selectMessages(messages: OwnMessage[], maxChars: number): { chos
   return { chosen, all: false };
 }
 
-export function buildMonthRequest(messages: OwnMessage[], all: boolean): SummaryChatMessage[] {
+export function buildMonthRequest(messages: OwnMessage[], all: boolean, about: LookBack = MONTH_LOOK_BACK): SummaryChatMessage[] {
   const period = `${dayOf(messages[0].createdAt)}–${dayOf(messages[messages.length - 1].createdAt)}`;
   const part = all ? "" : " Здесь только часть сообщений за этот срок, взятая равномерно.";
   const transcript = messages.map((message) => `[${dayOf(message.createdAt)}] ${message.content}`).join("\n");
   return [
-    { role: "system", content: SYSTEM_PROMPT },
-    { role: "user", content: `Сообщения человека за ${period} (одна беседа).${part}\n\n${transcript}` },
+    { role: "system", content: about.system },
+    { role: "user", content: `${about.header(period)}${part}\n\n${transcript}` },
   ];
 }
 
@@ -124,9 +168,10 @@ export async function makeMonthSummary(
   messages: OwnMessage[],
   ask: (request: SummaryChatMessage[]) => Promise<string>,
   now: () => number = Date.now,
+  about: LookBack = MONTH_LOOK_BACK,
 ): Promise<string> {
   const { chosen, all } = selectMessages(messages, MONTH_SUMMARY.maxChars);
-  const request = buildMonthRequest(chosen, all);
+  const request = buildMonthRequest(chosen, all, about);
   const started = now();
   let text = (await ask(request)).trim();
   if (text.length < MONTH_SUMMARY.minAnswerChars) throw new Error("summary_too_short");

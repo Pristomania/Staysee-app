@@ -8,6 +8,7 @@ export type ProgressEntryType =
   | 'tension'
   | 'weekly'
   | 'monthly'
+  | 'trial'
   | 'note'
   | 'shift'
   | 'step';
@@ -52,7 +53,7 @@ export function progressEntryLabel(type: ProgressEntryType | string): string {
 }
 
 export function isSelfNoteType(type: ProgressEntryType | string): boolean {
-  return type !== 'weekly' && type !== 'monthly';
+  return type !== 'weekly' && type !== 'monthly' && type !== 'trial';
 }
 
 export interface WeeklyCooldownStatus {

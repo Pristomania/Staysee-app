@@ -5,6 +5,7 @@
  */
 import { conversationsFileText, parseConversationExport } from './conversationDownload';
 import { monthNote, parseMonthAnswer, summaryBlocks } from './monthSummaryView';
+import { showsTrialReport } from './trialReportView';
 
 // No Node types in the app's check: the two helpers these cases need.
 function assert(condition: unknown, message = 'assertion failed'): asserts condition {
@@ -49,5 +50,21 @@ assert(file.includes('Коротко о месяце\r\nтекст') && !file.in
 const withNone = parseConversationExport(taken);
 assert(withNone && !conversationsFileText([withNone]).includes('Итоги месяца'));
 same(parseConversationExport({ ...taken, monthSummaries: [{ content: 1 }] }), null, 'a broken answer is not a file');
+
+// «Твои итоги и открытия»: when the free messages are out, and only then.
+same(parseMonthAnswer(200, { state: 'done' }), { state: 'done' });
+same(parseMonthAnswer(200, { state: 'not_due' }), { state: 'not_due' });
+const spent = { unlimited: false, available: 0, renewalDisabled: false };
+same(showsTrialReport('free', spent), true);
+same(showsTrialReport('free', { ...spent, available: 1 }), false, 'a message is left');
+same(showsTrialReport('free', { ...spent, unlimited: true }), false);
+same(showsTrialReport('free', { ...spent, renewalDisabled: true }), false, 'a person who has bought something');
+same(showsTrialReport('basic', spent), false);
+same(showsTrialReport('free', null), false);
+
+const trial = parseConversationExport({ ...taken, trialReports: [{ content: '## Что повторялось\nтекст', createdAt: '2026-11-29T10:00:00Z' }] });
+assert(trial);
+const trialFile = conversationsFileText([trial], { timeZone: 'Europe/Moscow' });
+assert(trialFile.includes('──── Твои итоги и открытия, 29.11.2026') && !trialFile.includes('##'), trialFile);
 
 console.log('monthSummary.cases.test.ts OK');

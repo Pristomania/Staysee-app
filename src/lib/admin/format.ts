@@ -51,6 +51,7 @@ const COST_KIND_TITLES: Record<string, string> = {
   recall_rerank: 'Поиск по прошлому: отбор найденного',
   weekly_reflection: 'Оглянуться за неделю',
   month_summary: 'Итоги месяца',
+  trial_report: 'Итоги после бесплатных',
   voice_dictation: 'Голос: диктовка',
   voice_speech: 'Голос: чтение вслух',
 };

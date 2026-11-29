@@ -14,6 +14,8 @@ export interface ConversationExport {
   facts: MemoryV3ExportItem[];
   sharedFacts: MemoryV3ExportItem[];
   monthSummaries: Array<{ content: string; createdAt: string }>;
+  /** «Твои итоги и открытия», made when the free messages ran out. */
+  trialReports: Array<{ content: string; createdAt: string }>;
 }
 
 export interface FileOptions {
@@ -57,10 +59,11 @@ export function parseConversationExport(data: unknown): ConversationExport | nul
   const messages = parseList(row.messages, parseMessage);
   const facts = parseList(row.facts, parseFact);
   const sharedFacts = parseList(row.sharedFacts, parseFact);
-  // Absent before migration 122.
+  // Absent before migrations 122 and 125.
   const monthSummaries = parseList(row.monthSummaries ?? [], parseSummary);
-  if (!messages || !facts || !sharedFacts || !monthSummaries) return null;
-  return { title: row.title, messages, facts: projectMemoryV3ExportItems(facts), sharedFacts: projectMemoryV3ExportItems(sharedFacts), monthSummaries };
+  const trialReports = parseList(row.trialReports ?? [], parseSummary);
+  if (!messages || !facts || !sharedFacts || !monthSummaries || !trialReports) return null;
+  return { title: row.title, messages, facts: projectMemoryV3ExportItems(facts), sharedFacts: projectMemoryV3ExportItems(sharedFacts), monthSummaries, trialReports };
 }
 
 const nameOf = (title: string) => title.trim() || 'Новая беседа';
@@ -94,8 +97,12 @@ export function conversationsFileText(conversations: ConversationExport[], optio
     lines.push('', '──── Факты памяти из этой беседы ────');
     lines.push(...(conversation.facts.length > 0 ? factLines(conversation.facts) : ['Фактов нет.']));
     if (shared.length > 0) lines.push('', '──── Факты «Обо мне», взятые из этой беседы ────', ...factLines(shared));
-    for (const summary of conversation.monthSummaries) {
-      lines.push('', `──── Итоги месяца, ${moment(summary.createdAt, timeZone)} ────`, summary.content.replace(/^#{1,6}\s+/gm, '').replace(/\*\*/g, ''));
+    const looks = [
+      ...conversation.trialReports.map((report) => ({ ...report, name: 'Твои итоги и открытия' })),
+      ...conversation.monthSummaries.map((summary) => ({ ...summary, name: 'Итоги месяца' })),
+    ];
+    for (const look of looks) {
+      lines.push('', `──── ${look.name}, ${moment(look.createdAt, timeZone)} ────`, look.content.replace(/^#{1,6}\s+/gm, '').replace(/\*\*/g, ''));
     }
   }
   // Windows line ends: the old Notepad shows the file as it is meant.

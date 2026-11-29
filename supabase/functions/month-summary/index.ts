@@ -1,6 +1,7 @@
 /**
- * «Итоги месяца» of one conversation (premium): the person asks by a button, the answer comes at once, the summary is
- * made after it (up to a few minutes) and saved by the server. {action: "status"} says where it stands.
+ * A look back over one conversation: «Итоги месяца» (premium, asked by a button) and, with {kind: "trial"}, «Твои итоги
+ * и открытия» when the free messages are out (asked by the app). The answer comes at once, the text is made after it (up
+ * to a few minutes) and saved by the server. {action: "status"} says where it stands.
  */
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -9,7 +10,7 @@ import { resolveVerifiedChatUser } from "../_shared/authUser.ts";
 import { checkConversationAccess } from "../_shared/conversationAccess.ts";
 import { checkRateLimit, makeServiceClient } from "../_shared/cost.ts";
 import { CLOUDRU_API_KEY_ENV, CLOUDRU_BASE_URL } from "../_shared/modelHost.ts";
-import { makeMonthSummary, MONTH_SUMMARY, type OwnMessage, type SummaryChatMessage } from "../_shared/monthSummary.ts";
+import { makeMonthSummary, MONTH_LOOK_BACK, type OwnMessage, type SummaryChatMessage, TRIAL_REPORT } from "../_shared/monthSummary.ts";
 import { claimPaidWork, paidWorkStopped } from "../_shared/paidWork.ts";
 import { isFeatureAvailable } from "../_shared/plans.ts";
 import { sendProviderAlertSafely } from "../_shared/providerAlert.ts";
@@ -29,6 +30,12 @@ const CALL_TIMEOUT_MS = 170_000;
 const WORK_MS = 185_000;
 const PAGE = 1000;
 
+/** The database functions and the cost label of each kind of look back (migrations 122 and 125). */
+const JOBS = {
+  month: { state: "month_summary_state", claim: "claim_month_summary", finish: "finish_month_summary", fail: "fail_month_summary", callKind: "month_summary" },
+  trial: { state: "trial_report_state", claim: "claim_trial_report", finish: "finish_trial_report", fail: "fail_trial_report", callKind: "trial_report" },
+} as const;
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -43,7 +50,10 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return respond(405, { error: "method_not_allowed" });
 
   try {
-    const request = await req.json() as { conversationId?: string; userId?: string; action?: string };
+    const request = await req.json() as { conversationId?: string; userId?: string; action?: string; kind?: string };
+    const trial = request.kind === "trial";
+    const job = JOBS[trial ? "trial" : "month"];
+    const variant = trial ? TRIAL_REPORT : MONTH_LOOK_BACK;
     const conversationId = request.conversationId?.trim();
     if (!conversationId) return respond(400, { error: "conversationId required" });
 
@@ -71,10 +81,12 @@ Deno.serve(async (req) => {
 
     const rate = await checkRateLimit(userSupabase, userId);
     const access = await checkConversationAccess(userSupabase, conversationId);
-    if (!access?.allowed || !access.paidFeatures) {
+    if (!access?.allowed) {
       return respond(access ? 403 : 503, { error: access ? "not_in_plan" : "access_check_unavailable" });
     }
-    if (!(rate.unlimited === true || isFeatureAvailable(rate.tier, "monthSummary"))) {
+    // The month summary is the premium plan's. Whom the report at the end of the free messages is due to, the database
+    // says (migration 125).
+    if (!trial && !(access.paidFeatures && (rate.unlimited === true || isFeatureAvailable(rate.tier, "monthSummary")))) {
       return respond(403, { error: "not_in_plan", feature: "monthSummary" });
     }
 
@@ -88,13 +100,14 @@ Deno.serve(async (req) => {
 
     const service = makeServiceClient();
     if (request.action === "status") {
-      const { data, error } = await service.rpc("month_summary_state", { p_user_id: userId, p_conversation_id: conversationId });
+      const { data, error } = await service.rpc(job.state, { p_user_id: userId, p_conversation_id: conversationId });
       return error || !data ? respond(503, { error: "unavailable" }) : respond(200, data as Record<string, unknown>);
     }
 
-    if (!rate.allowed) return respond(429, { error: rate.reason ?? "rate_limit" });
+    // The report arrives exactly when the person can send nothing more.
+    if (!trial && !rate.allowed) return respond(429, { error: rate.reason ?? "rate_limit" });
 
-    const since = new Date(Date.now() - MONTH_SUMMARY.windowDays * 24 * 3_600_000).toISOString();
+    const since = (variant.windowDays === null ? new Date(0) : new Date(Date.now() - variant.windowDays * 24 * 3_600_000)).toISOString();
     const own: OwnMessage[] = [];
     // Page by page: the database gives at most a thousand rows at a time.
     for (let from = 0; from < PAGE * 10; from += PAGE) {
@@ -114,8 +127,8 @@ Deno.serve(async (req) => {
       }
       if ((data ?? []).length < PAGE) break;
     }
-    if (own.length < MONTH_SUMMARY.minMessages) {
-      return respond(200, { state: "too_little", needed: MONTH_SUMMARY.minMessages });
+    if (own.length < variant.minMessages) {
+      return respond(200, { state: "too_little", needed: variant.minMessages });
     }
 
     const stopped = await paidWorkStopped(service, userId);
@@ -123,7 +136,7 @@ Deno.serve(async (req) => {
     const work = await claimPaidWork(service, userId, "month", { unlimited: rate.unlimited === true });
     if (work.state !== "taken") return work.state === "busy" ? respond(429, { error: "busy" }) : respond(503, { error: "unavailable" });
 
-    const { data: claim, error: claimError } = await service.rpc("claim_month_summary", { p_user_id: userId, p_conversation_id: conversationId });
+    const { data: claim, error: claimError } = await service.rpc(job.claim, { p_user_id: userId, p_conversation_id: conversationId });
     const run = claim as { state?: string; runId?: string; nextAt?: string } | null;
     if (claimError || run?.state !== "claimed" || !run.runId) {
       await work.release();
@@ -162,7 +175,7 @@ Deno.serve(async (req) => {
         usage: { total_tokens: Number(data.usage?.total_tokens) || promptTokens + completionTokens },
         memoryTokens: 0,
         summaryTokens: 0,
-        callKind: "month_summary",
+        callKind: job.callKind,
       })));
       if (data.choices?.[0]?.finish_reason !== "stop") throw new Error("model_incomplete");
       return String(data.choices[0].message?.content ?? "");
@@ -170,12 +183,12 @@ Deno.serve(async (req) => {
 
     EdgeRuntime.waitUntil((async () => {
       try {
-        const summary = await makeMonthSummary(own, ask);
-        const { error } = await service.rpc("finish_month_summary", { p_run_id: runId, p_content: summary });
+        const summary = await makeMonthSummary(own, ask, Date.now, variant);
+        const { error } = await service.rpc(job.finish, { p_run_id: runId, p_content: summary });
         if (error) throw new Error(`save_failed ${error.code ?? ""}`);
       } catch (e) {
-        console.error("[month-summary] not made:", e instanceof Error ? e.message : "unknown");
-        await service.rpc("fail_month_summary", { p_run_id: runId });
+        console.error(`[month-summary] ${job.callKind} not made:`, e instanceof Error ? e.message : "unknown");
+        await service.rpc(job.fail, { p_run_id: runId });
       } finally {
         await Promise.allSettled(costs);
         await work.release();
