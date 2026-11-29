@@ -103,16 +103,19 @@
   animation: cursorBlink 1.8s ease-in-out infinite;
 }
 
-/* ── Presence indicator — single line, slow breathe ─────────────────────────── */
-
-@keyframes presence {
-  0%, 100% { opacity: 0.2; transform: scaleX(0.5); }
-  50%      { opacity: 0.5; transform: scaleX(1); }
+/* Visible, gentle typing feedback; static for reduced-motion users. */
+@keyframes typingPulse {
+  0%, 100% { opacity: .6; }
+  50% { opacity: 1; }
 }
-
-.animate-presence {
-  transform-origin: left center;
-  animation: presence 2.2s ease-in-out infinite;
+@keyframes typingDot {
+  0%, 70%, 100% { opacity: .35; transform: translateY(0); }
+  35% { opacity: 1; transform: translateY(-2px); }
+}
+.animate-typing-pulse { animation: typingPulse 1.8s ease-in-out infinite; }
+.animate-typing-dot { animation: typingDot 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-typing-pulse, .animate-typing-dot { animation: none; }
 }
 
 /* ── Legacy fade-in for non-chat screens ─────────────────────────────────────── */
