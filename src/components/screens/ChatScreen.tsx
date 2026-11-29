@@ -654,8 +654,7 @@ export function ChatScreen() {
       const el = inputRef.current;
       if (!el) return;
       el.focus();
-      el.style.height = 'auto';
-      el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+      resizeChatComposer(el);
       const len = draft.length;
       el.setSelectionRange(len, len);
     });
@@ -1149,8 +1148,16 @@ ${built.message}` : built.message));
   const voiceActive = shouldStopVoiceDictation(voice.snapshot.phase);
   const voiceComposer = voiceComposerMode(voice.snapshot.phase);
   useLayoutEffect(() => {
-    resizeChatComposer(inputRef.current, 120, voiceComposer === 'recording');
-  }, [inputValue, voiceActive, voiceComposer]);
+    resizeChatComposer(inputRef.current, undefined, voiceComposer === 'recording');
+  }, [inputValue, voiceActive, voiceComposer, loading]);
+  // The cap follows what is visible: the keyboard opening or closing, a turned phone.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const fit = () => resizeChatComposer(inputRef.current);
+    viewport.addEventListener('resize', fit);
+    return () => viewport.removeEventListener('resize', fit);
+  }, []);
 
   // The card is a question about what to do next. Once a session is under
   // way, or once the chat is busy sending, there is no "next" left to ask
@@ -1683,7 +1690,6 @@ ${built.message}` : built.message));
                     readOnly
                     rows={1}
                     className={`chat-compose-input w-full bg-transparent outline-none resize-none font-light text-[15px] leading-relaxed ${theme.inputText}`}
-                    style={{ maxHeight: '120px' }}
                   />
                   <VoiceDictationBar
                     elapsedMs={voice.snapshot.elapsedMs}
@@ -1732,7 +1738,6 @@ ${built.message}` : built.message));
                     rows={1}
                     enterKeyHint="enter"
                     className={`chat-compose-input flex-1 bg-transparent py-2 outline-none resize-none font-light text-[15px] leading-relaxed ${theme.inputText} ${theme.inputPlaceholder}`}
-                    style={{ maxHeight: '120px' }}
                   />
                   {!sending && (
                     <button
