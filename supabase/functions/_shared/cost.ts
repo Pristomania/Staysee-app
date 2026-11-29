@@ -436,4 +436,6 @@ export const CALM_ERRORS = {
   /** The same for a paid plan: the month's messages are used up. */
   monthUsedUp: "Сообщения на этот месяц закончились. Они вернутся с началом нового периода.",
   duplicate: "Похоже, запрос уже отправляется. Подожди секунду.",
+  /** As many turns as allowed are still running (paidWork.ts). Keeps the words the app knows a busy refusal by. */
+  busy: "Предыдущее сообщение уже отправляется, я ещё отвечаю. Подожди немного.",
 } as const;

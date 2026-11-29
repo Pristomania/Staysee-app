@@ -9,6 +9,7 @@ import { resolveVerifiedChatUser } from "../_shared/authUser.ts";
 import { checkConversationAccess } from "../_shared/conversationAccess.ts";
 import { makeServiceClient } from "../_shared/cost.ts";
 import { CLOUDRU_API_KEY_ENV } from "../_shared/modelHost.ts";
+import { claimPaidWork } from "../_shared/paidWork.ts";
 import { sendProviderAlertSafely } from "../_shared/providerAlert.ts";
 import {
   CLOUDRU_REALTIME_PATH,
@@ -61,6 +62,7 @@ const deps: VoiceDeps = {
     }
     return data as VoiceAllowance;
   },
+  claim: (userId) => claimPaidWork(makeServiceClient(), userId, "voice"),
   // Read under the person's own rights: the database shows only their own messages.
   async loadReply(person, messageId) {
     const client = userClient(person.token);

@@ -1,15 +1,15 @@
 /**
  * StaySee — Backfill conversation_summary for existing conversations.
  *
- * Invoke with service role or BACKFILL_SECRET (admin/ops only).
+ * Invoke with the server key or BACKFILL_SECRET (admin/ops only), see _shared/opsAuth.ts.
  * POST { batchSize?: number, cursor?: string, dryRun?: boolean }
  *
  * Returns { processed, results, nextCursor, done }
  */
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2";
 import { makeServiceClient } from "../_shared/cost.ts";
+import { isOpsRequest } from "../_shared/opsAuth.ts";
 import { buildOpenRouterUtilityModelConfig } from "../_shared/approvedModels.ts";
 import {
   BACKFILL_CONVERSATIONS_PER_RUN,
@@ -42,67 +42,6 @@ interface RequestBody {
   force?: boolean;
 }
 
-/** Bearer token or apikey (Supabase clients send both). */
-function extractAuthToken(req: Request): string | null {
-  const auth = req.headers.get("Authorization") ?? "";
-  const bearer = auth.match(/^Bearer\s+(.+)$/i);
-  if (bearer?.[1]) return bearer[1].trim();
-
-  const apikey = req.headers.get("apikey") ?? req.headers.get("Apikey");
-  return apikey?.trim() || null;
-}
-
-function projectRef(): string | null {
-  const url = Deno.env.get("SUPABASE_URL") ?? "";
-  const match = url.match(/https:\/\/([a-z0-9]+)\.supabase\.co/i);
-  return match?.[1] ?? null;
-}
-
-/** Accept legacy JWT service_role keys (role + project ref). */
-function isServiceRoleJwt(token: string): boolean {
-  const parts = token.split(".");
-  if (parts.length !== 3) return false;
-  try {
-    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const payload = JSON.parse(atob(b64)) as { role?: string; ref?: string };
-    if (payload.role !== "service_role") return false;
-    const ref = projectRef();
-    if (ref && payload.ref && payload.ref !== ref) return false;
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function authorize(req: Request): boolean {
-  const backfillSecret = Deno.env.get("BACKFILL_SECRET")?.trim();
-  const headerSecret = req.headers.get("X-Backfill-Secret")?.trim();
-  if (backfillSecret && headerSecret && headerSecret === backfillSecret) {
-    return true;
-  }
-
-  const token = extractAuthToken(req);
-  if (!token) return false;
-
-  const serviceKey = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();
-  if (serviceKey && token === serviceKey) return true;
-
-  if (isServiceRoleJwt(token)) return true;
-
-  return false;
-}
-
-/** Prefer caller service-role token so DB writes match authorized key. */
-function makeServiceClientForRequest(req: Request) {
-  const url = Deno.env.get("SUPABASE_URL") ?? "";
-  const token = extractAuthToken(req);
-  const serverKey = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();
-  if (token && (token === serverKey || isServiceRoleJwt(token))) {
-    return createClient(url, token);
-  }
-  return makeServiceClient();
-}
-
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
@@ -115,7 +54,7 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  if (!authorize(req)) {
+  if (!isOpsRequest(req, { serviceKey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), opsSecret: Deno.env.get("BACKFILL_SECRET") })) {
     return new Response(JSON.stringify({ error: "unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -146,7 +85,7 @@ Deno.serve(async (req: Request) => {
   const dryRun = body.dryRun === true;
   const cursor = body.cursor ?? null;
 
-  const supabase = makeServiceClientForRequest(req);
+  const supabase = makeServiceClient();
 
   const model = {
     baseUrl: SUMMARY_MODEL.baseUrl,

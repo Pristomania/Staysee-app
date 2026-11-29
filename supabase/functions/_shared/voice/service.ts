@@ -6,6 +6,7 @@
  *    number (a text sent by the browser is never read aloud);
  *  - every request that reached Cloud.ru and was paid for is written down with its seconds.
  */
+import type { PaidWork } from "../paidWork.ts";
 import { CloudruVoiceError } from "./cloudruVoice.ts";
 import { DICTATION_MODEL, dictationCostUsd, SPEECH_MODEL, speechCostUsd } from "./pricing.ts";
 import { halveForSpeech, speechTextOf, splitForSpeech } from "./speechText.ts";
@@ -55,6 +56,8 @@ export interface VoiceDeps {
   switchedOn(userId: string): boolean;
   /** null when it could not be read: the voice is closed then. */
   allowance(userId: string): Promise<VoiceAllowance | null>;
+  /** One of the person's places for paid voice work that runs at the same moment (paidWork.ts). */
+  claim(userId: string): Promise<PaidWork>;
   loadReply(person: { userId: string; token: string }, messageId: string): Promise<{ content: string; conversationId: string } | "not_found" | "locked" | null>;
   transcribe(recording: Uint8Array): Promise<string>;
   speak(part: string, onAudio: (audio: Uint8Array) => void, signal: AbortSignal): Promise<void>;
@@ -98,7 +101,10 @@ async function readBody(req: Request, limit: number): Promise<Uint8Array | null>
   return bytes.length > limit ? null : bytes;
 }
 
-async function transcribe(req: Request, deps: VoiceDeps, userId: string, allowance: VoiceAllowance): Promise<Response> {
+/** Done when the cost of the request is written: until then the minutes do not show it, so its place stays taken. */
+type Turn = { written: Promise<unknown> };
+
+async function transcribe(req: Request, deps: VoiceDeps, userId: string, allowance: VoiceAllowance, turn: Turn): Promise<Response> {
   if (!allowance.allowed) return json(403, { error: allowance.reason });
   const recording = await readBody(req, MAX_UPLOAD_BYTES);
   if (recording === null) return json(413, { error: "too_long" });
@@ -116,14 +122,15 @@ async function transcribe(req: Request, deps: VoiceDeps, userId: string, allowan
     return json(502, { error: "voice_failed" });
   }
   const conversation = req.headers.get("X-Conversation-Id") ?? "";
-  deps.keepAlive(deps.writeCost({
+  turn.written = deps.writeCost({
     userId, conversationId: UUID.test(conversation) ? conversation : null, callKind: "voice_dictation", model: DICTATION_MODEL,
     costUsd: dictationCostUsd(seconds), audioSeconds: seconds, latencyMs: Date.now() - started,
-  }));
+  });
+  deps.keepAlive(turn.written);
   return json(200, { text, remainingSeconds: left === null ? null : Math.max(0, left - Math.ceil(seconds)) });
 }
 
-async function speak(req: Request, deps: VoiceDeps, person: { userId: string; token: string }, allowance: VoiceAllowance): Promise<Response> {
+async function speak(req: Request, deps: VoiceDeps, person: { userId: string; token: string }, allowance: VoiceAllowance, turn: Turn): Promise<Response> {
   if (allowance.tier !== "premium") return json(403, { error: "not_in_plan" });
   if (!allowance.allowed) return json(403, { error: allowance.reason });
   const body = await req.json().catch(() => null) as { messageId?: unknown } | null;
@@ -189,6 +196,7 @@ async function speak(req: Request, deps: VoiceDeps, person: { userId: string; to
       }
     }
   })();
+  turn.written = work;
   deps.keepAlive(work);
 
   if (!(await begun)) return json(502, { error: "voice_failed" });
@@ -222,8 +230,19 @@ export async function handleVoice(req: Request, deps: VoiceDeps): Promise<Respon
   const allowance = await deps.allowance(person.userId);
   if (!allowance) return json(503, { error: "unavailable" });
 
-  if (action === "transcribe") return transcribe(req, deps, person.userId, allowance);
-  if (action === "speak") return speak(req, deps, person, allowance);
+  if (action === "transcribe" || action === "speak") {
+    const place = allowance.unlimited ? null : await deps.claim(person.userId);
+    if (place && place.state !== "taken") return place.state === "busy" ? json(429, { error: "busy" }) : json(503, { error: "unavailable" });
+    const turn: Turn = { written: Promise.resolve() };
+    try {
+      // The minutes are read again once the place is ours: what finished a moment ago is counted.
+      const current = place ? await deps.allowance(person.userId) : allowance;
+      if (!current) return json(503, { error: "unavailable" });
+      return action === "transcribe" ? await transcribe(req, deps, person.userId, current, turn) : await speak(req, deps, person, current, turn);
+    } finally {
+      if (place?.state === "taken") deps.keepAlive(turn.written.catch(() => {}).then(place.release));
+    }
+  }
   const left = remaining(allowance);
   const premium = allowance.tier === "premium";
   return json(200, {

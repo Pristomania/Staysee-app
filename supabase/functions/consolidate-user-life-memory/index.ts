@@ -1,10 +1,11 @@
 /**
  * POST { dryRun?: boolean, userId?: string }
- * Auth: service role JWT or BACKFILL_SECRET
+ * Auth: the server key or BACKFILL_SECRET (_shared/opsAuth.ts)
  */
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { makeServiceClient } from "../_shared/cost.ts";
+import { isOpsRequest } from "../_shared/opsAuth.ts";
 import { buildOpenRouterUtilityModelConfig } from "../_shared/approvedModels.ts";
 import { consolidateAllUserLifeMemory } from "../_shared/consolidateUserLifeMemory.ts";
 import {
@@ -26,45 +27,6 @@ const MODEL = buildOpenRouterUtilityModelConfig({
   title: "StaySee Memory Consolidate",
 });
 
-function extractAuthToken(req: Request): string | null {
-  const auth = req.headers.get("Authorization") ?? "";
-  const bearer = auth.match(/^Bearer\s+(.+)$/i);
-  if (bearer?.[1]) return bearer[1].trim();
-  const apikey = req.headers.get("apikey") ?? req.headers.get("Apikey");
-  return apikey?.trim() || null;
-}
-
-function projectRef(): string | null {
-  const url = Deno.env.get("SUPABASE_URL") ?? "";
-  const match = url.match(/https:\/\/([a-z0-9]+)\.supabase\.co/i);
-  return match?.[1] ?? null;
-}
-
-function isServiceRoleJwt(token: string): boolean {
-  const parts = token.split(".");
-  if (parts.length !== 3) return false;
-  try {
-    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const payload = JSON.parse(atob(b64)) as { role?: string; ref?: string };
-    if (payload.role !== "service_role") return false;
-    const ref = projectRef();
-    if (ref && payload.ref && payload.ref !== ref) return false;
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function authorized(req: Request): boolean {
-  const secret = Deno.env.get("BACKFILL_SECRET");
-  const headerSecret = req.headers.get("X-Backfill-Secret");
-  if (secret && headerSecret === secret) return true;
-  const token = extractAuthToken(req);
-  if (token && isServiceRoleJwt(token)) return true;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  return !!(token && serviceKey && token === serviceKey);
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -75,7 +37,7 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-  if (!authorized(req)) {
+  if (!isOpsRequest(req, { serviceKey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), opsSecret: Deno.env.get("BACKFILL_SECRET") })) {
     return new Response(JSON.stringify({ error: "unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

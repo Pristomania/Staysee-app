@@ -1,13 +1,13 @@
 # Dialogue-Scope Memory Full Rollout Implementation Plan
 
-**Goal:** Graduate dialogue-scoped Memory V3 from a single-account canary (Настя's own dev account, `pristomania1987@gmail.com`) to the only memory system for all real accounts, backfill the two other real people's (her second account, her son's account) message history into it using today's already-built and already-validated tools, then retire the old AI-memory system for those two accounts and simplify the Privacy screen back to one button.
+**Goal:** Graduate dialogue-scoped Memory V3 from a single-account canary (Настя's own dev account, `(почта скрыта)`) to the only memory system for all real accounts, backfill the two other real people's (her second account, her son's account) message history into it using today's already-built and already-validated tools, then retire the old AI-memory system for those two accounts and simplify the Privacy screen back to one button.
 
-**Context this reuses, unchanged:** everything under `scripts/memory-v3-pilot/dialogue-history-backfill-*` and `lifecycle-history-backfill-*` was built and successfully run for real today (24-25.09.2026) against `pristomania1987@gmail.com`'s real history — 5 dialogues, 38 items, real money spent, real import completed. Follow `scripts/memory-v3-pilot/README-dialogue-history-backfill.md` exactly for both accounts in this plan; do not modify those tools unless you hit a real, reproducible bug (if you do, stop and report it precisely — do not patch blind).
+**Context this reuses, unchanged:** everything under `scripts/memory-v3-pilot/dialogue-history-backfill-*` and `lifecycle-history-backfill-*` was built and successfully run for real today (24-25.09.2026) against `(почта скрыта)`'s real history — 5 dialogues, 38 items, real money spent, real import completed. Follow `scripts/memory-v3-pilot/README-dialogue-history-backfill.md` exactly for both accounts in this plan; do not modify those tools unless you hit a real, reproducible bug (if you do, stop and report it precisely — do not patch blind).
 
 **Accounts involved (confirmed by Настя from the real Supabase Auth dashboard, 25.09.2026):**
-- `pristomania1987@gmail.com` — her development/test account. **Do not touch as part of this plan** — already has dialogue-scope memory, already backfilled today, leave it exactly as it is.
-- `day_and_night33@mail.ru` — her second real account. In scope: full rollout target.
-- `pisnaapisa00@gmail.com` — her son's real account. In scope: full rollout target.
+- `(почта скрыта)` — her development/test account. **Do not touch as part of this plan** — already has dialogue-scope memory, already backfilled today, leave it exactly as it is.
+- `(почта скрыта)` — her second real account. In scope: full rollout target.
+- `(почта скрыта)` — her son's real account. In scope: full rollout target.
 - All other accounts in the Auth dashboard (`soft-exit-diag-*@staysee-smoke.*`, `staysee-cleanup-smoke-*`, `staysee-deploy-smoke-*`) are automated CI/deploy smoke-test accounts, not real people. **Out of scope entirely** — do not touch, backfill, or delete anything for them.
 
 **Division of labor (non-negotiable, same as every other step today):** Cursor runs every real command, checks every real report before proceeding to the next step, and gets Настя's explicit go-ahead before the one truly irreversible action (real data deletion in Step 4). Nobody merges any PR from this plan without Настя's explicit real-time confirmation. Nobody deletes the old `user_memory` rows for an account until that account's new memory has been successfully imported AND the report has been read.
@@ -33,13 +33,13 @@ npx supabase functions deploy memory-v3-viewer
 
 Report back the exact secret value before/after (Supabase's `secrets list` only shows names, not values, by design — just confirm the `set` command succeeded) and which functions you redeployed.
 
-## Step 2 — Backfill `day_and_night33@mail.ru`
+## Step 2 — Backfill `(почта скрыта)`
 
-Follow `scripts/memory-v3-pilot/README-dialogue-history-backfill.md` exactly, using `day_and_night33@mail.ru`'s own real `STAYSEE_MEMORY_V3_BACKFILL_USER_ID` (its UID from the Auth dashboard, not `pristomania1987`'s) in `.env`. Also run the equivalent **lifecycle-scope** historical backfill (`scripts/memory-v3-pilot/lifecycle-history-backfill-*`, the older sibling tool, same README pattern under a similarly-named README if one exists, or infer the exact command shape from `lifecycle-history-backfill-cli.ts`/`-run.ts` directly since this tool predates today's dialogue-scope work) for the same account, if this account hasn't already had lifecycle-scope memory populated (check the Умная память screen for this account first, or query `memory_v3_lifecycle_shadow_items` for this user_id — if it already has real lifecycle items, skip the lifecycle backfill for this account and only do the dialogue-scope one).
+Follow `scripts/memory-v3-pilot/README-dialogue-history-backfill.md` exactly, using `(почта скрыта)`'s own real `STAYSEE_MEMORY_V3_BACKFILL_USER_ID` (its UID from the Auth dashboard, not `pristomania1987`'s) in `.env`. Also run the equivalent **lifecycle-scope** historical backfill (`scripts/memory-v3-pilot/lifecycle-history-backfill-*`, the older sibling tool, same README pattern under a similarly-named README if one exists, or infer the exact command shape from `lifecycle-history-backfill-cli.ts`/`-run.ts` directly since this tool predates today's dialogue-scope work) for the same account, if this account hasn't already had lifecycle-scope memory populated (check the Умная память screen for this account first, or query `memory_v3_lifecycle_shadow_items` for this user_id — if it already has real lifecycle items, skip the lifecycle backfill for this account and only do the dialogue-scope one).
 
 Do the free `--inspect-source` step first, then the real paid step, exactly as documented. **Stop after producing the `.txt` report and show it to Настя (or have her check it herself) before running Step 4 (approval + import) for this account.** Do not import automatically just because the paid step succeeded — this is real family data, the same human-in-the-loop checkpoint applies as it did for `pristomania1987`'s own data today.
 
-## Step 3 — Backfill `pisnaapisa00@gmail.com` (Настя's son)
+## Step 3 — Backfill `(почта скрыта)` (Настя's son)
 
 Repeat Step 2's exact process for this account's own UID. Since this is her son's account and his data, Настя should confirm with him (or review it herself if she has his consent to do so) before the import step, the same way she reviewed her own report today — flag this explicitly when you reach the report-reading checkpoint, don't assume it's fine to proceed without a real "read the report" pause for this one too.
 
@@ -47,7 +47,7 @@ Repeat Step 2's exact process for this account's own UID. Since this is her son'
 
 **Only after both Step 2 and Step 3's imports have succeeded and been confirmed correct by Настя (and, for the son's account, by him or with his knowledge):**
 
-For each of the two accounts (`day_and_night33@mail.ru`'s UID and `pisnaapisa00@gmail.com`'s UID) — not `pristomania1987`'s, not any smoke-test account — run, via the Supabase SQL editor or an equivalent one-off script using the already-existing service-role client pattern from today's tools (do not build new reusable code for this, it's a one-time cleanup for exactly two known accounts):
+For each of the two accounts (`(почта скрыта)`'s UID and `(почта скрыта)`'s UID) — not `pristomania1987`'s, not any smoke-test account — run, via the Supabase SQL editor or an equivalent one-off script using the already-existing service-role client pattern from today's tools (do not build new reusable code for this, it's a one-time cleanup for exactly two known accounts):
 
 ```sql
 DELETE FROM user_memory WHERE user_id = '<day_and_night33's UID>';

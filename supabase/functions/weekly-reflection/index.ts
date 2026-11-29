@@ -8,6 +8,7 @@ import { buildUsageLogRow, logOpenRouterUsage } from "../_shared/usageAnalytics.
 import { generateWeeklyReflectionText } from "../_shared/weeklyReflection.ts";
 import { resolveVerifiedChatUser } from "../_shared/authUser.ts";
 import { isFeatureAvailable } from "../_shared/plans.ts";
+import { claimPaidWork, type PaidWork, reflectionAllowed } from "../_shared/paidWork.ts";
 
 /** The function runtime keeps the work given to it going after the response has left. */
 declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
@@ -31,6 +32,9 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
+
+  // The place this request holds while it spends money (paidWork.ts); given back whatever happens.
+  let paidWork: Extract<PaidWork, { state: "taken" }> | null = null;
 
   try {
     const body = await req.json() as { conversationId?: string; userId?: string };
@@ -124,6 +128,16 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Every look back is paid for: one at a time, and only a few a day.
+    if (!rate.unlimited) {
+      const refuse = (status: number, error: string) =>
+        new Response(JSON.stringify({ error, text: null }), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const work = await claimPaidWork(makeServiceClient(), userId, "reflection");
+      if (work.state !== "taken") return work.state === "busy" ? refuse(429, "rate_limit") : refuse(503, "unavailable");
+      paidWork = work;
+      if (!(await reflectionAllowed(makeServiceClient(), userId, conversationId))) return refuse(429, "rate_limit");
+    }
+
     const { text, generated } = await generateWeeklyReflectionText(
       userSupabase,
       {
@@ -161,5 +175,8 @@ Deno.serve(async (req) => {
       JSON.stringify({ error: "internal", text: CALM_ERRORS.unavailable }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
+  } finally {
+    const released = paidWork?.release();
+    if (released) EdgeRuntime.waitUntil(released);
   }
 });

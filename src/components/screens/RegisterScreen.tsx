@@ -11,6 +11,7 @@ import { OFFER_META } from '../../content/legal/offer';
 import { CONSENT_META } from '../../content/legal/consent';
 import { AGE_18_META } from '../../lib/consents';
 import { ACCENT_TEXT_CLASS, AppContainer, LAYOUT_FORM_INNER_CLASS } from '../layout';
+import { PASSWORD_MIN_LENGTH, PASSWORD_TOO_SHORT } from '../../lib/passwordRules';
 
 export function RegisterScreen() {
   const { signUp } = useAuth();
@@ -49,7 +50,7 @@ export function RegisterScreen() {
       return;
     }
     if (password !== confirmPassword) { setError('Пароли не совпадают'); return; }
-    if (password.length < 6) { setError('Пароль — минимум 6 символов'); return; }
+    if (password.length < PASSWORD_MIN_LENGTH) { setError(PASSWORD_TOO_SHORT); return; }
     setLoading(true);
     try {
       // What the person agreed to: the version and the hash of the exact texts the app shows.

@@ -34,6 +34,7 @@ function setup(options: Partial<VoiceDeps> & { allowanceIs?: VoiceAllowance | nu
     authenticate: async (header) => header === "Bearer good" ? { userId: "user-1", token: "good" } : null,
     switchedOn: () => true,
     allowance: async () => allowanceIs === undefined ? PREMIUM : allowanceIs,
+    claim: async () => ({ state: "taken", release: async () => {} }),
     loadReply: async () => ({ content: "**Первое** предложение. 🌿 Второе.", conversationId: CONVERSATION }),
     transcribe: async (recording) => { transcribed.push(recording.length); return "Привет."; },
     speak: async (part, onAudio) => { spoken.push(part); onAudio(new Uint8Array(48000)); },
@@ -309,5 +310,43 @@ describe("listening", () => {
     await settled();
     assert.equal(asked, 1);
     assert.equal(costs.length, 1);
+  });
+});
+
+describe("one voice request at a time", () => {
+  it("takes a place for dictating and gives it back after the cost is written", async () => {
+    const order: string[] = [];
+    const { deps } = setup({
+      allowanceIs: { ...BASIC, used_seconds: 0 },
+      claim: async () => { order.push("taken"); return { state: "taken", release: async () => { order.push("given back"); } }; },
+      writeCost: async () => { await new Promise((resolve) => setTimeout(resolve, 5)); order.push("written"); },
+    });
+    assert.equal((await handleVoice(call("transcribe", wav(2)), deps)).status, 200);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.deepEqual(order, ["taken", "written", "given back"]);
+  });
+
+  it("gives the place back when the request is refused", async () => {
+    let released = 0;
+    const { deps, settled } = setup({ allowanceIs: BASIC, claim: async () => ({ state: "taken", release: async () => { released += 1; } }) });
+    assert.equal((await handleVoice(call("transcribe", "not a recording"), deps)).status, 400);
+    await settled();
+    assert.equal(released, 1);
+  });
+
+  it("starts nothing paid while the places are taken, or when that cannot be checked", async () => {
+    for (const [state, status] of [["busy", 429], ["unavailable", 503]] as const) {
+      const { deps, transcribed, spoken } = setup({ allowanceIs: { ...PREMIUM, unlimited: false }, claim: async () => ({ state }) });
+      assert.equal((await handleVoice(call("transcribe", wav(2)), deps)).status, status);
+      assert.equal((await handleVoice(speak(), deps)).status, status);
+      assert.equal(transcribed.length + spoken.length, 0);
+    }
+  });
+
+  it("asks no place for an account without a limit", async () => {
+    let asked = 0;
+    const { deps } = setup({ claim: async () => { asked += 1; return { state: "busy" }; } });
+    assert.equal((await handleVoice(call("transcribe", wav(2)), deps)).status, 200);
+    assert.equal(asked, 0);
   });
 });

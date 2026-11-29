@@ -1,3 +1,4 @@
+import { PASSWORD_MIN_LENGTH } from './passwordRules';
 import { ROOM_COPY } from './roomCopy';
 
 const AUTH_REQUEST_TIMEOUT_MS = 25_000;
@@ -34,7 +35,7 @@ export function mapSignUpError(message: string): string {
     return ROOM_COPY.roomExistsEmail;
   }
   if (m.includes('password') && (m.includes('weak') || m.includes('short'))) {
-    return 'Пароль слишком простой. Используйте не менее 6 символов.';
+    return `Пароль слишком простой. Используйте не менее ${PASSWORD_MIN_LENGTH} символов.`;
   }
   if (m.includes('invalid') && m.includes('email')) {
     return 'Некорректный email. Проверьте опечатки.';
