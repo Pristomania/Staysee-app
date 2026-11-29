@@ -25,7 +25,7 @@ import { ROOM_COPY } from '../../lib/roomCopy';
 import { DeleteAccountDataSection } from '../DeleteAccountDataSection';
 import { DeleteRoomSection } from '../DeleteRoomSection';
 import { AppLockSection } from '../appLock/AppLockSection';
-import { ScreenBackHeader, StickyScreenLayout, useSectionLabelClass } from '../layout';
+import { ScreenBackHeader, StickyScreenLayout } from '../layout';
 
 function CabinetRow({
   icon: Icon,
@@ -77,7 +77,6 @@ export function ProfileScreen() {
   const { theme } = useTheme();
   const { tier, plan: currentPlan, counter, loaded: planLoaded, checking, verificationError, refresh: refreshBilling } = usePlan();
   const [legalOpen, setLegalOpen] = useState(false);
-  const sectionLabel = useSectionLabelClass();
 
   const card = `rounded-xl border ${theme.surface} ${theme.border}`;
 
@@ -124,9 +123,7 @@ export function ProfileScreen() {
         </div>
       )}
 
-      <section className="mb-6">
-        <p className={sectionLabel}>Беседы</p>
-        <div className="space-y-1.5">
+      <section className="mb-6 space-y-1.5" aria-label="Разделы и настройки">
           <CabinetRow
             icon={Activity}
             title="Динамика бесед"
@@ -154,10 +151,6 @@ export function ProfileScreen() {
               navigateTo('memory', { memoryReturnScreen: 'profile' });
             }}
           />
-        </div>
-      </section>
-
-      <section className="mb-6">
         <CabinetRow
           icon={MessageCircle}
           title="Как начать беседу"
@@ -165,9 +158,7 @@ export function ProfileScreen() {
           cardClass={card}
           onClick={() => navigateTo('conversation-guide')}
         />
-      </section>
-
-      <section className="mb-6">
+        <div>
         <CabinetRow
           icon={ScrollText}
           title="Документы"
@@ -199,10 +190,10 @@ export function ProfileScreen() {
             ))}
           </div>
         )}
-      </section>
+        </div>
 
       {user && (
-        <section className="mb-6">
+        <div>
           <AppLockSection
             userId={user.id}
             cardClass={card}
@@ -211,29 +202,30 @@ export function ProfileScreen() {
               replaceNavigation('login');
             }}
           />
-        </section>
+        </div>
       )}
+      </section>
 
+      <section className="space-y-1.5" aria-label="Управление комнатой">
       <button
         type="button"
         onClick={() => void signOut()}
-        className={`${card} w-full flex items-center gap-3 px-4 py-3.5 mb-8 ${theme.surfaceHover}`}
+        className={`${card} w-full flex items-center gap-3 px-4 py-3.5 ${theme.surfaceHover}`}
       >
         <LogOut className={`w-4 h-4 ${theme.textSecondary} opacity-75`} strokeWidth={1.5} />
         <span className={`${theme.textSecondary} text-sm font-light`}>{ROOM_COPY.leaveRoom}</span>
       </button>
 
-      <section className="mb-6 w-full">
-        <ThemePicker />
-      </section>
+      <ThemePicker />
 
       {/* Two different things: the data of the account (free plan only, the account stays) and the room itself. */}
       {planLoaded && tier === 'free' && (
-        <div className="mb-3">
+        <div>
           <DeleteAccountDataSection />
         </div>
       )}
       <DeleteRoomSection cardClass={card} onDeleted={handleRoomDeleted} />
+      </section>
 
       <p className={`mt-6 ${theme.textMuted} text-[11px] font-light leading-relaxed opacity-50 text-center`}>
         Беседы принадлежат вам. Мы не читаем их в штатном режиме.
