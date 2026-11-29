@@ -45,6 +45,9 @@ services:
     container_name: staysee-selfhost-auth
     image: public.ecr.aws/supabase/gotrue:v2.197.0
     restart: unless-stopped
+    # The system journal: it stays when a service is made anew and is kept 90 days (29.11.2026).
+    logging:
+      driver: journald
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9999/health"]
       timeout: 5s
@@ -107,6 +110,9 @@ services:
     container_name: staysee-selfhost-rest
     image: public.ecr.aws/supabase/postgrest:v14.18
     restart: unless-stopped
+    # The system journal: it stays when a service is made anew and is kept 90 days (29.11.2026).
+    logging:
+      driver: journald
     depends_on:
       db:
         condition: service_healthy
@@ -135,6 +141,9 @@ services:
     # The runtime itself keeps every function worker under 256 MB (same as the cloud).
     mem_limit: ${FUNCTIONS_MEMORY_LIMIT:-1g}
     restart: unless-stopped
+    # The system journal: it stays when a service is made anew and is kept 90 days (29.11.2026).
+    logging:
+      driver: journald
     volumes:
       # Built by prepare-functions.mjs: the app functions + the router (functions-main).
       - ./functions-build:/home/deno/functions:ro
@@ -174,6 +183,9 @@ services:
     container_name: staysee-selfhost-kong
     image: kong/kong:3.9.3
     restart: unless-stopped
+    # The system journal: it stays when a service is made anew and is kept 90 days (29.11.2026).
+    logging:
+      driver: journald
     ports:
       - 127.0.0.1:${API_PORT_ON_HOST:-8100}:8000/tcp
     healthcheck:
