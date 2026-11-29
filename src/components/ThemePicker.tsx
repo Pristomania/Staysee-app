@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Palette } from 'lucide-react';
 import { useTheme, type ThemeName } from '../context/ThemeContext';
 import { THEME_PREVIEW } from '../lib/themePreviews';
@@ -11,8 +12,25 @@ const DISPLAY_LABEL: Record<ThemeName, string> = {
   mist: 'Туман',
 };
 
-export function ThemePicker() {
+export function ThemePicker({ compact = false }: { compact?: boolean }) {
   const { theme, themeName, setTheme, allThemes } = useTheme();
+
+  if (compact) {
+    return (
+      <div role="group" aria-label="Оформление" className="inline-flex items-center gap-1" style={{ '--theme-control-accent': THEME_PREVIEW[themeName].accent } as CSSProperties}>
+        <Palette className={`mr-1 h-3.5 w-3.5 ${theme.textMuted}`} strokeWidth={1.5} aria-hidden />
+        {ORDER.map((name) => (
+          <button key={name} type="button" onClick={() => setTheme(name)}
+            aria-label={allThemes[name].label} title={allThemes[name].label}
+            aria-pressed={themeName === name}
+            className="flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-control-accent)]">
+            <span aria-hidden className={`h-3.5 w-3.5 rounded-full ${themeName === name ? 'ring-1 ring-[var(--theme-control-accent)] ring-offset-2' : ''}`}
+              style={{ background: THEME_PREVIEW[name].bg, border: `1px solid ${THEME_PREVIEW[name].border}`, '--tw-ring-offset-color': THEME_PREVIEW[themeName].bg } as CSSProperties} />
+          </button>
+        ))}
+      </div>
+    );
+  }
 
   const card = `w-full rounded-xl border ${theme.surface} ${theme.border}`;
 

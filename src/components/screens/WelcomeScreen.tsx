@@ -3,6 +3,8 @@ import { useTheme } from '../../context/ThemeContext';
 import { ROOM_COPY } from '../../lib/roomCopy';
 import { AppContainer, LAYOUT_FORM_INNER_CLASS } from '../layout';
 import { PublicLegalLinks } from '../legal/PublicLegalLinks';
+import stayseeMark from '../../assets/staysee-mark-muted.png';
+import { ThemePicker } from '../ThemePicker';
 
 export function WelcomeScreen() {
   const { navigateTo } = useApp();
@@ -13,9 +15,10 @@ export function WelcomeScreen() {
     <div className={`min-h-screen ${theme.bg} flex flex-col`}>
       <AppContainer className="flex-1 flex flex-col items-center justify-center py-12 sm:py-16">
         <div className={LAYOUT_FORM_INNER_CLASS}>
-
           <div className="text-center mb-10 sm:mb-12">
-            <h1 className={`${theme.textPrimary} text-2xl font-light tracking-wide mb-2`}>
+            <img src={stayseeMark} alt="" width={860} height={1195}
+              className="mx-auto mb-3 h-32 sm:h-40 w-auto" />
+            <h1 data-theme={theme.name} className={`${theme.textPrimary} staysee-wordmark text-2xl font-light tracking-wide mb-2`}>
               StaySee AI
             </h1>
             <p className={`${taglineColor} text-xs font-light tracking-widest uppercase`}>
@@ -40,7 +43,7 @@ export function WelcomeScreen() {
               ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover}
             `}
           >
-            <span className={`${theme.btnText} font-semibold text-sm tracking-widest`}>
+            <span className={`${theme.btnText} font-normal text-sm tracking-wide`}>
               Войти
             </span>
           </button>
@@ -57,6 +60,9 @@ export function WelcomeScreen() {
             Здесь можно побыть собой.
           </p>
 
+          <div className="mt-5 flex justify-end">
+            <ThemePicker compact />
+          </div>
         </div>
         <PublicLegalLinks className={theme.textSecondary} />
       </AppContainer>
