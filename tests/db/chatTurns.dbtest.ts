@@ -49,7 +49,7 @@ describe("turns kept by the server on the real database", { skip: !process.env.S
     if (error || !data.user.email) throw new Error("password");
     const client = createClient(process.env.SUPABASE_URL as string, process.env.SUPABASE_ANON_KEY as string, { auth: { persistSession: false, autoRefreshToken: false } });
     assert.ifError((await client.auth.signInWithPassword({ email: data.user.email, password: PASSWORD })).error);
-    const again = await client.from("messages").insert({ conversation_id: conversation, sender: "ai", role: "assistant", content: "ответ", client_message_id: id }).select("id");
+    const again = await client.from("messages").insert({ conversation_id: conversation, sender: "ai", content: "ответ", client_message_id: id }).select("id");
     assert.equal(again.error?.code, "23505", "the app finds the row that is there");
     assert.equal((await client.from("messages").select("content").eq("client_message_id", id)).data?.length, 2);
     for (const name of ["begin_chat_turn", "cancel_chat_turn"]) {
