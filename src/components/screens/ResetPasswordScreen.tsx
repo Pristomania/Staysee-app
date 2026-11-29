@@ -5,6 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../lib/supabase';
 import { Eye, EyeOff, Lock } from 'lucide-react';
 import { ACCENT_TEXT_CLASS, AppContainer, LAYOUT_FORM_INNER_CLASS } from '../layout';
+import { PASSWORD_MIN_LENGTH, PASSWORD_TOO_SHORT } from '../../lib/passwordRules';
 
 export function ResetPasswordScreen() {
   const { completePasswordRecovery, abandonPasswordRecovery } = useAuth();
@@ -33,8 +34,8 @@ export function ResetPasswordScreen() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (password.length < 6) {
-      setError('Пароль — минимум 6 символов');
+    if (password.length < PASSWORD_MIN_LENGTH) {
+      setError(PASSWORD_TOO_SHORT);
       return;
     }
     if (password !== confirmPassword) {
@@ -123,7 +124,7 @@ export function ResetPasswordScreen() {
                 `}
                 placeholder="Новый пароль"
                 required
-                minLength={6}
+                minLength={PASSWORD_MIN_LENGTH}
                 autoComplete="new-password"
               />
               <button
@@ -149,7 +150,7 @@ export function ResetPasswordScreen() {
                 `}
                 placeholder="Повторите пароль"
                 required
-                minLength={6}
+                minLength={PASSWORD_MIN_LENGTH}
                 autoComplete="new-password"
               />
             </div>

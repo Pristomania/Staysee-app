@@ -16,8 +16,8 @@ describe("the limits of the plan in the chat function", () => {
   it("checks the length and the files of the month before the message is taken, and takes the file after", () => {
     assert.ok(at("messageCharsLimit(userTier, inputKind, unlimited)") < reserve);
     assert.ok(at("typedMessage.trim().length > maxChars") < at("describeImages("), "no paid work for a refused message");
-    assert.ok(at("claimFileUse(makeServiceClient(), userId, requestId, false)") < reserve);
-    assert.ok(at("claimFileUse(quotaServiceClient, userId, requestId, true)") > reserve);
+    assert.ok(at("claimFileUse(makeServiceClient(), userId, fileId, false)") < reserve);
+    assert.ok(at("claimFileUse(quotaServiceClient, userId, fileId, true)") > reserve);
   });
 
   it("counts the pictures of the month before they are described", () => {

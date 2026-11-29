@@ -15,6 +15,7 @@ import { buildContextPacket, buildContextPrompt, stampMemoryUsed } from "../_sha
 import { claimFileUse, readAttachmentAllowance } from "../_shared/attachmentAllowance.ts";
 import { trimHistoryByChars } from "../_shared/historyWindow.ts";
 import { sendSpendCeilingAlertSafely } from "../_shared/spendCeilingAlert.ts";
+import { claimOwnerReport, claimPaidWork, fileClaimId, forgetOwnerReport, type PaidWork } from "../_shared/paidWork.ts";
 import { fetchConversationCrossMemoryEnabled } from "../_shared/profilePrefs.ts";
 import {
   buildMemoryContinuityPrompt,
@@ -321,8 +322,6 @@ interface RequestBody {
   message: string;
   conversationId?: string;
   userId?: string;
-  provider?: AiProvider;
-  model?: string;
   /** Client-generated idempotency key for duplicate prevention */
   requestId?: string;
   /** Browser pause metadata — injected into system prompt only */
@@ -614,6 +613,8 @@ Deno.serve(async (req: Request) => {
 
   const startMs = Date.now();
   beginReplyPipelineTrace();
+  // The place this turn holds while it spends money (paidWork.ts); given back whatever happens.
+  let paidWork: Extract<PaidWork, { state: "taken" }> | null = null;
 
   try {
     const body: RequestBody = await req.json();
@@ -621,8 +622,6 @@ Deno.serve(async (req: Request) => {
       message: typedMessage,
       conversationId,
       userId: requestedUserId,
-      provider: reqProvider,
-      model: reqModel,
       requestId,
       timeGap,
     } = body;
@@ -652,14 +651,9 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const providerKey: AiProvider = reqProvider ?? ACTIVE_PROVIDER;
+    // The model and the host are the server's choice: nothing in the request can change them.
+    const providerKey: AiProvider = ACTIVE_PROVIDER;
     const config = PROVIDERS[providerKey];
-    if (!config) {
-      return new Response(
-        JSON.stringify({ error: `Unknown provider: ${providerKey}` }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
 
     // ── L7: IP velocity guard (spam / autoclicker) ─────────────────────────
 
@@ -746,8 +740,11 @@ Deno.serve(async (req: Request) => {
     }
 
     if (isLimitReport) {
-      // Sent once in ten minutes for a person; a failure is said, so that the person can write by e-mail instead.
-      const sent = await sendSpendCeilingAlertSafely(userId, "asked");
+      // Once in six hours for a person, kept in the database; a failure is said, so that the person can write by e-mail.
+      const reports = makeServiceClient();
+      const turn = await claimOwnerReport(reports, userId);
+      const sent = turn === "already" || (turn === "send" && await sendSpendCeilingAlertSafely(userId, "asked"));
+      if (turn === "send" && !sent) await forgetOwnerReport(reports, userId);
       return new Response(JSON.stringify({ reported: sent }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -815,6 +812,22 @@ Deno.serve(async (req: Request) => {
     // ── Length by plan, and files of the period (plans.ts, approved 28.11.2026) ─────
     // Before any paid work and before the message is taken, so a refused message costs the person nothing.
     const unlimited = rateLimitResult.unlimited === true;
+    // A person has a small number of turns running at once: the money of a turn is written down only after it is spent,
+    // so a program sending many together passed every limit.
+    if (!unlimited) {
+      const work = await claimPaidWork(makeServiceClient(), userId, "chat");
+      if (work.state === "busy") {
+        return new Response(JSON.stringify({ content: CALM_ERRORS.busy }), {
+          status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (work.state === "unavailable") {
+        return new Response(JSON.stringify({ error: "service_unavailable" }), {
+          status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      paidWork = work;
+    }
     const inputKind = normalizeInputKind(body.inputKind);
     const maxChars = messageCharsLimit(userTier, inputKind, unlimited);
     if (typeof typedMessage === "string" && typedMessage.trim().length > maxChars) {
@@ -823,8 +836,9 @@ Deno.serve(async (req: Request) => {
       });
     }
     const takesFile = inputKind === "file" && !unlimited && isFeatureAvailable(userTier, "fileAttachments");
+    const fileId = takesFile ? await fileClaimId(userId, requestId, typedMessage) : undefined;
     if (takesFile) {
-      const check = await claimFileUse(makeServiceClient(), userId, requestId, false);
+      const check = await claimFileUse(makeServiceClient(), userId, fileId, false);
       if (!check?.allowed) {
         return new Response(JSON.stringify(check
           ? { error: "files_month_limit", limit: check.filesLimit }
@@ -974,7 +988,7 @@ Deno.serve(async (req: Request) => {
     userTier = reserveResult.tier;
 
     // The message is taken, so its file is taken too.
-    if (takesFile) await claimFileUse(quotaServiceClient, userId, requestId, true);
+    if (takesFile) await claimFileUse(quotaServiceClient, userId, fileId, true);
 
     // Durable memory corrections by word patterns were removed here on 20.11.2026 (owner's rule: no decisions by words in app code).
     // The table memory_corrections never got a single row; a wrong remembered fact is the job of the memory itself (Memory V3).
@@ -1482,7 +1496,7 @@ Deno.serve(async (req: Request) => {
 
     systemPrompt = [systemPrompt, OUTPUT_TOKEN_CEILING_GUIDANCE].join("\n\n");
 
-    const modelRoute = resolveChatModel({ requestModel: reqModel });
+    const modelRoute = resolveChatModel({});
     const turnModel = modelRoute.model;
 
     const structuredTurnMode = getStructuredTurnMode();
@@ -2262,5 +2276,8 @@ Deno.serve(async (req: Request) => {
       JSON.stringify({ content: CALM_ERRORS.unavailable }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
+  } finally {
+    const released = paidWork?.release();
+    if (released) EdgeRuntime.waitUntil(released);
   }
 });

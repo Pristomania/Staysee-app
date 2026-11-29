@@ -54,6 +54,8 @@ const kept = [
   "user_usage_tiers", "message_packs", "voice_packs",
   // The count of files of the period holds no content; wiping it would give the files back.
   "file_uses", "user_consents", "ai_usage_logs", "ai_usage_log", "profiles",
+  // Counters against programs (migration 119), no content; wiping them would lift the brakes.
+  "paid_work_slots", "person_alerts", "person_write_days",
   "admin_users", "account_label_assignments",
   "robokassa_test_orders", "billing_live_orders",
 ];

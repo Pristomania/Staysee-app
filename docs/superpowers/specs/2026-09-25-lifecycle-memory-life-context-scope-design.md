@@ -14,7 +14,7 @@ This surfaced for real on 25.09.2026: today's historical backfill of two real ac
 - The shared extractor (`supabase/functions/_shared/memoryV3/prompt.ts`) — frozen, parity-tested across both scopes, not touched by this change.
 - Dialogue scope's own reconciler (`dialoguePrompt.ts`) and its `person` topic — Настя reviewed dialogue scope's own report today (relationship content tagged "Люди") and found it fine. Only lifecycle scope changes.
 - The `communication` and `preference` topics' own admission rules — Настя's complaint is specifically about `life_context` absorbing event/story content, not about how `communication`/`preference` currently work.
-- Cleaning up already-imported `life_context` data for the two accounts already backfilled today (Настя's own account, `day_and_night33@mail.ru`) — she confirmed this happens as a **separate, later step**: re-running the existing historical backfill tool for those accounts (already designed to always reprocess and replace) once this rule ships, not as part of this change itself.
+- Cleaning up already-imported `life_context` data for the two accounts already backfilled today (Настя's own account, `(почта скрыта)`) — she confirmed this happens as a **separate, later step**: re-running the existing historical backfill tool for those accounts (already designed to always reprocess and replace) once this rule ships, not as part of this change itself.
 
 ## Design
 
@@ -44,4 +44,4 @@ No other test in the codebase asserts on the natural-language meaning of `life_c
 
 ## Rollout after this ships
 
-Not part of this plan's own scope, but the agreed next step once this PR merges and deploys: re-run the already-built lifecycle historical backfill tool (`scripts/memory-v3-pilot/lifecycle-history-backfill-*`) for the accounts already backfilled today under the old rule (Настя's own account, `day_and_night33@mail.ru`), so the new, narrower rule reprocesses and replaces their existing `life_context` items. The tool already reprocesses and replaces by design (Настя's own earlier decision, 24.09.2026) — no new capability needed for this. The son's account (`pisnaapisa00@gmail.com`) backfill, currently paused, resumes under the new rule directly rather than needing a second pass.
+Not part of this plan's own scope, but the agreed next step once this PR merges and deploys: re-run the already-built lifecycle historical backfill tool (`scripts/memory-v3-pilot/lifecycle-history-backfill-*`) for the accounts already backfilled today under the old rule (Настя's own account, `(почта скрыта)`), so the new, narrower rule reprocesses and replaces their existing `life_context` items. The tool already reprocesses and replaces by design (Настя's own earlier decision, 24.09.2026) — no new capability needed for this. The son's account (`(почта скрыта)`) backfill, currently paused, resumes under the new rule directly rather than needing a second pass.
