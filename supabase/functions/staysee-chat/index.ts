@@ -15,7 +15,7 @@ import { buildContextPacket, buildContextPrompt, stampMemoryUsed } from "../_sha
 import { claimFileUse, readAttachmentAllowance } from "../_shared/attachmentAllowance.ts";
 import { trimHistoryByChars } from "../_shared/historyWindow.ts";
 import { sendSpendCeilingAlertSafely } from "../_shared/spendCeilingAlert.ts";
-import { claimOwnerReport, claimPaidWork, fileClaimId, forgetOwnerReport, type PaidWork } from "../_shared/paidWork.ts";
+import { claimOwnerReport, claimPaidWork, fileClaimId, forgetOwnerReport, type PaidWork, paidWorkStopped } from "../_shared/paidWork.ts";
 import { fetchConversationCrossMemoryEnabled } from "../_shared/profilePrefs.ts";
 import {
   buildMemoryContinuityPrompt,
@@ -814,19 +814,40 @@ Deno.serve(async (req: Request) => {
     const unlimited = rateLimitResult.unlimited === true;
     // A person has a small number of turns running at once: the money of a turn is written down only after it is spent,
     // so a program sending many together passed every limit.
-    if (!unlimited) {
-      const work = await claimPaidWork(makeServiceClient(), userId, "chat");
-      if (work.state === "busy") {
-        return new Response(JSON.stringify({ content: CALM_ERRORS.busy }), {
-          status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      if (work.state === "unavailable") {
+    const work = await claimPaidWork(makeServiceClient(), userId, "chat", { unlimited });
+    if (work.state === "busy") {
+      return new Response(JSON.stringify({ content: CALM_ERRORS.busy }), {
+        status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (work.state === "unavailable") {
+      return new Response(JSON.stringify({ error: "service_unavailable" }), {
+        status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    paidWork = work;
+    // The money question before paid work that the message check does not cover: every turn of an account without limits
+    // (its safety ceiling), and pictures, which are described before the message is taken.
+    if (unlimited || (hasImages && isFeatureAvailable(userTier, "fileAttachments"))) {
+      const stopped = await paidWorkStopped(makeServiceClient(), userId);
+      if (stopped === null) {
         return new Response(JSON.stringify({ error: "service_unavailable" }), {
           status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      paidWork = work;
+      if (stopped) {
+        EdgeRuntime.waitUntil(sendSpendCeilingAlertSafely(userId, "hit"));
+        const mapped = mapQuotaDenyResponse("cost_cap", {
+          suspended: CALM_ERRORS.suspended,
+          rateLimit: CALM_ERRORS.rateLimit,
+          freeUsedUp: CALM_ERRORS.freeUsedUp,
+          monthUsedUp: CALM_ERRORS.monthUsedUp,
+          ceiling: CALM_ERRORS.ceiling,
+        }, userTier);
+        return new Response(JSON.stringify(mapped.body), {
+          status: mapped.status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
     }
     const inputKind = normalizeInputKind(body.inputKind);
     const maxChars = messageCharsLimit(userTier, inputKind, unlimited);

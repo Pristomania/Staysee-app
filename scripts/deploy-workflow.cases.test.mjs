@@ -63,7 +63,9 @@ describe('production deployment gate', () => {
     assert.match(deploy, /StrictHostKeyChecking=yes/u);
     assert.ok(deploy.indexOf('ssh-keygen -lf') < deploy.indexOf('rsync -az'), 'the identity is checked before anything is sent');
     assert.match(deploy, /rsync -az --delete[^\n]*dist\/ [^\n]*:\/var\/www\/Staysee-app\/dist\//u);
-    assert.match(deploy, /sudo -n \/usr\/local\/bin\/staysee-apply-nginx/u);
+    assert.doesNotMatch(deploy, /sudo |staysee-apply-nginx|deploy\/nginx/u, 'the deploy key sends the site only and runs nothing as root');
+    const bootstrap = readFileSync(new URL('../deploy/ru-server/bootstrap.sh', import.meta.url), 'utf8');
+    assert.doesNotMatch(bootstrap, /NOPASSWD/u, 'a new server gives the deploy user no command as root either');
     assert.doesNotMatch(workflow, /secrets\.STAYSEE_/u, 'nothing is sent to the old server any more');
   });
 

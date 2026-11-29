@@ -11,6 +11,8 @@ export const FILE_MAX_BYTES = 5 * 1024 * 1024;
 export const PDF_MAX_PAGES = 200;
 /** A Word file whose main document unpacks to more than this is refused (read for real, not by its declared size). */
 export const DOCX_MAX_XML_BYTES = 8 * 1024 * 1024;
+/** Everything inside a Word file unpacked together: the text parts at their limit and pictures as big as the file. */
+export const DOCX_MAX_UNPACKED_BYTES = DOCX_MAX_XML_BYTES + FILE_MAX_BYTES;
 /** Reading a file gives up after this long, so a heavy file cannot leave the screen waiting for ever. */
 export const FILE_READ_DEADLINE_MS = 30_000;
 
@@ -119,17 +121,21 @@ export interface PdfJsLike {
 }
 
 /** The part of JSZip used to look inside a Word file before it is parsed. */
+export interface ZipEntryLike {
+  dir: boolean;
+  internalStream(type: 'uint8array'): {
+    on(event: 'data', callback: (chunk: Uint8Array) => void): unknown;
+    on(event: 'error', callback: (error: unknown) => void): unknown;
+    on(event: 'end', callback: () => void): unknown;
+    pause(): unknown;
+    resume(): unknown;
+  };
+}
+
 export interface ZipLike {
   loadAsync(data: ArrayBuffer): Promise<{
-    file(name: string): null | {
-      internalStream(type: 'uint8array'): {
-        on(event: 'data', callback: (chunk: Uint8Array) => void): unknown;
-        on(event: 'error', callback: (error: unknown) => void): unknown;
-        on(event: 'end', callback: () => void): unknown;
-        pause(): unknown;
-        resume(): unknown;
-      };
-    };
+    file(name: string): null | ZipEntryLike;
+    files: Record<string, ZipEntryLike>;
   }>;
 }
 
@@ -140,27 +146,33 @@ export interface FileTextLoaders {
 }
 
 /**
- * A Word file is a zip, and a tiny one can unpack into a huge document. The main document is unpacked for real,
- * counting the bytes that actually come out (not the sizes the file declares), and unpacking stops at the limit.
+ * A Word file is a zip, and a tiny one can unpack into a huge document. Its parts are unpacked for real, counting the
+ * bytes that actually come out (not the sizes the file declares), and unpacking stops at the limit. Every part counts:
+ * which of them holds the text is said by the file itself, so it may be any of them.
  */
 export async function assertDocxNotHeavy(buffer: ArrayBuffer, zipLibrary: ZipLike): Promise<void> {
   const archive = await zipLibrary.loadAsync(buffer);
-  const document = archive.file('word/document.xml');
-  if (document === null) throw new FileTextError('unreadable');
-  await new Promise<void>((resolve, reject) => {
-    let total = 0;
-    const stream = document.internalStream('uint8array');
-    stream.on('data', (chunk: Uint8Array) => {
-      total += chunk.length;
-      if (total > DOCX_MAX_XML_BYTES) {
-        stream.pause();
-        reject(new FileTextError('too_big'));
-      }
+  if (archive.file('word/document.xml') === null) throw new FileTextError('unreadable');
+  let total = 0;
+  let text = 0;
+  for (const [name, entry] of Object.entries(archive.files)) {
+    if (entry.dir) continue;
+    const picture = /\.(png|jpe?g|gif|bmp|tiff?|emf|wmf|webp)$/i.test(name);
+    await new Promise<void>((resolve, reject) => {
+      const stream = entry.internalStream('uint8array');
+      stream.on('data', (chunk: Uint8Array) => {
+        total += chunk.length;
+        if (!picture) text += chunk.length;
+        if (total > DOCX_MAX_UNPACKED_BYTES || text > DOCX_MAX_XML_BYTES) {
+          stream.pause();
+          reject(new FileTextError('too_big'));
+        }
+      });
+      stream.on('error', reject);
+      stream.on('end', () => resolve());
+      stream.resume();
     });
-    stream.on('error', reject);
-    stream.on('end', () => resolve());
-    stream.resume();
-  });
+  }
 }
 
 export async function extractDocxText(buffer: ArrayBuffer, mammoth: MammothLike): Promise<string> {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { claimOwnerReport, claimPaidWork, fileClaimId, REFLECTION_LIMITS, reflectionAllowed } from "./paidWork.ts";
+import { claimOwnerReport, claimPaidWork, fileClaimId, paidWorkStopped, REFLECTION_LIMITS, reflectionAllowed } from "./paidWork.ts";
 
 const USER = "1a2b3c4d-1111-4222-8333-444455556666";
 const SLOT = "2b3c4d5e-1111-4222-8333-444455556666";
@@ -33,7 +33,7 @@ describe("one turn at a time", () => {
   });
 
   it("says busy when the person already has as much running as is allowed", async () => {
-    assert.equal((await claimPaidWork(database({}), USER, "voice")).state, "busy");
+    assert.equal((await claimPaidWork(database({}), USER, "dictation")).state, "busy");
   });
 
   it("says unavailable, never yes, when the database does not answer", async () => {
@@ -48,6 +48,22 @@ describe("one turn at a time", () => {
     const work = await claimPaidWork(db, USER, "chat");
     assert.equal(work.state, "taken");
     if (work.state === "taken") await work.release();
+  });
+});
+
+describe("places and money", () => {
+  it("gives dictating one place, and an account without limits one more", async () => {
+    const db = database({});
+    await claimPaidWork(db, USER, "dictation");
+    await claimPaidWork(db, USER, "chat", { unlimited: true });
+    assert.deepEqual(db.calls.map(([, args]) => [args.p_kind, args.p_max]), [["dictation", 1], ["chat", 3]]);
+  });
+
+  it("asks the database whether money stops the person, and says «unknown» when it cannot", async () => {
+    assert.equal(await paidWorkStopped(database({ paid_work_stopped: { data: true } }), USER), true);
+    assert.equal(await paidWorkStopped(database({ paid_work_stopped: { data: false } }), USER), false);
+    assert.equal(await paidWorkStopped(database({ paid_work_stopped: { error: {} } }), USER), null);
+    assert.equal(await paidWorkStopped(database({}), USER), null);
   });
 });
 
@@ -98,10 +114,13 @@ describe("the weekly look back", () => {
 describe("the wiring", () => {
   const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-  it("the chat takes the slot before any paid work and gives it back", () => {
+  it("the chat takes the slot and asks about money before any paid work, and gives the slot back", () => {
     const chat = source("../staysee-chat/index.ts");
-    const claim = chat.indexOf('claimPaidWork(makeServiceClient(), userId, "chat")');
-    assert.ok(claim > 0 && claim < chat.indexOf("describeImages(") && claim < chat.indexOf("reserveAiRequest(quotaServiceClient"));
+    const claim = chat.indexOf('claimPaidWork(makeServiceClient(), userId, "chat", { unlimited })');
+    const money = chat.indexOf("paidWorkStopped(makeServiceClient(), userId)");
+    for (const at of [claim, money]) {
+      assert.ok(at > 0 && at < chat.indexOf("describeImages(") && at < chat.indexOf("reserveAiRequest(quotaServiceClient"));
+    }
     assert.ok(/finally\s*\{[^}]*paidWork\?\.release/.test(chat));
   });
 
@@ -110,9 +129,10 @@ describe("the wiring", () => {
     assert.equal(/reqModel|reqProvider/.test(chat), false);
   });
 
-  it("the voice and the weekly look back take a slot too", () => {
-    assert.ok(source("../voice/index.ts").includes('claimPaidWork(makeServiceClient(), userId, "voice")'));
+  it("the voice and the weekly look back take a slot and ask about money too", () => {
+    const voice = source("../voice/index.ts");
+    assert.ok(voice.includes("claimPaidWork(makeServiceClient(), userId, kind, { unlimited })") && voice.includes("paidWorkStopped("));
     const weekly = source("../weekly-reflection/index.ts");
-    assert.ok(weekly.includes('"reflection")') && weekly.includes("reflectionAllowed("));
+    assert.ok(weekly.includes('"reflection", {') && weekly.includes("paidWorkStopped(") && weekly.includes("reflectionAllowed("));
   });
 });

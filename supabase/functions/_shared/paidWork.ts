@@ -5,13 +5,16 @@
  * (or runs out by itself).
  */
 
-export type PaidWorkKind = "chat" | "voice" | "reflection";
+export type PaidWorkKind = "chat" | "dictation" | "speech" | "reflection";
 
 /** How much of a kind one person may have running, and after how long an unreturned place is free again. */
 const PLACES: Record<PaidWorkKind, { max: number; ttlSeconds: number }> = {
   // Two: a person may write in two conversations at once.
   chat: { max: 2, ttlSeconds: 200 },
-  voice: { max: 2, ttlSeconds: 420 },
+  // One recording at a time: its minutes are counted before the next one is let in.
+  dictation: { max: 1, ttlSeconds: 200 },
+  // Two: pressing «Слушать» on another reply while the first is stopping must not be refused.
+  speech: { max: 2, ttlSeconds: 420 },
   reflection: { max: 1, ttlSeconds: 200 },
 };
 
@@ -25,12 +28,18 @@ export type PaidWork =
   /** The database did not answer: nothing paid is started. */
   | { state: "unavailable" };
 
-export async function claimPaidWork(client: RpcClient, userId: string, kind: PaidWorkKind): Promise<PaidWork> {
+export async function claimPaidWork(
+  client: RpcClient,
+  userId: string,
+  kind: PaidWorkKind,
+  /** An account without limits has one place more of each kind. */
+  options: { unlimited?: boolean } = {},
+): Promise<PaidWork> {
   try {
     const { data, error } = await client.rpc("claim_paid_work_slot", {
       p_user_id: userId,
       p_kind: kind,
-      p_max: PLACES[kind].max,
+      p_max: PLACES[kind].max + (options.unlimited ? 1 : 0),
       p_ttl_seconds: PLACES[kind].ttlSeconds,
     });
     if (error) return { state: "unavailable" };
@@ -50,6 +59,19 @@ export async function claimPaidWork(client: RpcClient, userId: string, kind: Pai
     };
   } catch {
     return { state: "unavailable" };
+  }
+}
+
+/**
+ * Whether paid work must not start because of money (migration 120): the plan's ceiling with the bought packs, or, for an
+ * account without limits, the safety ceiling. null when it could not be asked: nothing paid is started then.
+ */
+export async function paidWorkStopped(client: RpcClient, userId: string): Promise<boolean | null> {
+  try {
+    const { data, error } = await client.rpc("paid_work_stopped", { p_user_id: userId });
+    return !error && typeof data === "boolean" ? data : null;
+  } catch {
+    return null;
   }
 }
 
