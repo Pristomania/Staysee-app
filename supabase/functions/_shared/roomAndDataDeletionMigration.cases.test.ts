@@ -62,6 +62,8 @@ const kept = [
   "reply_queue",
   // Migration 125: when the report at the end of the free messages was made, no text; goes with the conversation.
   "trial_report_runs",
+  // Migration 126: pictures given back after a failed turn, a count only; wiping it would take them again.
+  "picture_refunds",
   "admin_users", "account_label_assignments",
   "robokassa_test_orders", "billing_live_orders",
 ];

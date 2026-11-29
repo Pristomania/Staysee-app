@@ -186,6 +186,7 @@ export interface RateLimitResult {
   allowed: boolean;
   tier: UsageTier;
   reason?: string;
+  fromPack?: boolean;
 }
 
 export async function checkRateLimit(
@@ -291,6 +292,7 @@ export async function reserveAiRequest(
     allowed?: unknown;
     tier?: unknown;
     reason?: unknown;
+    from_pack?: unknown;
   };
 
   if (
@@ -306,7 +308,8 @@ export async function reserveAiRequest(
 
   if (payload.allowed === true) {
     if (payload.reason !== undefined) return failClosedLimitCheck();
-    return { allowed: true, tier, ...renewalPolicy };
+    // A message from a bought pack: a failed turn gives it back to that pack (giveBackTurn.ts).
+    return { allowed: true, tier, ...renewalPolicy, ...(payload.from_pack !== undefined ? { fromPack: payload.from_pack === true } : {}) };
   }
 
   if (payload.allowed !== false) return failClosedLimitCheck();
