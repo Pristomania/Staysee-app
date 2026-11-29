@@ -9,6 +9,8 @@ export const SERVER_CALM_ERROR_TEXTS: readonly string[] = [
   'Ты уже много работаешь со мной сегодня. Дай себе немного пространства — завтра я снова здесь.',
   'Доступ временно ограничен. Если это ошибка, напиши нам.',
   'Похоже, запрос уже отправляется. Подожди секунду.',
+  // No reply came together: the message is given back (migration 126), so it is shown as a failure, not saved as a reply.
+  'Сейчас ответ не собрался достаточно надёжно. Давай попробуем ещё раз с этого места.',
 ];
 
 /** Client-side fetch fallbacks (UI only). */

@@ -18,6 +18,7 @@ import { sendSpendCeilingAlertSafely } from "../_shared/spendCeilingAlert.ts";
 import { claimOwnerReport, claimPaidWork, fileClaimId, forgetOwnerReport, type PaidWork, paidWorkStopped } from "../_shared/paidWork.ts";
 import { askAgainWhenBusy, type ReplyPlace, replyPriority, resolveReplyPlaces, waitForReplyPlace } from "../_shared/replyQueue.ts";
 import { startTrialReportIfDue } from "../_shared/trialStart.ts";
+import { giveBackTurn, type TakenTurn } from "../_shared/giveBackTurn.ts";
 import { fetchConversationCrossMemoryEnabled } from "../_shared/profilePrefs.ts";
 import {
   buildMemoryContinuityPrompt,
@@ -622,6 +623,15 @@ Deno.serve(async (req: Request) => {
   let attachmentWork: Extract<PaidWork, { state: "taken" }> | null = null;
   // The place in the queue for replies (replyQueue.ts), held until the reply has come.
   let replyPlace: Extract<ReplyPlace, { state: "taken" }> | null = null;
+  // What this turn has taken from the person; given back if no reply comes of it (giveBackTurn.ts).
+  const taken: TakenTurn = { userId: "", fromPack: null, pictures: 0, fileRequest: null };
+  const giveBack = async () => {
+    const turn = { ...taken };
+    taken.fromPack = null;
+    taken.pictures = 0;
+    taken.fileRequest = null;
+    if (turn.userId) await giveBackTurn(makeServiceClient(), turn);
+  };
   const costsBeingWritten: Promise<unknown>[] = [];
   const writeCost = (written: Promise<unknown>) => {
     costsBeingWritten.push(written);
@@ -931,6 +941,7 @@ Deno.serve(async (req: Request) => {
       turnImages = checkedImages.images;
 
       const imageClient = makeServiceClient();
+      taken.userId = userId;
       // The picture consent is given in the app, once, before the first picture. Without it (or when it cannot
       // be read) the pictures are refused, never assumed.
       try {
@@ -995,8 +1006,10 @@ Deno.serve(async (req: Request) => {
           callKind: IMAGE_CALL_KIND,
         })));
       }
+      taken.pictures = usages.length;
       if (!described.descriptions) {
         console.warn(`[staysee-chat] image description failed: ${failureCodes.join(",")}`);
+        await giveBack();
         return unprocessable("image_unreadable", { reasons: failureCodes });
       }
       message = appendPhotoBlocks(typedMessage, described.descriptions.map((entry) => entry.description));
@@ -1042,6 +1055,8 @@ Deno.serve(async (req: Request) => {
 
     // The atomic guard may have settled expiry after the preliminary check.
     userTier = reserveResult.tier;
+    taken.userId = userId;
+    taken.fromPack = reserveResult.fromPack === true;
 
     // The last free message was just taken: the look back over the conversation starts now (migration 125), while the
     // reply is being made, so that it is there before the person leaves. The database says whether it is due.
@@ -1052,7 +1067,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // The message is taken, so its file is taken too.
-    if (takesFile) await claimFileUse(quotaServiceClient, userId, fileId, true);
+    if (takesFile && (await claimFileUse(quotaServiceClient, userId, fileId, true))?.allowed) taken.fileRequest = fileId ?? null;
 
     // Durable memory corrections by word patterns were removed here on 20.11.2026 (owner's rule: no decisions by words in app code).
     // The table memory_corrections never got a single row; a wrong remembered fact is the job of the memory itself (Memory V3).
@@ -2326,6 +2341,10 @@ Deno.serve(async (req: Request) => {
       console.log("[staysee-chat] client disconnected — skip memory, summary");
     }
 
+    // No reply came of this turn: it is given back before the answer, so that the app reads the true count.
+    const delivered = !!result.content?.trim() && result.content !== CALM_ERRORS.unavailable && result.content !== CALM_ERRORS.replyNotRecovered;
+    if (!delivered) await giveBack();
+
     return new Response(
       JSON.stringify({
         content: result.content,
@@ -2338,6 +2357,7 @@ Deno.serve(async (req: Request) => {
     );
   } catch (err) {
     console.error("[staysee-chat] unexpected error:", err);
+    await giveBack();
     return new Response(
       JSON.stringify({ content: CALM_ERRORS.unavailable }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
