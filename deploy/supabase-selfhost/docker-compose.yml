@@ -65,6 +65,11 @@ services:
       GOTRUE_URI_ALLOW_LIST: ${ADDITIONAL_REDIRECT_URLS:-}
       GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGNUP:-false}
 
+      # Brakes against guessing (29.11.2026). Without a header named here the sign-in service limits nothing at all. The
+      # web server in front writes this header itself (only the visitor's real address), so it cannot be made up.
+      GOTRUE_RATE_LIMIT_HEADER: X-Forwarded-For
+      GOTRUE_PASSWORD_MIN_LENGTH: "8"
+
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
@@ -155,7 +160,7 @@ services:
       SUPABASE_DB_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
       VERIFY_JWT: "true"
       # The functions that check their own secret or a webhook signature (supabase/config.toml: verify_jwt = false).
-      FUNCTIONS_OPEN_NAMES: memory-health-check,purge-scheduled-rooms,backfill-conversation-summaries,auth-email
+      FUNCTIONS_OPEN_NAMES: memory-health-check,purge-scheduled-rooms,auth-email
     command:
       [
         "start",
