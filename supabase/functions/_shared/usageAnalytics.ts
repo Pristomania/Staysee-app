@@ -56,6 +56,7 @@ export type UsageCallKind =
   | "recall_rerank"
   // The weekly reflection under «Динамика».
   | "weekly_reflection"
+  | "month_summary"
   | "structured_turn_shadow";
 
 export type UsageCostCategory = "automatic" | "technical";

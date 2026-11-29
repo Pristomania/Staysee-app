@@ -42,9 +42,9 @@ describe("the private route for model requests", () => {
     // The long-message summary sends the request that longMessages.ts builds, and that one carries it (checked below).
     // The small model that reads a message before the search in the past is asked of Cloud.ru only (checked below): there is no OpenRouter route to carry.
     // The route of the pictures and of the short versions goes to Cloud.ru; a reserve, if set up, gets the very request its caller built (checked below).
-    // The weekly reflection is asked of Cloud.ru only (noForeignHosts.cases.test.ts).
+    // The weekly reflection and the month summary are asked of Cloud.ru only (noForeignHosts.cases.test.ts).
     assert.deepEqual(
-      without.filter((path) => path !== "_shared/longMessageSummarizer.ts" && path !== "_shared/recallGate.ts" && path !== "_shared/memoryV3/modelRoute.ts" && path !== "_shared/cloudruFirstRoute.ts" && path !== "_shared/weeklyReflection.ts"),
+      without.filter((path) => path !== "_shared/longMessageSummarizer.ts" && path !== "_shared/recallGate.ts" && path !== "_shared/memoryV3/modelRoute.ts" && path !== "_shared/cloudruFirstRoute.ts" && path !== "_shared/weeklyReflection.ts" && path !== "month-summary/index.ts"),
       [],
       "these files send a request without the private route",
     );

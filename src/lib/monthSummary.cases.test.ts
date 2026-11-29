@@ -1,0 +1,53 @@
+/**
+ * «Итоги месяца» on the screen: what the server's answer means, what the person is told, how the text is shown and that
+ * it is in the file taken before a deletion.
+ * Run: npx tsx src/lib/monthSummary.cases.test.ts
+ */
+import { conversationsFileText, parseConversationExport } from './conversationDownload';
+import { monthNote, parseMonthAnswer, summaryBlocks } from './monthSummaryView';
+
+// No Node types in the app's check: the two helpers these cases need.
+function assert(condition: unknown, message = 'assertion failed'): asserts condition {
+  if (!condition) throw new Error(message);
+}
+function same(actual: unknown, expected: unknown, message = ''): void {
+  assert(JSON.stringify(actual) === JSON.stringify(expected), `${message} got ${JSON.stringify(actual)}, wanted ${JSON.stringify(expected)}`);
+}
+
+same(parseMonthAnswer(200, { state: 'available' }), { state: 'available' });
+same(parseMonthAnswer(202, { state: 'running' }), { state: 'running' });
+same(parseMonthAnswer(200, { state: 'wait', nextAt: '2026-12-30T10:00:00Z' }), { state: 'wait', nextAt: '2026-12-30T10:00:00Z' });
+same(parseMonthAnswer(200, { state: 'too_little', needed: 10 }), { state: 'too_little', needed: 10 });
+for (const [status, body] of [[429, { error: 'rate_limit' }], [403, { error: 'not_in_plan' }], [503, { error: 'unavailable' }], [200, {}], [200, { state: 'claimed' }], [200, { state: 'wait' }], [200, null]] as const) {
+  same(parseMonthAnswer(status, body), { state: 'refused' }, `${status} ${JSON.stringify(body)}`);
+}
+
+const button = (answer: Parameters<typeof monthNote>[0]) => monthNote(answer, 'Europe/Moscow');
+same(button({ state: 'available' }), { canStart: true, text: null });
+same(button({ state: 'running' }).canStart, false);
+assert(/экран можно закрыть/.test(button({ state: 'running' }).text ?? ''));
+same(button({ state: 'wait', nextAt: '2026-12-30T22:30:00Z' }), { canStart: false, text: 'Следующие итоги можно сделать с 31 декабря.' });
+assert(/хотя бы 10 ваших сообщений/.test(button({ state: 'too_little', needed: 10 }).text ?? ''));
+same(button({ state: 'failed' }), { canStart: true, text: 'Не получилось сделать итоги. Попробуйте ещё раз.' });
+same(button({ state: 'too_many' }), { canStart: false, text: 'Сегодня сделать итоги больше не получится. Попробуйте завтра.' });
+same(button({ state: 'refused' }), { canStart: true, text: 'Сейчас не получается. Попробуйте позже.' });
+
+same(summaryBlocks('## Коротко о месяце\n\nБыл **плотный** месяц.\n- Работа: «взяла смену» 02.11\n* Сон\n'), [
+  { kind: 'heading', parts: [{ text: 'Коротко о месяце', bold: false }] },
+  { kind: 'text', parts: [{ text: 'Был ', bold: false }, { text: 'плотный', bold: true }, { text: ' месяц.', bold: false }] },
+  { kind: 'item', parts: [{ text: 'Работа: «взяла смену» 02.11', bold: false }] },
+  { kind: 'item', parts: [{ text: 'Сон', bold: false }] },
+]);
+same(summaryBlocks('### Подзаголовок')[0].kind, 'heading');
+
+const taken = { title: 'Работа', messages: [], facts: [], sharedFacts: [] };
+const withSummary = parseConversationExport({ ...taken, monthSummaries: [{ content: '## Коротко о месяце\nтекст', createdAt: '2026-11-30T10:00:00Z' }] });
+assert(withSummary);
+const file = conversationsFileText([withSummary], { now: new Date('2026-12-01T10:00:00Z'), timeZone: 'Europe/Moscow' });
+assert(file.includes('──── Итоги месяца, 30.11.2026'), file);
+assert(file.includes('Коротко о месяце\r\nтекст') && !file.includes('##'), 'without the marks of headings');
+const withNone = parseConversationExport(taken);
+assert(withNone && !conversationsFileText([withNone]).includes('Итоги месяца'));
+same(parseConversationExport({ ...taken, monthSummaries: [{ content: 1 }] }), null, 'a broken answer is not a file');
+
+console.log('monthSummary.cases.test.ts OK');
