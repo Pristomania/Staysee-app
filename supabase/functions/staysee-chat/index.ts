@@ -506,8 +506,9 @@ async function callModel(
     }
 
     if (!res.ok) {
-      const errBody = await res.text().catch(() => "");
-      console.error(`[staysee-chat] ${provider} HTTP ${res.status}: ${errBody.slice(0, 300)}`);
+      // The status only: the body of a refusal may repeat the words that were sent, and journals are kept for 90 days.
+      await res.body?.cancel().catch(() => {});
+      console.error(`[staysee-chat] ${provider} HTTP ${res.status}`);
       // No money left or the key is refused: the founder is told in Telegram (once in half an hour), the next model answers.
       if (provider === "cloudru" && (res.status === 402 || res.status === 401 || res.status === 403)) {
         await sendProviderAlertSafely(res.status === 402 ? "balance_empty" : "key_rejected");
@@ -527,7 +528,7 @@ async function callModel(
       return null;
     }
     if (!content) {
-      console.error(`[staysee-chat] ${provider} empty content, raw:`, JSON.stringify(data).slice(0, 200));
+      console.error(`[staysee-chat] ${provider} empty content, finish=${finishReason ?? "unknown"}`);
       return null;
     }
     if (isReplyPipelineTraceEnabled()) {
