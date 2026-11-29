@@ -78,7 +78,7 @@ export function MonthSummarySection({ userId, conversationId, cardClass, deps }:
           Разбор последних 30 дней этой беседы: что было важным, что менялось и что повторялось, с вашими словами дословно.
         </p>
         {note?.text && <p role="status" className={`${theme.textSecondary} mb-3 text-xs font-light leading-relaxed`}>{note.text}</p>}
-        <button
+        <button data-usage-id="MonthSummarySection.button.1"
           type="button"
           disabled={!note?.canStart || sending}
           onClick={() => void start()}
@@ -89,7 +89,7 @@ export function MonthSummarySection({ userId, conversationId, cardClass, deps }:
       </section>
       {entries.map((entry) => (
         <section key={entry.id} data-month-entry className={`${cardClass} px-4 py-3`}>
-          <button type="button" aria-expanded={open === entry.id} onClick={() => setOpenId(open === entry.id ? null : entry.id)} className="flex w-full items-center justify-between gap-3 text-left">
+          <button data-usage-id="MonthSummarySection.button.2" type="button" aria-expanded={open === entry.id} onClick={() => setOpenId(open === entry.id ? null : entry.id)} className="flex w-full items-center justify-between gap-3 text-left">
             <span className={`${theme.textPrimary} text-sm font-light`}>Итоги от {dateOf(entry.created_at)}</span>
             <ChevronDown className={`h-4 w-4 shrink-0 ${theme.textMuted} transition-transform ${open === entry.id ? 'rotate-180' : ''}`} strokeWidth={1.5} />
           </button>

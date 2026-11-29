@@ -44,7 +44,7 @@ export function LockedMemoryPanel({ cardBase, onMemoryDeleted }: { cardBase: str
           {/* The button stands right at the switch it explains. */}
           <div className="mt-3 flex items-center justify-between gap-3 pl-7">
             <LockedBadge onClick={openPaywall} />
-            <button
+            <button data-usage-id="LockedPanels.button.1"
               type="button"
               role="switch"
               aria-checked={false}

@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {ProductUsageScreenView} from './ProductUsageScreenView';
 import type {ConversationAccess} from '../lib/conversationAccess';
 import {accessGateKey,accessGrants,forgetAccessYes,gateView,isAccessRemembered,rememberAccessYes,shouldApplyAccessResult} from '../lib/accessGate';
 export function ConversationAccessGate({identityKey,verified,planFailed=false,conversationId,requirePaid,readAccess,onInvalidate,onBack,onPlans,onRetryPlan,children}:{
@@ -52,11 +53,12 @@ export function ConversationAccessGate({identityKey,verified,planFailed=false,co
   setState(null);setRetry(v=>v+1);
  };
  // Only the "checking" page is delayed (a fast check is never seen); a locked room or a failed check is shown at once.
- return <div className={`min-h-screen bg-[#111e19] text-[#e5e4da] flex items-center justify-center p-6${view==='checking'?' gate-delayed':''}`}><section className="max-w-sm space-y-4 text-center" aria-live="polite">
+ return <div data-usage-screen="access-gate" className={`min-h-screen bg-[#111e19] text-[#e5e4da] flex items-center justify-center p-6${view==='checking'?' gate-delayed':''}`}><section className="max-w-sm space-y-4 text-center" aria-live="polite">
+  {(denied||failed||slow)&&<ProductUsageScreenView screen="access-gate"/>}
   <p>{denied?'Ваши данные сохранены. Беседа будет доступна после оплаты.':failed?'Не удалось проверить доступ. Проверьте интернет и попробуйте снова.':'Проверяем доступ…'}</p>
   {view==='checking'&&slow&&<p className="text-sm opacity-80">Проверка идёт дольше обычного.</p>}
-  {denied&&<button type="button" className="underline block mx-auto p-2" onClick={onPlans}>Посмотреть тарифы</button>}
-  {(failed||(view==='checking'&&slow))&&<button type="button" className="underline block mx-auto p-2" onClick={retryCheck}>Повторить проверку</button>}
-  <button type="button" className="underline p-2" onClick={onBack}>К беседам</button>
+  {denied&&<button data-usage-id="ConversationAccessGate.button.1" type="button" className="underline block mx-auto p-2" onClick={onPlans}>Посмотреть тарифы</button>}
+  {(failed||(view==='checking'&&slow))&&<button data-usage-id="ConversationAccessGate.button.2" type="button" className="underline block mx-auto p-2" onClick={retryCheck}>Повторить проверку</button>}
+  <button data-usage-id="ConversationAccessGate.button.3" type="button" className="underline p-2" onClick={onBack}>К беседам</button>
  </section></div>;
 }

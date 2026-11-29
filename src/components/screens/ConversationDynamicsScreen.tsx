@@ -79,7 +79,7 @@ function CollapsibleBlock({
 }) {
   return (
     <div className="space-y-0">
-      <button
+      <button data-usage-id="ConversationDynamicsScreen.button.1"
         type="button"
         onClick={onToggle}
         aria-expanded={open}
@@ -228,7 +228,7 @@ function WeeklyEntryCard({
 
   return (
     <div className={`${cardClass} ${busy ? 'opacity-60' : ''}`}>
-      <button
+      <button data-usage-id="ConversationDynamicsScreen.button.2"
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left"
@@ -252,7 +252,7 @@ function WeeklyEntryCard({
                 className={`flex-1 rounded-lg border px-3 py-2 text-sm font-light resize-none ${theme.border} ${theme.surface} ${theme.textPrimary} bg-transparent leading-relaxed`}
               />
               <div className="flex flex-col gap-1 shrink-0">
-                <button
+                <button data-usage-id="ConversationDynamicsScreen.button.3"
                   type="button"
                   onClick={() => {
                     onSave(draft);
@@ -262,7 +262,7 @@ function WeeklyEntryCard({
                 >
                   <Check className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
                 </button>
-                <button
+                <button data-usage-id="ConversationDynamicsScreen.button.4"
                   type="button"
                   onClick={() => {
                     setDraft(entry.content);
@@ -279,7 +279,7 @@ function WeeklyEntryCard({
               <p className={`flex-1 ${theme.textSecondary} text-[13px] font-light leading-[1.65] whitespace-pre-wrap`}>
                 {entry.content}
               </p>
-              <button
+              <button data-usage-id="ConversationDynamicsScreen.button.5"
                 type="button"
                 onClick={() => setEditing(true)}
                 className={`shrink-0 p-1.5 rounded-lg opacity-60 hover:opacity-100 ${theme.surfaceHover}`}
@@ -612,7 +612,7 @@ export function ConversationDynamicsScreen() {
                 {formatNextAvailable(cooldown.nextAvailableAt)}
               </p>
             )}
-            <button
+            <button data-usage-id="ConversationDynamicsScreen.button.6"
               type="button"
               disabled={weeklyDisabled}
               onClick={() => void handleWeekly()}

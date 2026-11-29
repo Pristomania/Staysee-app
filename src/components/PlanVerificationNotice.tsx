@@ -10,7 +10,7 @@ export function PlanVerificationNotice({failed,onRetry}:{failed:boolean;onRetry:
   <section className="max-w-sm space-y-4 text-center" role="status" aria-live="polite">
    <p>{failed?'Не удалось проверить доступ. Проверьте интернет и попробуйте снова.':'Проверяем доступ…'}</p>
    {!failed&&slow&&<p className="text-sm opacity-80">Проверка идёт дольше обычного.</p>}
-   {(failed||slow)&&<button type="button" className="underline p-2" onClick={onRetry}>Повторить проверку</button>}
+   {(failed||slow)&&<button data-usage-id="PlanVerificationNotice.button.1" type="button" className="underline p-2" onClick={onRetry}>Повторить проверку</button>}
   </section>
  </div>;
 }

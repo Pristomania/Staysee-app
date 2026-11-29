@@ -37,7 +37,7 @@ export function ConversationScopePicker({
 
   return (
     <div className="relative">
-      <button
+      <button data-usage-id="ConversationScopePicker.button.1"
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={`${card} flex items-center gap-3 px-4 py-3 text-left ${theme.surfaceHover} transition-colors`}
@@ -71,7 +71,7 @@ export function ConversationScopePicker({
             const isActive = c.id === selectedId;
             return (
               <li key={c.id}>
-                <button
+                <button data-usage-id="ConversationScopePicker.button.2"
                   type="button"
                   role="option"
                   aria-selected={isActive}

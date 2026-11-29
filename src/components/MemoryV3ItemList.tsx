@@ -78,7 +78,7 @@ export function MemoryV3ItemList({
                   <li key={item.memoryKey} className={`${cardBase} px-4 py-3 flex items-center justify-between gap-2`}>
                     <div className="flex-1 min-w-0">
                       {isSensitive && !isRevealed ? (
-                        <button
+                        <button data-usage-id="MemoryV3ItemList.button.1"
                           type="button"
                           onClick={() => setRevealed((prev) => new Set(prev).add(item.memoryKey))}
                           className={`${theme.textMuted} text-sm font-light text-left`}
@@ -102,7 +102,7 @@ export function MemoryV3ItemList({
               })}
             </ul>
             {hiddenCount > 0 && (
-              <button
+              <button data-usage-id="MemoryV3ItemList.button.2"
                 type="button"
                 onClick={() => setExpandedGroups((prev) => new Set(prev).add(key))}
                 className={`${theme.textMuted} text-xs font-light px-1`}

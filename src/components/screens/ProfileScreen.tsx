@@ -27,6 +27,10 @@ import { DeleteRoomSection } from '../DeleteRoomSection';
 import { AppLockSection } from '../appLock/AppLockSection';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
 
+const CABINET_USAGE: Record<string, string> = { 'Динамика бесед': 'dynamics', 'Записки': 'notes', 'Память бесед': 'memory',
+  'Как начать беседу': 'guide', 'Документы': 'documents', 'Публичная оферта': 'terms', 'Конфиденциальность': 'privacy',
+  'Политика обработки данных': 'policy', 'Согласие на обработку данных': 'consent', 'Дисклеймер': 'disclaimer' };
+
 function CabinetRow({
   icon: Icon,
   title,
@@ -45,7 +49,7 @@ function CabinetRow({
   trailing?: 'expand' | 'navigate';
 }) {
   return (
-    <button
+    <button data-usage-id="ProfileScreen.button.1" data-usage-variant={CABINET_USAGE[title]}
       type="button"
       onClick={onClick}
       className={`${cardClass} w-full flex items-center gap-3 px-4 py-3 text-left ${theme.surfaceHover} transition-colors`}
@@ -108,7 +112,7 @@ export function ProfileScreen() {
             <p className={`flex-1 ${theme.textSecondary} text-sm font-light`}>
               {currentPlan.label} · {counterLine(counter)}
             </p>
-            <button
+            <button data-usage-id="ProfileScreen.button.2"
               type="button"
               onClick={() => navigateTo('tariffs')}
               className={`shrink-0 text-xs font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}
@@ -207,7 +211,7 @@ export function ProfileScreen() {
       </section>
 
       <section className="space-y-1.5" aria-label="Управление комнатой">
-      <button
+      <button data-usage-id="ProfileScreen.button.3"
         type="button"
         onClick={() => void signOut()}
         className={`${card} w-full flex items-center gap-3 px-4 py-3.5 ${theme.surfaceHover}`}

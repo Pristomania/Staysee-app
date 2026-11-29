@@ -1375,7 +1375,7 @@ ${built.message}` : built.message));
           style={{ background: `linear-gradient(to bottom, ${theme.bgHex}fa, ${theme.bgHex}b8)` }}
         />
         <div className={`relative pt-6 pb-3 flex items-center gap-3 ${LAYOUT_CONTAINER_CLASS}`}>
-          <button
+          <button data-usage-id="ChatScreen.button.1"
             onClick={() => navigateBack()}
             className={`${theme.textSecondary} transition-opacity duration-200 opacity-80 hover:opacity-100 text-xl leading-none w-8 h-8 flex items-center justify-center shrink-0`}
           >
@@ -1384,7 +1384,7 @@ ${built.message}` : built.message));
           <span className={`${theme.textSecondary} text-xs font-light tracking-[0.12em] truncate opacity-85 flex-1 min-w-0`}>
             {roomTitle}
           </span>
-          <button
+          <button data-usage-id="ChatScreen.button.2"
             type="button"
             onClick={() => (searchOpen ? closeSearch() : openSearch())}
             className={`shrink-0 p-2 rounded-lg transition-opacity duration-300 ${
@@ -1395,7 +1395,7 @@ ${built.message}` : built.message));
           >
             <Search className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
           </button>
-          <button
+          <button data-usage-id="ChatScreen.button.3"
             type="button"
             onClick={() => leaveChatFor('memory')}
             className={`shrink-0 p-2 rounded-lg transition-opacity duration-300 opacity-70 hover:opacity-100 ${theme.surfaceHover}`}
@@ -1409,7 +1409,7 @@ ${built.message}` : built.message));
               strokeWidth={1.5}
             />
           </button>
-          <button
+          <button data-usage-id="ChatScreen.button.4"
             type="button"
             onClick={() => leaveChatFor('conversation-dynamics')}
             disabled={!currentConversation?.id}
@@ -1419,7 +1419,7 @@ ${built.message}` : built.message));
           >
             <Activity className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
           </button>
-          <button
+          <button data-usage-id="ChatScreen.button.5"
             type="button"
             onClick={() => {
               if (captureNudge?.kind === 'notes') {
@@ -1472,7 +1472,7 @@ ${built.message}` : built.message));
               )}
               {matchCount > 1 && (
                 <>
-                  <button
+                  <button data-usage-id="ChatScreen.button.6"
                     type="button"
                     onClick={goToPrevMatch}
                     className={`shrink-0 p-1 rounded ${theme.surfaceHover}`}
@@ -1480,7 +1480,7 @@ ${built.message}` : built.message));
                   >
                     <ChevronUp className={`w-3.5 h-3.5 ${theme.textSecondary}`} strokeWidth={1.5} />
                   </button>
-                  <button
+                  <button data-usage-id="ChatScreen.button.7"
                     type="button"
                     onClick={goToNextMatch}
                     className={`shrink-0 p-1 rounded ${theme.surfaceHover}`}
@@ -1490,7 +1490,7 @@ ${built.message}` : built.message));
                   </button>
                 </>
               )}
-              <button
+              <button data-usage-id="ChatScreen.button.8"
                 type="button"
                 onClick={closeSearch}
                 className={`shrink-0 p-1 rounded ${theme.textMuted} opacity-70 hover:opacity-100`}
@@ -1633,7 +1633,7 @@ ${built.message}` : built.message));
                   <p className={`${theme.textSecondary} text-xs font-light leading-relaxed`}>
                     Не отправляйте в чат данные банковских карт, паспортов, пароли и коды доступа.
                   </p>
-                  <button
+                  <button data-usage-id="ChatScreen.button.9"
                     type="button"
                     onClick={handleAcceptPrivacyNotice}
                     className={`mt-2.5 px-3 py-1.5 rounded-lg border text-xs font-light transition-all duration-200 ${theme.border} ${theme.surfaceHover} ${theme.textSecondary} hover:opacity-90`}
@@ -1655,13 +1655,13 @@ ${built.message}` : built.message));
                   <p className={`${theme.textMuted} text-xs font-light tracking-wide`}>
                     Выберите, с чего начать
                   </p>
-                  <button onClick={() => setGuidedOpen(false)} className={`${theme.textMuted}`}>
+                  <button data-usage-id="ChatScreen.button.10" onClick={() => setGuidedOpen(false)} className={`${theme.textMuted}`}>
                     <X className="w-3.5 h-3.5" strokeWidth={1.5} />
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {GUIDED_CATEGORIES.map((cat) => (
-                    <button
+                    <button data-usage-id="ChatScreen.button.11"
                       key={cat.label}
                       onClick={() => insertGuidedPhrase(cat.phrase)}
                       className={`text-left px-3 py-2.5 rounded-lg border transition-all duration-150 ${theme.border} ${theme.surfaceHover} active:scale-[0.98]`}
@@ -1678,7 +1678,7 @@ ${built.message}` : built.message));
             {/* "Don't know where to start" hint */}
             {isEmptyConversation && !guidedOpen && !inputValue && !showPrivacyNotice && (
               <div className="flex justify-center mb-3">
-                <button
+                <button data-usage-id="ChatScreen.button.12"
                   type="button"
                   onClick={() => setGuidedOpen(true)}
                   className={`
@@ -1760,7 +1760,7 @@ ${built.message}` : built.message));
                 {attachedImages.map((image) => (
                   <div key={image.id} className={`relative h-16 w-16 overflow-hidden rounded-lg border ${theme.border}`}>
                     <img src={image.previewUrl} alt="Прикреплённая картинка" className="h-full w-full object-cover" />
-                    <button
+                    <button data-usage-id="ChatScreen.button.13"
                       type="button"
                       onClick={() => removeImage(image.id)}
                       aria-label="Убрать картинку"
@@ -1823,7 +1823,7 @@ ${built.message}` : built.message));
                         className="hidden"
                         onChange={handleFilePicked}
                       />
-                      <button
+                      <button data-usage-id="ChatScreen.button.14"
                         type="button"
                         onClick={() => (has('fileAttachments') ? fileInputRef.current?.click() : openPaywall())}
                         disabled={fileReading || imagePreparing}
@@ -1851,7 +1851,7 @@ ${built.message}` : built.message));
                     className={`chat-compose-input flex-1 bg-transparent py-2 outline-none resize-none font-light text-[15px] leading-relaxed ${theme.inputText} ${theme.inputPlaceholder}`}
                   />
                   {!sending && (
-                    <button
+                    <button data-usage-id="ChatScreen.button.15"
                       type="button"
                       onClick={() => (has('voiceInput') ? handleVoicePress() : openPaywall())}
                       disabled={fileReading || imagePreparing || voiceConsentOpen || !canStartVoiceDictation({
@@ -1882,6 +1882,7 @@ ${built.message}` : built.message));
                       aria-label="Отправить"
                       aria-disabled="true"
                       data-closed-send
+                      data-usage-id="ChatScreen.button.17"
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg opacity-40 ${theme.surface}`}
                     >
                       <span className="relative">
@@ -1893,6 +1894,7 @@ ${built.message}` : built.message));
                     <button
                       type="button"
                       onClick={handleStop}
+                      data-usage-id="ChatScreen.button.16"
                       aria-label="Остановить ответ"
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-all duration-200 border border-[#c9a96e]/25 bg-[#c9a96e]/8 hover:bg-[#c9a96e]/14`}
                     >
@@ -1908,12 +1910,13 @@ ${built.message}` : built.message));
                       disabled
                       aria-label="Стейси отвечает"
                       data-waiting
+                      data-usage-id="ChatScreen.button.17"
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${theme.surface}`}
                     >
                       <span className={`h-3.5 w-3.5 animate-spin rounded-full border ${theme.spinnerBorder} ${theme.spinnerTop}`} />
                     </button>
                   ) : (
-                    <button
+                    <button data-usage-id="ChatScreen.button.17"
                       type="button"
                       onClick={() => void handleSend()}
                       disabled={(!inputValue.trim() && attachedImages.length === 0) || lengthState.tooLong || fileReading || imagePreparing}
@@ -2172,7 +2175,7 @@ function CaptureNudgePanel({
           )}
         </div>
 
-        <button
+        <button data-usage-id="ChatScreen.button.18"
           type="button"
           onClick={onDismiss}
           aria-label={CAPTURE_NUDGE_COPY.dismissAria}
@@ -2184,7 +2187,7 @@ function CaptureNudgePanel({
 
       <div className="flex items-center gap-2 mt-3 pl-11">
         {isMemory ? (
-          <button
+          <button data-usage-id="ChatScreen.button.19"
             type="button"
             onClick={onOpenMemory}
             className={`text-xs font-light px-3 py-1.5 rounded-lg border ${theme.border} ${theme.surface} ${theme.textSecondary} hover:opacity-100 opacity-90`}
@@ -2192,7 +2195,7 @@ function CaptureNudgePanel({
             {CAPTURE_NUDGE_COPY.memoryOpen}
           </button>
         ) : (
-          <button
+          <button data-usage-id="ChatScreen.button.20"
             type="button"
             onClick={() => onOpenNotes(nudge.snippet)}
             className={`text-xs font-light px-4 py-2 rounded-lg border border-[#c9a96e]/40 bg-[#c9a96e]/25 ${theme.btnText} hover:bg-[#c9a96e]/35 transition-colors`}
@@ -2200,7 +2203,7 @@ function CaptureNudgePanel({
             {CAPTURE_NUDGE_COPY.notesAction}
           </button>
         )}
-        <button
+        <button data-usage-id="ChatScreen.button.21"
           type="button"
           onClick={onDismiss}
           className={`text-xs font-light px-2 py-1.5 ${theme.textMuted} opacity-70 hover:opacity-100`}

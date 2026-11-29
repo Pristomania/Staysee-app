@@ -96,7 +96,7 @@ export function MessageFeedback(props: {
   return (
     <div className="mt-1" data-feedback-for={messageId}>
       <div role="group" aria-label={groupLabel ?? 'Оценка ответа'} className="flex items-center gap-2">
-        <button
+        <button data-usage-id="MessageFeedback.button.1"
           type="button"
           aria-label={words.good}
           title={words.good}
@@ -107,7 +107,7 @@ export function MessageFeedback(props: {
         >
           <ThumbsUp className={`${iconClass} ${pressed(1) ? 'fill-current' : ''}`} strokeWidth={1.5} />
         </button>
-        <button
+        <button data-usage-id="MessageFeedback.button.2"
           type="button"
           aria-label={words.bad}
           title={words.bad}
@@ -123,7 +123,7 @@ export function MessageFeedback(props: {
       {state && prompting && !writing && (
         <p className={`mt-1 text-[12px] font-light leading-snug ${theme.textMuted}`} role="status">
           {ask}{' '}
-          <button
+          <button data-usage-id="MessageFeedback.button.3"
             type="button"
             onClick={() => setWriting(true)}
             className="underline underline-offset-2 decoration-[#c9a96e]/50 hover:opacity-80 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#c9a96e]/60 rounded-sm"
@@ -146,7 +146,7 @@ export function MessageFeedback(props: {
             className={`w-full resize-none rounded-lg border px-3 py-2 text-[13px] font-light leading-relaxed outline-none ${theme.inputBg} ${theme.inputBorder} ${theme.inputBorderFocus} ${theme.inputText} ${theme.inputPlaceholder}`}
           />
           <div className="mt-1 flex items-center gap-4 text-[12px] font-light">
-            <button
+            <button data-usage-id="MessageFeedback.button.4"
               type="button"
               disabled={busy || draft.trim() === ''}
               onClick={() => void onSend()}
@@ -154,7 +154,7 @@ export function MessageFeedback(props: {
             >
               {words.send}
             </button>
-            <button
+            <button data-usage-id="MessageFeedback.button.5"
               type="button"
               onClick={() => {
                 setWriting(false);

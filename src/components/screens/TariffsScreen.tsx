@@ -91,6 +91,7 @@ export function TariffsScreen() {
                   type="button"
                   disabled
                   className={`w-full rounded-xl border py-3 text-sm font-light transition-all duration-200 disabled:opacity-50 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`}
+                  data-usage-id="TariffsScreen.button.1"
                 >
                   Оплата скоро
                 </button>
@@ -110,7 +111,7 @@ export function TariffsScreen() {
               </li>
             ))}
           </ul>
-          <button
+          <button data-usage-id="TariffsScreen.button.2"
             type="button"
             disabled
             className={`w-full rounded-xl border py-3 text-sm font-light transition-all duration-200 disabled:opacity-50 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`}
@@ -129,7 +130,7 @@ export function TariffsScreen() {
               </li>
             ))}
           </ul>
-          <button
+          <button data-usage-id="TariffsScreen.button.3"
             type="button"
             disabled
             className={`w-full rounded-xl border py-3 text-sm font-light transition-all duration-200 disabled:opacity-50 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`}
