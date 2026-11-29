@@ -18,6 +18,7 @@ import {
   MainScreen,
   ChatScreen,
   ProfileScreen,
+  ConversationGuideScreen,
   MemoryScreen,
   ConversationDynamicsScreen,
   ConversationNotesScreen,
@@ -174,6 +175,7 @@ function AppContent() {
       case 'main':        return user ? <MainScreen /> : <WelcomeScreen />;
       case 'chat':      return user ? <ProtectedConversationScreen><ChatScreen /></ProtectedConversationScreen> : <WelcomeScreen />;
       case 'profile':   return user ? <ProfileScreen /> : <WelcomeScreen />;
+      case 'conversation-guide': return user ? <ConversationGuideScreen /> : <WelcomeScreen />;
       case 'memory':    return user ? <ProtectedConversationScreen paid><MemoryScreen /></ProtectedConversationScreen> : <WelcomeScreen />;
       case 'tariffs':   return user ? <TariffsScreen /> : <WelcomeScreen />;
       case 'conversation-dynamics':
