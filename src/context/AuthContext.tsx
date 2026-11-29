@@ -1,3 +1,5 @@
+import { removeAppCode } from '../lib/appLock';
+import { appLockSession } from '../lib/appLockSession';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { signUpConsentMetadata, type SignUpConsents } from '../lib/consents';
 import { supabase } from '../lib/supabase';
@@ -326,6 +328,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
+    // The password has just shown who this is: no code is asked on top of it.
+    if (signedIn) appLockSession.open(signedIn.id);
     clearPasswordRecoveryPending();
     recoveryOwnerRef.current = null;
     clearRecoveryCallbackFromUrl();
@@ -372,6 +376,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function signOut() {
+    // The code belongs to this sign-in: the next one is by the password, and the person sets a code again if they wish.
+    const leaving = identityRef.current.ownerId;
+    if (leaving) removeAppCode(window.localStorage, leaving);
+    appLockSession.close();
     clearPasswordRecoveryPending();
     setPasswordRecoveryPending(false);
     await supabase.auth.signOut();

@@ -7,6 +7,7 @@ import { mapResetPasswordError } from '../../lib/authErrors';
 import { ROOM_COPY, roomDeletedLoginText } from '../../lib/roomCopy';
 import { AUTH_NOTICE_COPY, forgetAuthCallbackNotice, peekAuthCallbackNotice } from '../../lib/authCallbackNotice';
 import { forgetRoomDeletedNotice, peekRoomDeletedNotice } from '../../lib/roomDeletedNotice';
+import { APP_CODE_EXHAUSTED_COPY, forgetAppCodeNotice, peekAppCodeNotice } from '../../lib/appLockSession';
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import { ACCENT_TEXT_CLASS, AppContainer, LAYOUT_FORM_INNER_CLASS } from '../layout';
 import { PublicLegalLinks } from '../legal/PublicLegalLinks';
@@ -26,12 +27,14 @@ export function LoginScreen() {
   // After the link in the confirmation email: one line saying the address is confirmed (or the link is used up).
   const [info, setInfo] = useState<string | null>(() => {
     const notice = peekAuthCallbackNotice();
-    return notice ? AUTH_NOTICE_COPY[notice] : null;
+    if (notice) return AUTH_NOTICE_COPY[notice];
+    return peekAppCodeNotice() ? APP_CODE_EXHAUSTED_COPY : null;
   });
   // Shown once: forgotten as soon as the screen is up, so a later visit to this screen does not repeat it.
   useEffect(() => {
     forgetAuthCallbackNotice();
     forgetRoomDeletedNotice();
+    forgetAppCodeNotice();
   }, []);
   const [loading, setLoading] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
