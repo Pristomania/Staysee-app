@@ -4,6 +4,8 @@
 
 **Goal:** Общая статистика всех пользовательских разделов и кнопок во вкладке «Использование», без персональной истории.
 
+**Execution status:** Local implementation and verification completed; see docs/product-usage-progress.md for evidence and review rulings. The original step checkboxes below are the planning baseline, not a release-completion declaration. Full-stack compatibility and live activation are still gated in docs/product-usage-release.md; no production deployment performed.
+
 **Architecture:** Явный каталог событий, ограниченная очередь браузера, защищённый приём и атомарные суточные агрегаты. Только агрегаты и объединяемые эскизы уникальных пользователей; существующий admin-api выдаёт сводки.
 
 **Tech Stack:** React/TypeScript, Supabase Edge Functions/PostgreSQL, существующие Node offline tests и DB tests. Без внешнего счётчика и новых сторонних зависимостей.

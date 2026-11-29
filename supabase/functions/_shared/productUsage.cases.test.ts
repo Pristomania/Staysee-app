@@ -19,6 +19,14 @@ test('keyed hashes are deterministic, domain separated and not stored identities
   assert.ok(Math.abs(estimateUsers(sketch) - 8000) < 500);
 });
 const batch = { batch_id: '11111111-1111-4111-8111-111111111111', device: 'phone', events: [{ screen: 'main', action: 'screen.view', outcome: 'view' }] };
+
+test('compact theme controls are accepted publicly but cannot claim a private screen', async () => {
+  const deps = { enabled: true, secret: 'x'.repeat(40), authenticate: async () => null, store: async () => true, address: '127.0.0.1' };
+  for (const [screen, status] of [['welcome', 204], ['profile', 400]] as const) {
+    const body = { ...batch, events: [{ screen, action: 'ThemePicker.button.1.light', outcome: 'click' }] };
+    assert.equal((await handleUsage(new Request('https://local', { method: 'POST', body: JSON.stringify(body) }), deps)).status, status);
+  }
+});
 test('batch whitelist rejects identities, unknown fields, unbounded arrays and client business successes', () => {
   assert.deepEqual(parseUsageBatch(batch), batch);
   for (const input of [{ ...batch, user_id: 'x' }, { ...batch, events: Array(21).fill(batch.events[0]) }, { ...batch, device: 'private phone model' },

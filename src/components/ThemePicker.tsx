@@ -21,7 +21,7 @@ export function ThemePicker({ compact = false, inline = false }: { compact?: boo
         {!inline && <span className={`mr-1 text-xs font-light ${theme.textSecondary}`}>Темы</span>}
         <Palette className={`mr-1 h-[18px] w-[18px] ${theme.textSecondary}`} strokeWidth={1.5} aria-hidden />
         {ORDER.map((name) => (
-          <button key={name} type="button" onClick={() => setTheme(name)}
+          <button data-usage-id="ThemePicker.button.1" data-usage-variant={name} key={name} type="button" onClick={() => setTheme(name)}
             aria-label={allThemes[name].label} title={allThemes[name].label}
             aria-pressed={themeName === name}
             className={`${inline ? 'h-6 w-6' : 'h-8 w-8'} flex shrink-0 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-control-accent)]`}>

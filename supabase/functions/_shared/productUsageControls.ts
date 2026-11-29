@@ -1,5 +1,6 @@
 /** Static UI action catalogue; no labels are read at runtime from a page or user content. */
 export const USAGE_CONTROLS: Record<string, string> = {
+  "FreeEndPlate.button.1": "Сообщения закончились · Посмотреть тарифы",
   "App.button.1": "Загрузка · Обновить",
   "App.button.2": "Загрузка · Выйти",
   "ConfirmDeleteButton.button.1": "Подтверждение удаления · Подтвердить удаление",

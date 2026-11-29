@@ -23,7 +23,7 @@ export function usageActionScreens(action: string): string[] {
   if (component === 'ConversationAccessGate') return ['access-gate'];
   if (component === 'AppLockGate') return ['app-lock'];
   if (component === 'AppLockSection') return ['profile', 'app-lock'];
-  if (component === 'ThemePicker' || component === 'CrossMemoryToggle' || component === 'DeleteRoomSection') return ['profile'];
+  if (component === 'CrossMemoryToggle' || component === 'DeleteRoomSection') return ['profile'];
   if (['ImagesConsentCard', 'ListenButton', 'MessageFeedback', 'ShortMessageNotice', 'SupportReport', 'VoiceDictationBar', 'VoiceDownloadConsent', 'VoiceMinutesNotice', 'VoicePreparingBar'].includes(component)) return ['chat'];
   if (['PaymentTestPanel', 'PaymentOutcomeCard', 'PurchaseReviewCard'].includes(component)) return AUTH_SCREENS;
   return USAGE_CONTROL_SCREENS[component] ?? AUTH_SCREENS;

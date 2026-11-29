@@ -53,7 +53,7 @@ export interface UsageDeps {
   store(input: UsageStoreInput): Promise<boolean>;
 }
 const PUBLIC = new Set(['welcome', 'greeting', 'login', 'register', 'reset-password', 'privacy', 'disclaimer', 'terms', 'policy', 'consent']);
-const PUBLIC_ACTION = /^(WelcomeScreen|GreetingScreen|LoginScreen|RegisterScreen|ResetPasswordScreen|PrivacyScreen|PublicLegalLinks|UpdateNotice|EmergencyHelpButton|EmergencyHelpContacts|screenUi)\./;
+const PUBLIC_ACTION = /^(WelcomeScreen|GreetingScreen|LoginScreen|RegisterScreen|ResetPasswordScreen|PrivacyScreen|PublicLegalLinks|ThemePicker|UpdateNotice|EmergencyHelpButton|EmergencyHelpContacts|screenUi)\./;
 export async function handleUsage(req: Request, deps: UsageDeps): Promise<Response> {
   const reply = (status: number) => new Response(null, { status, headers: { 'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, Apikey, X-Client-Info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' } });

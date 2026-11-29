@@ -1876,12 +1876,13 @@ ${built.message}` : built.message));
                   {freeOver ? (
                     // The free messages are out: the arrow is closed from the moment the last one is sent. Once its
                     // reply has come, a press leads to the tariffs.
-                    <button data-usage-id="ChatScreen.button.17"
+                    <button
                       type="button"
                       onClick={() => { if (!sending) navigateTo('tariffs'); }}
                       aria-label="Отправить"
                       aria-disabled="true"
                       data-closed-send
+                      data-usage-id="ChatScreen.button.17"
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg opacity-40 ${theme.surface}`}
                     >
                       <span className="relative">
@@ -1890,9 +1891,10 @@ ${built.message}` : built.message));
                       </span>
                     </button>
                   ) : sending && canStop ? (
-                    <button data-usage-id="ChatScreen.button.16"
+                    <button
                       type="button"
                       onClick={handleStop}
+                      data-usage-id="ChatScreen.button.16"
                       aria-label="Остановить ответ"
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-all duration-200 border border-[#c9a96e]/25 bg-[#c9a96e]/8 hover:bg-[#c9a96e]/14`}
                     >
@@ -1903,11 +1905,12 @@ ${built.message}` : built.message));
                       />
                     </button>
                   ) : sending ? (
-                    <button data-usage-id="ChatScreen.button.17"
+                    <button
                       type="button"
                       disabled
                       aria-label="Стейси отвечает"
                       data-waiting
+                      data-usage-id="ChatScreen.button.17"
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${theme.surface}`}
                     >
                       <span className={`h-3.5 w-3.5 animate-spin rounded-full border ${theme.spinnerBorder} ${theme.spinnerTop}`} />
