@@ -4,6 +4,27 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Crisp face highlights, without blurred shadows or offset copies of the letters. */
+.staysee-wordmark {
+  transform: scale(1.07, 1.08);
+  transform-origin: center;
+  font-weight: 500;
+  letter-spacing: 0.055em;
+  text-shadow: none;
+  background: linear-gradient(180deg,
+    #fffdf6 18%, #ece9e3 40%, #c4c4bd 55%, #ece9e3 72%, #b1b4af 88%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 0.25px #ece9e3;
+}
+
+.staysee-wordmark[data-theme='light'] {
+  background-image: linear-gradient(180deg,
+    #68645d 18%, #35322d 40%, #24211d 55%, #4a463f 72%, #24211d 88%);
+  -webkit-text-stroke-color: #35322d;
+}
+
 @layer base {
   * {
     -webkit-font-smoothing: antialiased;
