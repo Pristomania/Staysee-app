@@ -9,6 +9,8 @@ import { dirname, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { MONTH_SUMMARY } from "./monthSummary.ts";
+
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (path: string) => readFileSync(resolve(here, path), "utf8").replace(/\r\n/g, "\n");
 const source = read("../month-summary/index.ts");
@@ -53,6 +55,16 @@ describe("month-summary", () => {
     at(/rpc\("finish_month_summary"/);
     at(/rpc\("fail_month_summary"/);
     at(/await Promise\.allSettled\(costs\);\s*await work\.release\(\);/);
+  });
+
+  it("ends within the time the server surely gives a worker after its answer", () => {
+    // A worker may be taken again until half of its 400 s have passed, so 200 s are what is certain to be left.
+    const total = Number(/const WORK_MS = ([\d_]+);/.exec(source)?.[1].replaceAll("_", ""));
+    assert.ok(total > 0 && total <= 190_000, `the whole work: ${total}`);
+    at(/const deadline = Date\.now\(\) \+ WORK_MS;/);
+    at(/signal: AbortSignal\.timeout\(Math\.max\(1, Math\.min\(CALL_TIMEOUT_MS, deadline - Date\.now\(\)\)\)\)/);
+    // A correction is started only when enough of that time is left for it.
+    assert.ok(MONTH_SUMMARY.correctOnlyWithinMs <= total - 60_000);
   });
 
   it("logs no text of the person", () => {

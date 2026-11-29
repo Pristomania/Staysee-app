@@ -15,7 +15,7 @@ export const MONTH_SUMMARY = {
   /** The most of the person's text one request carries, in characters. */
   maxChars: 100_000,
   /** A correction is asked for only when the first answer came sooner than this: the work must end in time. */
-  correctOnlyWithinMs: 180_000,
+  correctOnlyWithinMs: 120_000,
   minAnswerChars: 200,
 } as const;
 

@@ -21,6 +21,12 @@ declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
 /** The model of the replies, on Cloud.ru, thinking as in the trial the owner approved. */
 const SUMMARY_MODEL = APPROVED_MODEL_DEEPSEEK_V4_PRO_CLOUDRU;
 const CALL_TIMEOUT_MS = 170_000;
+/**
+ * The whole work, a correction included. The server may give a worker to a new request until half of its 400 s have
+ * passed, so about 200 s are what is surely left after an answer (checked on the server on 29.11.2026: work outlives
+ * its request). A run that is cut off anyway is counted as failed after ten minutes (migration 122).
+ */
+const WORK_MS = 185_000;
 const PAGE = 1000;
 
 const corsHeaders = {
@@ -126,6 +132,7 @@ Deno.serve(async (req) => {
     const runId = run.runId;
 
     const costs: Promise<unknown>[] = [];
+    const deadline = Date.now() + WORK_MS;
     const ask = async (messages: SummaryChatMessage[]): Promise<string> => {
       const apiKey = Deno.env.get(CLOUDRU_API_KEY_ENV) ?? "";
       if (!apiKey) throw new Error("no_key");
@@ -133,7 +140,7 @@ Deno.serve(async (req) => {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({ model: SUMMARY_MODEL, messages, temperature: 0.3, max_tokens: 12_000 }),
-        signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+        signal: AbortSignal.timeout(Math.max(1, Math.min(CALL_TIMEOUT_MS, deadline - Date.now()))),
       });
       if (!answer.ok) {
         // No money or a refused key: the owner is told.
