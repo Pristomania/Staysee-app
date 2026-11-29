@@ -52,11 +52,11 @@ describe("one turn at a time", () => {
 });
 
 describe("places and money", () => {
-  it("gives dictating one place, and an account without limits one more", async () => {
+  it("gives dictating, reading and files one place, and an account without limits one more", async () => {
     const db = database({});
-    await claimPaidWork(db, USER, "dictation");
+    for (const kind of ["dictation", "speech", "attachment"] as const) await claimPaidWork(db, USER, kind);
     await claimPaidWork(db, USER, "chat", { unlimited: true });
-    assert.deepEqual(db.calls.map(([, args]) => [args.p_kind, args.p_max]), [["dictation", 1], ["chat", 3]]);
+    assert.deepEqual(db.calls.map(([, args]) => [args.p_kind, args.p_max]), [["dictation", 1], ["speech", 1], ["attachment", 1], ["chat", 3]]);
   });
 
   it("asks the database whether money stops the person, and says «unknown» when it cannot", async () => {
@@ -121,7 +121,26 @@ describe("the wiring", () => {
     for (const at of [claim, money]) {
       assert.ok(at > 0 && at < chat.indexOf("describeImages(") && at < chat.indexOf("reserveAiRequest(quotaServiceClient"));
     }
-    assert.ok(/finally\s*\{[^}]*paidWork\?\.release/.test(chat));
+    // The places are given back only after what the turn spent is written, also when the person left before the reply.
+    const end = chat.slice(chat.lastIndexOf("} finally {"));
+    assert.ok(end.includes("[paidWork, attachmentWork]") && end.includes("Promise.allSettled(costsBeingWritten)") && end.includes("place.release()"));
+  });
+
+  it("a turn with a file or pictures takes its own place before anything about them", () => {
+    const chat = source("../staysee-chat/index.ts");
+    const place = chat.indexOf('claimPaidWork(makeServiceClient(), userId, "attachment")');
+    assert.ok(place > 0 && place < chat.indexOf("claimFileUse(makeServiceClient()") && place < chat.indexOf("describeImages("));
+  });
+
+  it("the cost of a reply is written also when the person left before it came", () => {
+    const chat = source("../staysee-chat/index.ts");
+    const written = chat.indexOf("if (usageLogRow) writeCost(logOpenRouterUsage(");
+    assert.ok(written > 0 && written < chat.indexOf("const clientConnected = !req.signal.aborted;"), "before the question whether the person is still there");
+    assert.equal([...chat.matchAll(/, usageLogRow\)/g)].length, 1, "written once");
+  });
+
+  it("the weekly look back gives its place back after its cost is written", () => {
+    assert.ok(source("../weekly-reflection/index.ts").includes("Promise.allSettled([costWritten]).then(() => held.release())"));
   });
 
   it("the app request cannot choose the model", () => {

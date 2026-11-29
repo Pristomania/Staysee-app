@@ -130,6 +130,31 @@ describe("the brakes against programs on the real database", { skip: !process.en
     }
   });
 
+  it("the owner sees what a person used and adds messages once for one press", async () => {
+    refused((await person.rpc("admin_person_usage", { p_user_id: userId })).error, "the usage of a person");
+    refused((await person.rpc("admin_grant_messages", { p_admin_id: userId, p_user_id: userId, p_messages: 100, p_request_id: crypto.randomUUID() })).error, "giving oneself messages");
+
+    const owner = await createUser(admin, "brakes-owner");
+    const request = crypto.randomUUID();
+    const grant = () => admin.rpc("admin_grant_messages", { p_admin_id: owner, p_user_id: userId, p_messages: 40, p_request_id: request });
+    assert.match((await grant()).error?.message ?? "", /not_admin/);
+    await must(admin.from("admin_users").insert({ user_id: owner }).select("user_id"), "make the owner");
+    assert.equal(((await must(grant(), "grant")) as { granted: boolean }).granted, true);
+    assert.equal(((await must(grant(), "second press")) as { granted: boolean }).granted, false);
+
+    const usage = (await must(admin.rpc("admin_person_usage", { p_user_id: userId }), "usage")) as Record<string, unknown>;
+    assert.equal(usage.pack_messages_left, 40);
+    assert.equal(usage.unlimited, false);
+    for (const field of ["messages_used", "spent_usd", "month_spent_usd", "voice", "attachments", "stopped_by_money"]) assert.ok(field in usage, field);
+    const log = await must(admin.from("admin_audit_log").select("details").eq("target_user_id", userId).eq("action", "grant_messages"), "log") as Array<{ details: { messages: number } }>;
+    assert.deepEqual(log.map((row) => row.details.messages), [40]);
+
+    assert.ok(await must(admin.rpc("claim_paid_work_slot", { p_user_id: userId, p_kind: "attachment", p_max: 1, p_ttl_seconds: 5 }), "attachment place"));
+    await admin.from("message_packs").delete().eq("user_id", userId);
+    await admin.from("admin_users").delete().eq("user_id", owner);
+    await deleteUser(admin, owner);
+  });
+
   it("one row cannot be huge", async () => {
     const big = await person.from("messages").insert({ conversation_id: conversationId, sender: "user", content: "я".repeat(60_001) });
     assert.match(big.error?.message ?? "", /messages_content_size/);

@@ -146,6 +146,23 @@ describe("parseAdminRequest", () => {
     assert.deepEqual(parse({ action: "errors", params: { limit: 501 } }), { ok: false, reason: "bad_request" });
   });
 
+  it("takes a person's usage, and added messages only with a sensible count and the number of the press", () => {
+    const REQUEST = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    assert.deepEqual(parse({ action: "usage", params: { user_id: PERSON_ID } }), { ok: true, action: "usage", params: { user_id: PERSON_ID } });
+    assert.deepEqual(
+      parse({ action: "grant_messages", params: { user_id: PERSON_ID, messages: 100, request_id: REQUEST, admin_id: "x" } }),
+      { ok: true, action: "grant_messages", params: { user_id: PERSON_ID, messages: 100, request_id: REQUEST } },
+    );
+    for (const params of [{ messages: 0 }, { messages: 1001 }, { messages: 1.5 }, { messages: "100" }, { messages: undefined }, { messages: 100, request_id: "x" }]) {
+      assert.deepEqual(parse({ action: "grant_messages", params: { user_id: PERSON_ID, request_id: REQUEST, ...params } }), { ok: false, reason: "bad_request" }, JSON.stringify(params));
+    }
+    assert.deepEqual(
+      adminRpcCall("grant_messages", { user_id: PERSON_ID, messages: 50, request_id: REQUEST }, ADMIN_ID),
+      { name: "admin_grant_messages", args: { p_admin_id: ADMIN_ID, p_user_id: PERSON_ID, p_messages: 50, p_request_id: REQUEST } },
+    );
+    assert.deepEqual(adminRpcCall("usage", { user_id: PERSON_ID }, ADMIN_ID), { name: "admin_person_usage", args: { p_user_id: PERSON_ID } });
+  });
+
   it("drops params nobody asked for, so a body cannot carry an admin id or a table name", () => {
     const result = parse({ action: "set_label", params: { user_id: PERSON_ID, label_key: "technical", admin_id: "x", table: "auth.users" } });
     assert.deepEqual(result, { ok: true, action: "set_label", params: { user_id: PERSON_ID, label_key: "technical" } });

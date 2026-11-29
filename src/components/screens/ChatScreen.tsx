@@ -1494,6 +1494,7 @@ ${built.message}` : built.message));
               listen={cloudVoice.canListen && canMarkMessage(msg) ? {
                 phase: cloudVoice.speech.messageId === msg.id ? cloudVoice.speech.phase : 'idle',
                 failed: cloudVoice.speech.failedMessageId === msg.id,
+                notEnoughMinutes: cloudVoice.speech.notEnoughMinutes,
                 onPress: () => cloudVoice.toggleListen(msg.id),
               } : undefined}
             />
@@ -1906,7 +1907,7 @@ function MessageRow({
   feedback?: FeedbackState | null;
   onFeedbackChange?: (messageId: string, next: FeedbackState | null) => void;
   /** «Слушать» under a saved answer, when the person may use it. */
-  listen?: { phase: 'idle' | 'loading' | 'playing'; failed: boolean; onPress(): void };
+  listen?: { phase: 'idle' | 'loading' | 'playing'; failed: boolean; notEnoughMinutes?: boolean; onPress(): void };
 }) {
   if (!msg.content) return null;
   const isUser = msg.sender === 'user';

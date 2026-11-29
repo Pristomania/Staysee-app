@@ -614,8 +614,15 @@ Deno.serve(async (req: Request) => {
 
   const startMs = Date.now();
   beginReplyPipelineTrace();
-  // The place this turn holds while it spends money (paidWork.ts); given back whatever happens.
+  // The places this turn holds while it spends money (paidWork.ts); given back whatever happens, once what was spent
+  // is written down: the next turn is checked against what is written.
   let paidWork: Extract<PaidWork, { state: "taken" }> | null = null;
+  let attachmentWork: Extract<PaidWork, { state: "taken" }> | null = null;
+  const costsBeingWritten: Promise<unknown>[] = [];
+  const writeCost = (written: Promise<unknown>) => {
+    costsBeingWritten.push(written);
+    EdgeRuntime.waitUntil(written);
+  };
 
   try {
     const body: RequestBody = await req.json();
@@ -858,6 +865,16 @@ Deno.serve(async (req: Request) => {
       });
     }
     const takesFile = inputKind === "file" && !unlimited && isFeatureAvailable(userTier, "fileAttachments");
+    // One turn with a file or pictures at a time, on a plan that counts them.
+    if (!unlimited && (takesFile || (hasImages && isFeatureAvailable(userTier, "fileAttachments")))) {
+      const place = await claimPaidWork(makeServiceClient(), userId, "attachment");
+      if (place.state !== "taken") {
+        return new Response(JSON.stringify(place.state === "busy" ? { content: CALM_ERRORS.busy } : { error: "service_unavailable" }), {
+          status: place.state === "busy" ? 429 : 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      attachmentWork = place;
+    }
     const fileId = takesFile ? await fileClaimId(userId, requestId, typedMessage) : undefined;
     if (takesFile) {
       const check = await claimFileUse(makeServiceClient(), userId, fileId, false);
@@ -948,7 +965,7 @@ Deno.serve(async (req: Request) => {
         ...billedFailures.map((entry) => ({ usage: entry, model: entry.model })),
       ];
       for (const { usage, model: answeredBy } of usages) {
-        EdgeRuntime.waitUntil(logOpenRouterUsage(imageClient, buildUsageLogRow({
+        writeCost(logOpenRouterUsage(imageClient, buildUsageLogRow({
           userId,
           conversationId,
           // The model that really answered (Cloud.ru's, or Gemini when the reserve did): the cost log is not to name the wrong one.
@@ -1859,6 +1876,9 @@ Deno.serve(async (req: Request) => {
           })
         : null;
 
+    // Every answered call is paid for, also when the person left before the reply came: written whatever happens next.
+    if (usageLogRow) writeCost(logOpenRouterUsage(makeServiceClient(), usageLogRow));
+
     const clientConnected = !req.signal.aborted;
     const memoryDiagTitle = packetForSummary?.conversationMeta?.title ?? null;
     const memoryDiagOn = isMemoryDiagConversation(memoryDiagTitle);
@@ -2214,9 +2234,6 @@ Deno.serve(async (req: Request) => {
               })()
             : Promise.resolve(),
 
-          // OpenRouter usage analytics (ai_usage_logs)
-          usageLogRow ? logOpenRouterUsage(svc, usageLogRow) : Promise.resolve(),
-
           // Reply recovery route diagnostics (PII-free)
           logReplyRecoveryEvent(svc, {
             requestId: requestId ?? null,
@@ -2299,7 +2316,9 @@ Deno.serve(async (req: Request) => {
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } finally {
-    const released = paidWork?.release();
-    if (released) EdgeRuntime.waitUntil(released);
+    const places = [paidWork, attachmentWork].filter((place) => place !== null);
+    if (places.length > 0) {
+      EdgeRuntime.waitUntil(Promise.allSettled(costsBeingWritten).then(() => Promise.all(places.map((place) => place.release()))));
+    }
   }
 });
