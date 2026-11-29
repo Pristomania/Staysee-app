@@ -29,6 +29,8 @@ describe("notes on the real database", { skip: !process.env.SUPABASE_ANON_KEY },
     owner = await createUser(admin, "notes");
     first = await createConversation(admin, owner);
     second = await createConversation(admin, owner);
+    // The dynamics is a paid thing: only such a person writes it.
+    await must(admin.from("user_usage_tiers").update({ tier: "premium", unlimited_usage: false, access_source: "manual" }).eq("user_id", owner).select("user_id"), "paid plan");
   });
 
   after(async () => {
