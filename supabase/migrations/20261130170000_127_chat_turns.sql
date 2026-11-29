@@ -71,13 +71,18 @@ BEGIN
   IF v_turn.state = 'cancelled' THEN RETURN 'cancelled'; END IF;
   IF v_turn.state = 'answered' THEN RETURN 'saved'; END IF;
   -- The same rows the app writes (migration 023): its own saving finds them and adds nothing.
-  INSERT INTO public.messages (conversation_id, user_id, sender, role, content, client_message_id, created_at)
-  VALUES (v_turn.conversation_id, p_user_id, 'user', 'user', p_user_content, p_request_id,
+  INSERT INTO public.messages (conversation_id, sender, role, content, client_message_id, created_at)
+  VALUES (v_turn.conversation_id, 'user', 'user', p_user_content, p_request_id,
           least(coalesce(p_sent_at, pg_catalog.clock_timestamp()), pg_catalog.clock_timestamp()))
   ON CONFLICT (conversation_id, client_message_id, sender) WHERE client_message_id IS NOT NULL DO NOTHING;
-  INSERT INTO public.messages (conversation_id, user_id, sender, role, content, client_message_id, created_at)
-  VALUES (v_turn.conversation_id, p_user_id, 'ai', 'assistant', p_ai_content, p_request_id, pg_catalog.clock_timestamp())
+  INSERT INTO public.messages (conversation_id, sender, role, content, client_message_id, created_at)
+  VALUES (v_turn.conversation_id, 'ai', 'assistant', p_ai_content, p_request_id, pg_catalog.clock_timestamp())
   ON CONFLICT (conversation_id, client_message_id, sender) WHERE client_message_id IS NOT NULL DO NOTHING;
+  -- Production's messages also name their owner; the schema built from these files does not (migration 025).
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'messages' AND column_name = 'user_id') THEN
+    EXECUTE 'UPDATE public.messages SET user_id = $1 WHERE conversation_id = $2 AND client_message_id = $3 AND user_id IS NULL'
+      USING p_user_id, v_turn.conversation_id, p_request_id;
+  END IF;
   UPDATE public.conversations SET last_message_at = pg_catalog.clock_timestamp()
   WHERE id = v_turn.conversation_id AND user_id = p_user_id;
   UPDATE public.chat_turns SET state = 'answered', finished_at = pg_catalog.now()
