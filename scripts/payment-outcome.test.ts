@@ -10,7 +10,7 @@ import { PaymentOutcomeCard } from "../src/components/payments/PaymentOutcomeCar
 import { ThemeProvider } from "../src/context/ThemeContext.tsx";
 
 const verifiedAt = "2026-11-20T12:00:00Z";
-test("applied plans describe their actual features and server expiry, not an unbuilt AI voice", () => {
+test("applied plans describe their actual features and server expiry", () => {
   const basic = paymentOutcomeCopy({
     mode: "live",
     status: "applied",
@@ -20,12 +20,13 @@ test("applied plans describe their actual features and server expiry, not an unb
   });
   assert.match(basic.title, /Базовый.*подключён/);
   assert.deepEqual(basic.benefits, [
-    "400 сообщений на 30 дней",
+    "300 сообщений на 30 дней",
     "3 беседы",
+    "Сообщение до 2 000 знаков",
     "Сквозная память",
     "Динамика бесед",
     "Прикрепление файлов",
-    "Голосовой ввод",
+    "Голосовой ввод: 60 минут распознавания в месяц",
   ]);
   assert.equal(basic.dateLine, "Оплачен до 21 декабря 2026 г.");
   const premium = paymentOutcomeCopy({
@@ -36,9 +37,9 @@ test("applied plans describe their actual features and server expiry, not an unb
     verifiedAt,
   });
   assert.match(premium.title, /Премиум.*подключён/);
-  assert.equal(premium.benefits[0], "1 000 сообщений на 30 дней");
+  assert.equal(premium.benefits[0], "700 сообщений на 30 дней");
   assert.equal(premium.benefits[1], "6 бесед");
-  assert.doesNotMatch(premium.benefits.join(" "), /ИИ/);
+  assert.ok(premium.benefits.includes("Голосовой ввод и «Слушать»: 120 минут в месяц"));
 });
 test("paid awaiting fulfillment offers no active benefits or payment retry", () => {
   const view = paymentOutcomeCopy({

@@ -38,7 +38,7 @@ test("real local Supabase: parallel test callbacks settle once without changing 
       "create order",
     ) as { invoiceId: string; amountKopecks: number };
     invoice = created.invoiceId;
-    assert.equal(created.amountKopecks, 199000);
+    assert.equal(created.amountKopecks, 249000);
     const repeated = await must(
       db.rpc("create_robokassa_test_order", args),
       "retry order",
@@ -54,7 +54,7 @@ test("real local Supabase: parallel test callbacks settle once without changing 
         must(
           db.rpc("settle_robokassa_test_order", {
             p_invoice_id: invoice,
-            p_amount_kopecks: 199000,
+            p_amount_kopecks: 249000,
           }),
           "settle",
         )

@@ -180,6 +180,8 @@ export function makeRequestKey(userId: string, message: string): string {
 // ── Rate limit check (DB-backed) ─────────────────────────────────────────────
 
 export interface RateLimitResult {
+  /** An account without limits (migration 088). */
+  unlimited?: boolean;
   canRenewMessages?: boolean;
   allowed: boolean;
   tier: UsageTier;
@@ -208,7 +210,7 @@ export async function checkRateLimit(
 
   // Marked as unlimited (migration 088): no daily guard either, as in reserve_ai_request.
   if (data.unlimited_usage === true) {
-    return { allowed: true, tier };
+    return { allowed: true, tier, unlimited: true };
   }
 
   // Check if day has rolled over
@@ -421,6 +423,8 @@ export function makeServiceClient(): SupabaseClient {
 
 export const CALM_ERRORS = {
   balanceUsedUp: 'Сообщения закончились. Беседа сохранена.',
+  /** The hidden spending ceiling before the messages ran out (approved 28-29.11.2026); the app shows a button with it. */
+  ceiling: 'Приложение пока в бета-тестировании, поэтому отправка сообщений приостановлена. Нажмите «Сообщить в поддержку», и мы восстановим доступ.',
   unavailable: "Сейчас не могу ответить. Попробуй немного позже.",
   /** stop+not_publishable when repair and retry whole both fail — not a provider outage */
   replyNotRecovered:

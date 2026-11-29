@@ -85,9 +85,9 @@ export function decideAdminAccess(input: {
 
 // ── The request ──────────────────────────────────────────────────────────────────────────────────────────
 
-export type AdminAction = "overview" | "people" | "person" | "costs" | "feedback" | "errors" | "labels" | "set_label";
+export type AdminAction = "overview" | "people" | "person" | "costs" | "feedback" | "errors" | "labels" | "set_label" | "restore_resource";
 
-const ACTIONS: readonly AdminAction[] = ["overview", "people", "person", "costs", "feedback", "errors", "labels", "set_label"];
+const ACTIONS: readonly AdminAction[] = ["overview", "people", "person", "costs", "feedback", "errors", "labels", "set_label", "restore_resource"];
 
 export type AdminRequestResult =
   | { ok: true; action: AdminAction; params: Record<string, unknown> }
@@ -142,6 +142,7 @@ export function parseAdminRequest(body: unknown, nowMs: number = Date.now()): Ad
       return { ok: true, action, params };
     }
 
+    case "restore_resource":
     case "person": {
       if (typeof raw.user_id !== "string" || !UUID_RE.test(raw.user_id)) return BAD;
       return { ok: true, action, params: { user_id: raw.user_id } };
@@ -213,5 +214,7 @@ export function adminRpcCall(
       return { name: "admin_errors", args: { p_since: params.since, p_limit: params.limit ?? 100 } };
     case "set_label":
       return { name: "admin_set_label", args: { p_admin_id: adminId, p_user_id: params.user_id, p_label_key: params.label_key } };
+    case "restore_resource":
+      return { name: "admin_restore_resource", args: { p_admin_id: adminId, p_user_id: params.user_id } };
   }
 }

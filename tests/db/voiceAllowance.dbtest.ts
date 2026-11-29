@@ -61,7 +61,7 @@ describe("voice allowance on the real database", () => {
 
   it("gives the basic plan 60 minutes and the premium one 120", async () => {
     await plan("basic");
-    assert.deepEqual(await allowance(), { tier: "basic", unlimited: false, allowed: true, reason: null, limit_seconds: 3600, used_seconds: 0 });
+    assert.deepEqual(await allowance(), { tier: "basic", unlimited: false, allowed: true, reason: null, limit_seconds: 3600, used_seconds: 0, pack_seconds_left: 0 });
     await plan("premium");
     assert.equal((await allowance()).limit_seconds, 7200);
   });
@@ -110,7 +110,7 @@ describe("voice allowance on the real database", () => {
   it("does not limit an unlimited account, and still counts", async () => {
     await plan("premium", { unlimited_usage: true });
     await spend(9000, { cost: 1000 });
-    assert.deepEqual(await allowance(), { tier: "premium", unlimited: true, allowed: true, reason: null, limit_seconds: null, used_seconds: 9000 });
+    assert.deepEqual(await allowance(), { tier: "premium", unlimited: true, allowed: true, reason: null, limit_seconds: null, used_seconds: 9000, pack_seconds_left: 0 });
   });
 
   it("cannot be asked with the public key", { skip: !process.env.SUPABASE_ANON_KEY }, async () => {

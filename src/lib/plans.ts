@@ -24,13 +24,13 @@ export type PlanFeature = (typeof PLAN_FEATURES)[number];
 
 /**
  * How good the voice input is, from nothing to the best. "device": the free dictation that runs on the person's own
- * device (works today, not the best quality). "ai": dictation recognised by an AI model (premium; not built yet).
+ * device. "ai": dictation recognised by an AI model on Cloud.ru, within the plan's minutes (after them, the device).
  */
 export const VOICE_LEVELS = ["none", "device", "ai"] as const;
 export type VoiceInputLevel = (typeof VOICE_LEVELS)[number];
 
-/** Flip to true when the AI voice input exists. Until then the app and the site must not promise it. */
-export const AI_VOICE_BUILT = false;
+/** The AI voice input exists (28-29.11.2026): the app and the site may promise it. */
+export const AI_VOICE_BUILT = true;
 
 export interface Plan {
   id: PlanId;
@@ -48,6 +48,15 @@ export interface Plan {
   maxConversations: number;
   /** The most tokens one reply may have. */
   maxTokensOutput: number;
+  /** The longest typed message, in characters. A longer one is asked to be split. */
+  typedCharsLimit: number;
+  /** The past conversation sent with a message: whole pairs from the end, about this many characters; the last pair always. */
+  historyChars: number;
+  /** Minutes of voice on Cloud.ru per period (dictation and «Слушать» together). Enforced by the database. */
+  voiceMinutes: number;
+  /** Pictures and messages made from a file per period. Enforced by the database. */
+  picturesPerPeriod: number;
+  filesPerPeriod: number;
   /** The yes-or-no features (voice has levels and is separate). */
   features: Record<Exclude<PlanFeature, "voiceInput">, boolean>;
   /** What the plan gives for voice input; see voiceInputFor for what the person really gets today. */
@@ -61,9 +70,14 @@ export const PLANS: Record<PlanId, Plan> = {
     priceRub: 0,
     periodDays: null,
     renewAfterIdleMonths: 3,
-    messages: 50,
+    messages: 30,
     maxConversations: 1,
     maxTokensOutput: 1200,
+    typedCharsLimit: 1_500,
+    historyChars: 7_500,
+    voiceMinutes: 0,
+    picturesPerPeriod: 0,
+    filesPerPeriod: 0,
     // Only the memory of the conversation itself works, and it is not shown. No memory between conversations,
     // no dynamics, typing only, no pictures.
     features: { crossMemory: false, conversationDynamics: false, fileAttachments: false },
@@ -72,24 +86,34 @@ export const PLANS: Record<PlanId, Plan> = {
   basic: {
     id: "basic",
     label: "Базовый",
-    priceRub: 1990,
+    priceRub: 2490,
     periodDays: 30,
     renewAfterIdleMonths: null,
-    messages: 400,
+    messages: 300,
     maxConversations: 3,
     maxTokensOutput: 1600,
+    typedCharsLimit: 2_000,
+    historyChars: 11_500,
+    voiceMinutes: 60,
+    picturesPerPeriod: 30,
+    filesPerPeriod: 10,
     features: { crossMemory: true, conversationDynamics: true, fileAttachments: true },
-    voiceInput: "device",
+    voiceInput: "ai",
   },
   premium: {
     id: "premium",
     label: "Премиум",
-    priceRub: 4900,
+    priceRub: 4990,
     periodDays: 30,
     renewAfterIdleMonths: null,
-    messages: 1000,
+    messages: 700,
     maxConversations: 6,
     maxTokensOutput: 2000,
+    typedCharsLimit: 2_000,
+    historyChars: 13_500,
+    voiceMinutes: 120,
+    picturesPerPeriod: 70,
+    filesPerPeriod: 30,
     features: { crossMemory: true, conversationDynamics: true, fileAttachments: true },
     voiceInput: "ai",
   },
@@ -102,11 +126,41 @@ export const PLANS: Record<PlanId, Plan> = {
  */
 export const PACK = {
   messages: 100,
-  priceRub: 590,
+  priceRub: 990,
   validMonths: 12,
   /** The quiet money added to the hidden ceiling per bought message, in dollars. The person never sees it. */
-  costAllowancePerMessageUsd: 0.035,
+  costAllowancePerMessageUsd: 0.05,
 } as const;
+
+/** Bought voice: spent after the plan's minutes, on a paid plan. Enforced by the database (voice_packs, migration 117). */
+export const VOICE_PACK = {
+  seconds: 3_600,
+  priceRub: 390,
+  validMonths: 12,
+} as const;
+
+/** A dictated message may hold five minutes of speech; a message made from a file, the largest one the app takes. */
+export const DICTATED_CHARS_LIMIT = 4_500;
+export const FILE_CHARS_LIMIT = 10_000;
+
+/** How a message came to be: it decides how long it may be. */
+export type MessageInputKind = "typed" | "dictated" | "file";
+
+export function normalizeInputKind(value: unknown): MessageInputKind {
+  return value === "dictated" || value === "file" ? value : "typed";
+}
+
+/**
+ * The longest message of that kind for the person. An account without a limit has the largest; a plan without voice or
+ * files has the typed length whatever the app says.
+ */
+export function messageCharsLimit(tier: unknown, kind: MessageInputKind, unlimited = false): number {
+  if (unlimited) return FILE_CHARS_LIMIT;
+  const plan = planFor(tier);
+  if (kind === "file" && plan.features.fileAttachments) return FILE_CHARS_LIMIT;
+  if (kind === "dictated" && plan.voiceInput !== "none") return DICTATED_CHARS_LIMIT;
+  return plan.typedCharsLimit;
+}
 
 export function normalizePlanId(value: unknown): PlanId {
   return value === "basic" || value === "premium" ? value : "free";

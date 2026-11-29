@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useTheme } from "../../context/ThemeContext";
-import { PACK, PLANS } from "../../lib/plans";
+import { PACK, PLANS, VOICE_PACK } from "../../lib/plans";
 import { PaymentOutcomeCard } from "./PaymentOutcomeCard";
 import { PurchaseReviewCard } from "./PurchaseReviewCard";
 import { restoreReviewFocus } from "../../lib/purchaseReview";
@@ -17,6 +17,7 @@ const products: { id: TestProduct; title: string; price: number }[] = [
   { id: "basic", title: PLANS.basic.label, price: PLANS.basic.priceRub },
   { id: "premium", title: PLANS.premium.label, price: PLANS.premium.priceRub },
   { id: "pack100", title: "100 сообщений", price: PACK.priceRub },
+  { id: "voice60", title: "60 минут голоса", price: VOICE_PACK.priceRub },
 ];
 const descriptions: Record<PaymentTestState["phase"], string> = {
   loading: "Проверяем доступ к тестированию…",

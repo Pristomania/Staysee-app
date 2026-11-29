@@ -6,6 +6,7 @@ import {
 } from './clientTransport';
 import type { AiSendResult } from './sendResult';
 import { imagesCapabilityCached, type ImagesCapability } from './imageCapability';
+import type { MessageInputKind } from '../plans';
 export type { AiSendResult, AiSendStatus } from './sendResult';
 export { isAiSendSuccess } from './sendResult';
 export { isServerCalmFallback, classifyHttp200Content } from './calmFallback';
@@ -81,6 +82,8 @@ export interface SendMessageOptions {
   timeGap?: TimeGapMeta;
   /** Up to three small JPEGs (base64) shown to the model with this message. */
   images?: ReadonlyArray<{ mime: string; data: string }>;
+  /** Typed (default), dictated or made from a file: it decides how long the message may be. */
+  inputKind?: MessageInputKind;
   signal?: AbortSignal;
 }
 
@@ -102,6 +105,37 @@ const IMAGE_ERROR_FALLBACK = 'Не получилось отправить ка�
 
 export function imageErrorMessage(code: unknown): string {
   return (typeof code === 'string' && IMAGE_ERROR_MESSAGES[code]) || IMAGE_ERROR_FALLBACK;
+}
+
+const spaced = (value: number) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+
+/** What a refusal by a limit of the plan says; null when it is about something else. */
+export function limitErrorMessage(data: unknown): string | null {
+  const body = (data ?? {}) as { error?: unknown; maxChars?: unknown; limit?: unknown; left?: unknown };
+  if (body.error === 'message_too_long' && typeof body.maxChars === 'number') {
+    return `Сообщение длиннее ${spaced(body.maxChars)} знаков. Раздели на части.`;
+  }
+  if (body.error === 'files_month_limit') {
+    return typeof body.limit === 'number' ? `Файлы на этот месяц закончились: ${body.limit} из ${body.limit}.` : 'Файлы на этот месяц закончились.';
+  }
+  if (body.error === 'files_unavailable') return 'Сейчас не получается принять файл. Попробуй чуть позже.';
+  if (body.error === 'images_month_limit') {
+    return typeof body.left === 'number' && body.left > 0
+      ? `Картинок на этот месяц осталось ${body.left}. Прикрепи меньше.`
+      : 'Картинки на этот месяц закончились. Опиши словами.';
+  }
+  return null;
+}
+
+/** «Сообщить в поддержку»: true when the owner has the request. */
+export async function reportSpendLimit(deps: ChatTransportDeps = defaultChatTransportDeps): Promise<boolean> {
+  try {
+    const sent = await sendAuthorizedChatRequest({ body: { capabilities: 'report_limit' }, deps });
+    if (!sent.ok || !sent.response.ok) return false;
+    return ((await sent.response.json()) as { reported?: unknown }).reported === true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -136,6 +170,7 @@ export async function sendAiMessage(
     if (options.model) body.model = options.model;
     if (options.timeGap) body.timeGap = options.timeGap;
     if (options.images && options.images.length > 0) body.images = options.images;
+    if (options.inputKind && options.inputKind !== 'typed') body.inputKind = options.inputKind;
 
     let response: Response;
     try {
@@ -166,12 +201,21 @@ export async function sendAiMessage(
       return {
         status: 'rate_limit',
         userMessage: calm || AI_FALLBACK_REPLIES[0],
+        ...(data.supportReport === true ? { supportReport: true } : {}),
       };
     }
 
     if (response.status === 422 || (response.status === 413 && options.images && options.images.length > 0)) {
       const data = response.status === 422 ? await response.json().catch(() => ({})) : {};
+      const limit = limitErrorMessage(data);
+      if (limit) return { status: 'limit_error', userMessage: limit };
       return { status: 'images_error', userMessage: imageErrorMessage((data as { error?: unknown }).error) };
+    }
+
+    if (response.status === 400) {
+      const limit = limitErrorMessage(await response.json().catch(() => ({})));
+      if (limit) return { status: 'limit_error', userMessage: limit };
+      return { status: 'http_error', userMessage: fallbackReply() };
     }
 
     if (!response.ok) {

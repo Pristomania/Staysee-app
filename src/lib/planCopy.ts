@@ -1,10 +1,13 @@
-import { AI_VOICE_BUILT, monthsPhrase, PACK, voiceInputFor, type Plan } from './plans';
+import { monthsPhrase, PACK, VOICE_PACK, type Plan } from './plans';
 import { pluralMessages } from './messageCounter';
 
 /** What stands on every closed thing. No extra words. */
 export const LOCKED_LABEL = 'Доступно после оплаты';
 export const PAYWALL_GO = 'Перейти к оплате';
 export const PAYWALL_LATER = 'Позже';
+
+/** Said on the tariffs (owner's decision of 29.11.2026). */
+export const BETA_NOTE = 'Идёт бета-тестирование. После его окончания цены и объём ресурсов в тарифах могут измениться. Изменения не затрагивают уже оплаченный период и купленные пакеты.';
 
 /** Until the payment service is connected the button of a paid plan cannot take money, and says so. */
 export const PAYMENT_STATUS_LINE = 'Оплата скоро будет доступна.';
@@ -39,12 +42,14 @@ export function planRows(plan: Plan, options?: {freeRenewable?: boolean | null})
         : options?.freeRenewable === null ? 'Проверяем доступные сообщения'
         : `${group(plan.messages)} ${pluralMessages(plan.messages)}, новые через ${monthsPhrase(plan.renewAfterIdleMonths ?? 3)} после последнего`
       : `${group(plan.messages)} ${pluralMessages(plan.messages)} на ${plan.periodDays} дней`;
-  // The good voice input is mentioned only once it exists.
-  const voiceLevel = voiceInputFor(plan.id);
-  const voice = voiceLevel === 'ai' && AI_VOICE_BUILT ? 'Голосовой ввод с ИИ' : 'Голосовой ввод';
+  // Listening to the answers is the premium plan's; the minutes are shared with the dictation.
+  const voice = plan.voiceMinutes === 0 ? 'Голосовой ввод'
+    : plan.id === 'premium' ? `Голосовой ввод и «Слушать»: ${plan.voiceMinutes} минут в месяц`
+      : `Голосовой ввод: ${plan.voiceMinutes} минут распознавания в месяц`;
   return [
     { text: messages, included: true },
     { text: `${plan.maxConversations} ${pluralRooms(plan.maxConversations)}`, included: true },
+    { text: `Сообщение до ${group(plan.typedCharsLimit)} знаков`, included: true },
     { text: 'Сквозная память', included: plan.features.crossMemory },
     { text: 'Динамика бесед', included: plan.features.conversationDynamics },
     { text: 'Прикрепление файлов', included: plan.features.fileAttachments },
@@ -58,6 +63,21 @@ export const PACK_TITLE = 'Докупить сообщения';
 /** "590 ₽ за 100 сообщений". */
 export function packPriceLine(): string {
   return `${group(PACK.priceRub)} ₽ за ${PACK.messages} ${pluralMessages(PACK.messages)}`;
+}
+
+/** The card of the bought voice on the tariffs page. */
+export const VOICE_PACK_TITLE = 'Докупить минуты голоса';
+
+export function voicePackPriceLine(): string {
+  return `${group(VOICE_PACK.priceRub)} ₽ за ${VOICE_PACK.seconds / 60} минут`;
+}
+
+export function voicePackRows(): string[] {
+  return [
+    'Тратятся после минут вашего тарифа',
+    `Действуют ${monthsPhrase(VOICE_PACK.validMonths)}`,
+    'Для тарифов с голосовым вводом',
+  ];
 }
 
 /** What the person should know before buying: when they are spent, how long they live, for whom. */

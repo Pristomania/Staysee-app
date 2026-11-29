@@ -52,7 +52,7 @@ export function serveRobokassaTestRoute(
       !Number.isSafeInteger(o.amountKopecks) ||
       o.mode !== "test" ||
       (o.productId !== "basic" && o.productId !== "premium" &&
-        o.productId !== "pack100") ||
+        o.productId !== "pack100" && o.productId !== "voice60") ||
       (o.status !== "pending" && o.status !== "test_paid" &&
         o.status !== "expired") ||
       typeof o.merchantLogin !== "string" ||

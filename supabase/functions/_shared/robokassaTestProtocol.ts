@@ -1,7 +1,7 @@
 /** Test-only protocol. Nothing here changes an account, calls a model or authorizes live payments. */
-import { PACK, PLANS } from "./plans.ts";
+import { PACK, PLANS, VOICE_PACK } from "./plans.ts";
 
-export type PaymentProductId = "basic" | "premium" | "pack100";
+export type PaymentProductId = "basic" | "premium" | "pack100" | "voice60";
 export type PaymentProduct = Readonly<
   { id: PaymentProductId; amountKopecks: number; name: string }
 >;
@@ -28,10 +28,15 @@ const catalog: Record<PaymentProductId, PaymentProduct> = {
     amountKopecks: PACK.priceRub * 100,
     name: `StaySee AI: ${PACK.messages} сообщений`,
   }),
+  voice60: Object.freeze({
+    id: "voice60",
+    amountKopecks: VOICE_PACK.priceRub * 100,
+    name: `StaySee AI: ${VOICE_PACK.seconds / 60} минут голоса`,
+  }),
 };
 
 export function getPaymentProduct(id: unknown): PaymentProduct {
-  if (id !== "basic" && id !== "premium" && id !== "pack100") {
+  if (id !== "basic" && id !== "premium" && id !== "pack100" && id !== "voice60") {
     throw new Error("unknown_product");
   }
   return catalog[id];

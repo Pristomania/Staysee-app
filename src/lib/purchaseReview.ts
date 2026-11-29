@@ -1,5 +1,5 @@
 import type { TestProduct } from "./paymentTestClient";
-import { PACK, PLANS } from "./plans";
+import { PACK, PLANS, VOICE_PACK } from "./plans";
 export interface PurchaseReview {
   title: string;
   priceRub: number;
@@ -20,7 +20,7 @@ export function restoreReviewFocus(
 }
 /** Product explanation only. The server alone decides real eligibility and stores the final price. */
 export function purchaseReview(product: TestProduct): PurchaseReview {
-  if (!["basic", "premium", "pack100"].includes(product)) {
+  if (!["basic", "premium", "pack100", "voice60"].includes(product)) {
     throw Error("invalid_product");
   }
   const common = {
@@ -31,6 +31,23 @@ export function purchaseReview(product: TestProduct): PurchaseReview {
   };
   const renewal =
     `После любой настоящей покупки новые бесплатные ${PLANS.free.messages} сообщений больше не начисляются.`;
+  if (product === "voice60") {
+    const minutes = VOICE_PACK.seconds / 60;
+    return {
+      ...common,
+      title: `${minutes} минут голоса`,
+      priceRub: VOICE_PACK.priceRub,
+      messages: 0,
+      periodDays: null,
+      validMonths: VOICE_PACK.validMonths,
+      conditions: [
+        `При настоящей покупке: ${minutes} минут голоса, срок — ${VOICE_PACK.validMonths} месяцев с покупки.`,
+        "Докупленные минуты расходуются после минут тарифа.",
+        "Минуты работают только на тарифе с голосовым вводом.",
+        "Покупка пакета не меняет тариф и его срок, не открывает дополнительные функции.",
+      ],
+    };
+  }
   if (product === "pack100") {
     return {
       ...common,

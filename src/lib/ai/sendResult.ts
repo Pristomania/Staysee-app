@@ -8,7 +8,9 @@ export type AiSendStatus =
   | 'network_error'
   | 'http_error'
   | 'empty_response'
-  | 'images_error';
+  | 'images_error'
+  /** Refused by a limit of the plan before anything was spent: too long, or no files or pictures left. */
+  | 'limit_error';
 
 export interface AiSendResult {
   status: AiSendStatus;
@@ -16,6 +18,8 @@ export interface AiSendResult {
   /** The person's message as the server used it, with the picture description lines (only with pictures). */
   userText?: string;
   userMessage?: string;
+  /** The sending is paused by the spending ceiling: the app offers «Сообщить в поддержку». */
+  supportReport?: boolean;
 }
 
 export function isAiSendSuccess(

@@ -26,8 +26,11 @@ it('hashes exactly the expanded offer the person reads, not its source template'
   const meta = JSON.parse(/export const OFFER_META = (\{[\s\S]*?\});/.exec(buildLegalFiles()['src/content/legal/offer.ts'])[1]);
   assert.equal(meta.sha256, createHash('sha256').update(docs.offer).digest('hex'));
   assert.notEqual(meta.sha256, createHash('sha256').update(source).digest('hex'));
-  assert.ok(docs.offer.includes('1 990 ₽'));
-  assert.ok(docs.offer.includes('590 ₽'));
+  assert.match(docs.offer, /2\s490 ₽/);
+  assert.match(docs.offer, /990 ₽/);
+  assert.ok(docs.offer.includes('| Пакет голоса |'));
+  assert.match(docs.offer, /сообщение до 2\s000 знаков/);
+  assert.ok(docs.offer.includes('одна запись до 5 минут'));
 });
 
 it('uses the actual feature flags and renewal limits instead of promising disabled features', () => {
