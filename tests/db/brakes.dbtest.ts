@@ -93,6 +93,43 @@ describe("the brakes against programs on the real database", { skip: !process.en
     await deleteUser(admin, other);
   });
 
+  it("money stops paid work: a safety ceiling without limits, the plan's ceiling with them", async () => {
+    refused((await person.rpc("paid_work_stopped", { p_user_id: userId })).error, "asking about the money");
+    const stopped = () => must(admin.rpc("paid_work_stopped", { p_user_id: userId }), "stopped") as Promise<boolean>;
+    const account = (values: Record<string, unknown>) => must(admin.from("user_usage_tiers").update(values).eq("user_id", userId).select("user_id"), "account");
+    const spend = (cost: number, daysAgo = 0) => must(admin.from("ai_usage_logs").insert({ user_id: userId, model: "x", cost, created_at: new Date(Date.now() - daysAgo * 86_400_000).toISOString() }).select("id"), "spend");
+    const forget = () => must(admin.from("ai_usage_logs").delete().eq("user_id", userId).select("id"), "forget the costs");
+
+    await account({ unlimited_usage: true, cost_reset_at: null });
+    assert.equal(await stopped(), false);
+    await spend(7);
+    assert.equal(await stopped(), false, "under the day's ceiling");
+    await spend(1);
+    assert.equal(await stopped(), true, "the day's ceiling");
+    await account({ cost_reset_at: new Date().toISOString() });
+    assert.equal(await stopped(), false, "given back by the owner");
+    await forget();
+    await account({ cost_reset_at: null });
+    for (const day of [3, 8, 13, 18, 23, 27]) await spend(7, day);
+    await spend(7, 40);
+    assert.equal(await stopped(), false, "an old cost does not count");
+    await spend(25, 5);
+    assert.equal(await stopped(), true, "the ceiling of thirty days");
+    await forget();
+
+    await account({ unlimited_usage: false, tier: "basic", access_source: "manual", period_started_at: new Date(Date.now() - 86_400_000).toISOString() });
+    await spend(13);
+    assert.equal(await stopped(), false);
+    await spend(1);
+    assert.equal(await stopped(), true, "the ceiling of the basic plan");
+    await forget();
+    await account({ unlimited_usage: false, tier: "free" });
+
+    for (const kind of ["dictation", "speech"]) {
+      assert.ok(await must(admin.rpc("claim_paid_work_slot", { p_user_id: userId, p_kind: kind, p_max: 1, p_ttl_seconds: 5 }), kind));
+    }
+  });
+
   it("one row cannot be huge", async () => {
     const big = await person.from("messages").insert({ conversation_id: conversationId, sender: "user", content: "я".repeat(60_001) });
     assert.match(big.error?.message ?? "", /messages_content_size/);

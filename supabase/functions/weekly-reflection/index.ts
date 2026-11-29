@@ -8,7 +8,7 @@ import { buildUsageLogRow, logOpenRouterUsage } from "../_shared/usageAnalytics.
 import { generateWeeklyReflectionText } from "../_shared/weeklyReflection.ts";
 import { resolveVerifiedChatUser } from "../_shared/authUser.ts";
 import { isFeatureAvailable } from "../_shared/plans.ts";
-import { claimPaidWork, type PaidWork, reflectionAllowed } from "../_shared/paidWork.ts";
+import { claimPaidWork, type PaidWork, paidWorkStopped, reflectionAllowed } from "../_shared/paidWork.ts";
 
 /** The function runtime keeps the work given to it going after the response has left. */
 declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
@@ -128,15 +128,15 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Every look back is paid for: one at a time, and only a few a day.
-    if (!rate.unlimited) {
-      const refuse = (status: number, error: string) =>
-        new Response(JSON.stringify({ error, text: null }), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      const work = await claimPaidWork(makeServiceClient(), userId, "reflection");
-      if (work.state !== "taken") return work.state === "busy" ? refuse(429, "rate_limit") : refuse(503, "unavailable");
-      paidWork = work;
-      if (!(await reflectionAllowed(makeServiceClient(), userId, conversationId))) return refuse(429, "rate_limit");
-    }
+    // Every look back is paid for: one at a time, only a few a day, and not past the money ceiling.
+    const refuse = (status: number, error: string) =>
+      new Response(JSON.stringify({ error, text: null }), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    const work = await claimPaidWork(makeServiceClient(), userId, "reflection", { unlimited: rate.unlimited === true });
+    if (work.state !== "taken") return work.state === "busy" ? refuse(429, "rate_limit") : refuse(503, "unavailable");
+    paidWork = work;
+    const stopped = await paidWorkStopped(makeServiceClient(), userId);
+    if (stopped !== false) return stopped ? refuse(429, "rate_limit") : refuse(503, "unavailable");
+    if (!(await reflectionAllowed(makeServiceClient(), userId, conversationId))) return refuse(429, "rate_limit");
 
     const { text, generated } = await generateWeeklyReflectionText(
       userSupabase,

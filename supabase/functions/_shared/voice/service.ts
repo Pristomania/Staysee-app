@@ -6,7 +6,7 @@
  *    number (a text sent by the browser is never read aloud);
  *  - every request that reached Cloud.ru and was paid for is written down with its seconds.
  */
-import type { PaidWork } from "../paidWork.ts";
+import type { PaidWork, PaidWorkKind } from "../paidWork.ts";
 import { CloudruVoiceError } from "./cloudruVoice.ts";
 import { DICTATION_MODEL, dictationCostUsd, SPEECH_MODEL, speechCostUsd } from "./pricing.ts";
 import { halveForSpeech, speechTextOf, splitForSpeech } from "./speechText.ts";
@@ -57,7 +57,9 @@ export interface VoiceDeps {
   /** null when it could not be read: the voice is closed then. */
   allowance(userId: string): Promise<VoiceAllowance | null>;
   /** One of the person's places for paid voice work that runs at the same moment (paidWork.ts). */
-  claim(userId: string): Promise<PaidWork>;
+  claim(userId: string, kind: Extract<PaidWorkKind, "dictation" | "speech">, unlimited: boolean): Promise<PaidWork>;
+  /** The safety ceiling of an account without limits (migration 120); null when it could not be asked. */
+  stopped(userId: string): Promise<boolean | null>;
   loadReply(person: { userId: string; token: string }, messageId: string): Promise<{ content: string; conversationId: string } | "not_found" | "locked" | null>;
   transcribe(recording: Uint8Array): Promise<string>;
   speak(part: string, onAudio: (audio: Uint8Array) => void, signal: AbortSignal): Promise<void>;
@@ -101,6 +103,9 @@ async function readBody(req: Request, limit: number): Promise<Uint8Array | null>
   return bytes.length > limit ? null : bytes;
 }
 
+/** Far above the longest reply (about 6 300 signs on 29.11.2026). */
+const MAX_SPEECH_CHARACTERS = 15_000;
+
 /** Done when the cost of the request is written: until then the minutes do not show it, so its place stays taken. */
 type Turn = { written: Promise<unknown> };
 
@@ -142,6 +147,8 @@ async function speak(req: Request, deps: VoiceDeps, person: { userId: string; to
   if (reply === "locked") return json(403, { error: "conversation_locked" });
   const parts = splitForSpeech(speechTextOf(reply.content));
   if (parts.length === 0) return json(400, { error: "nothing_to_say" });
+  // A saved row can be far longer than any reply: it would be read for money long after the minutes ran out.
+  if (parts.reduce((sum, part) => sum + part.length, 0) > MAX_SPEECH_CHARACTERS) return json(400, { error: "too_long" });
 
   const started = Date.now();
   const stop = new AbortController();
@@ -231,16 +238,20 @@ export async function handleVoice(req: Request, deps: VoiceDeps): Promise<Respon
   if (!allowance) return json(503, { error: "unavailable" });
 
   if (action === "transcribe" || action === "speak") {
-    const place = allowance.unlimited ? null : await deps.claim(person.userId);
-    if (place && place.state !== "taken") return place.state === "busy" ? json(429, { error: "busy" }) : json(503, { error: "unavailable" });
+    const place = await deps.claim(person.userId, action === "transcribe" ? "dictation" : "speech", allowance.unlimited);
+    if (place.state !== "taken") return place.state === "busy" ? json(429, { error: "busy" }) : json(503, { error: "unavailable" });
     const turn: Turn = { written: Promise.resolve() };
     try {
       // The minutes are read again once the place is ours: what finished a moment ago is counted.
-      const current = place ? await deps.allowance(person.userId) : allowance;
+      const current = await deps.allowance(person.userId);
       if (!current) return json(503, { error: "unavailable" });
+      if (current.unlimited) {
+        const stopped = await deps.stopped(person.userId);
+        if (stopped !== false) return stopped ? json(403, { error: "cost_cap" }) : json(503, { error: "unavailable" });
+      }
       return action === "transcribe" ? await transcribe(req, deps, person.userId, current, turn) : await speak(req, deps, person, current, turn);
     } finally {
-      if (place?.state === "taken") deps.keepAlive(turn.written.catch(() => {}).then(place.release));
+      deps.keepAlive(turn.written.catch(() => {}).then(place.release));
     }
   }
   const left = remaining(allowance);

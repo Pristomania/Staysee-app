@@ -125,6 +125,26 @@ describe('heavy Word files', () => {
     );
   });
 
+  it('counts every part: the text of a Word file may sit under any name', async () => {
+    for (const name of ['word/other.xml', 'word/text.bin']) {
+      const zip = await JSZip.loadAsync(await docxWithParagraphs(['маленький']));
+      zip.file(name, 'а'.repeat(DOCX_MAX_XML_BYTES));
+      const buffer = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+      await assert.rejects(
+        () => readFileAsText(new File([buffer], 'бомба.docx'), loaders),
+        (error: unknown) => error instanceof FileTextError && error.problem === 'too_big',
+        name,
+      );
+    }
+  });
+
+  it('still reads a document with a large picture inside', async () => {
+    const zip = await JSZip.loadAsync(await docxWithParagraphs(['С картинкой.']));
+    zip.file('word/media/photo.jpeg', new Uint8Array(4 * 1024 * 1024));
+    const buffer = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    assert.equal(await readFileAsText(new File([buffer], 'фото.docx'), loaders), 'С картинкой.');
+  });
+
   it('still reads an ordinary document of a few hundred kilobytes of XML', async () => {
     const buffer = await docxWithParagraphs(Array.from({ length: 2_000 }, (_, index) => `Абзац номер ${index}, про жизнь.`));
     const text = await readFileAsText(new File([buffer], 'длинный.docx'), loaders);

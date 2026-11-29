@@ -35,6 +35,7 @@ function setup(options: Partial<VoiceDeps> & { allowanceIs?: VoiceAllowance | nu
     switchedOn: () => true,
     allowance: async () => allowanceIs === undefined ? PREMIUM : allowanceIs,
     claim: async () => ({ state: "taken", release: async () => {} }),
+    stopped: async () => false,
     loadReply: async () => ({ content: "**Первое** предложение. 🌿 Второе.", conversationId: CONVERSATION }),
     transcribe: async (recording) => { transcribed.push(recording.length); return "Привет."; },
     speak: async (part, onAudio) => { spoken.push(part); onAudio(new Uint8Array(48000)); },
@@ -342,11 +343,32 @@ describe("one voice request at a time", () => {
       assert.equal(transcribed.length + spoken.length, 0);
     }
   });
+});
 
-  it("asks no place for an account without a limit", async () => {
-    let asked = 0;
-    const { deps } = setup({ claim: async () => { asked += 1; return { state: "busy" }; } });
-    assert.equal((await handleVoice(call("transcribe", wav(2)), deps)).status, 200);
-    assert.equal(asked, 0);
+describe("the limits of the voice that a program would try", () => {
+  it("gives dictating and listening their own places, and tells that an account has no limits", async () => {
+    const asked: Array<[string, boolean]> = [];
+    const { deps } = setup({ claim: async (_userId, kind, unlimited) => { asked.push([kind, unlimited]); return { state: "taken", release: async () => {} }; } });
+    await handleVoice(call("transcribe", wav(1)), deps);
+    await handleVoice(speak(), deps);
+    await handleVoice(call("status"), deps);
+    assert.deepEqual(asked, [["dictation", true], ["speech", true]]);
+  });
+
+  it("stops an account without limits at its safety ceiling, before anything is paid", async () => {
+    for (const [stopped, status] of [[true, 403], [null, 503]] as const) {
+      const { deps, transcribed, spoken } = setup({ stopped: async () => stopped });
+      assert.equal((await handleVoice(call("transcribe", wav(2)), deps)).status, status);
+      assert.equal((await handleVoice(speak(), deps)).status, status);
+      assert.equal(transcribed.length + spoken.length, 0);
+    }
+  });
+
+  it("does not read a saved text far longer than any reply", async () => {
+    const { deps, spoken } = setup({ loadReply: async () => ({ content: "Длинное предложение. ".repeat(900), conversationId: CONVERSATION }) });
+    const response = await handleVoice(speak(), deps);
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "too_long" });
+    assert.equal(spoken.length, 0);
   });
 });

@@ -6,8 +6,8 @@
 #
 #   bash bootstrap.sh "ssh-ed25519 AAAA... staysee-deploy"
 #
-# Safe to run again. It installs nginx and certbot, creates the limited user "deploy", prepares the folders,
-# and installs two small helper commands. It does not touch SSH settings, does not install any VPN,
+# Safe to run again. It installs nginx and certbot, creates the limited user "deploy" (it can only replace the site's
+# files and has no command as root), prepares the folders, and installs two small helper commands for root. It does not touch SSH settings, does not install any VPN,
 # and does not request a certificate (that is a separate step, after DNS points here).
 set -euo pipefail
 
@@ -33,16 +33,16 @@ chmod 600 /home/deploy/.ssh/authorized_keys
 # 2. Folders. The voice-dictation model lives outside the deploy folder and is uploaded separately.
 install -d -m 755 -o deploy -g www-data /var/www/Staysee-app /var/www/Staysee-app/dist
 install -d -m 755 /var/www/certbot /var/www/staysee-voice-model
-install -d -m 755 -o deploy -g deploy /home/deploy/incoming
 
-# 3. Helper: apply the nginx config that the deploy uploaded. Runs as root, takes no arguments.
+# 3. Helper for root: apply an nginx config given as a file (deploy/nginx/staysee.ru.conf), put the old one back if it
+# does not pass the check:  staysee-apply-nginx /root/staysee.ru.conf
 cat > /usr/local/bin/staysee-apply-nginx <<'HELPER'
 #!/usr/bin/env bash
 set -euo pipefail
-SRC=/home/deploy/incoming/staysee.ru.conf
+SRC="${1:-}"
 DST=/etc/nginx/sites-available/staysee
 ROOT=/var/www/Staysee-app/dist
-[ -f "$SRC" ] || { echo "Нет файла $SRC"; exit 1; }
+[ -n "$SRC" ] && [ -f "$SRC" ] || { echo "Использование: staysee-apply-nginx путь/к/staysee.ru.conf"; exit 1; }
 [ -f "$ROOT/index.html" ] || { echo "В $ROOT нет index.html"; exit 1; }
 tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
 sed 's/\r$//' "$SRC" | sed "s|@@STAYSEE_WEB_ROOT@@|$ROOT|g" > "$tmp"
@@ -88,10 +88,8 @@ echo "Сертификат выпущен. Запустите выкладку �
 HELPER
 chmod 755 /usr/local/bin/staysee-issue-cert
 
-# 5. The deploy user may run exactly one command as root.
-printf 'deploy ALL=(root) NOPASSWD: /usr/local/bin/staysee-apply-nginx\n' > /etc/sudoers.d/staysee-deploy
-chmod 440 /etc/sudoers.d/staysee-deploy
-visudo -cf /etc/sudoers.d/staysee-deploy >/dev/null
+# 5. The deploy user runs nothing as root. A server prepared before 29.11.2026 had one such command: it is taken away.
+rm -f /etc/sudoers.d/staysee-deploy
 
 # 6. Firewall: only SSH, HTTP and HTTPS. (The provider's own security group must allow them too.)
 ufw allow 22/tcp >/dev/null

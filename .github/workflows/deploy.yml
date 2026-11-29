@@ -100,7 +100,9 @@ jobs:
       - name: Smoke-test built site
         run: npm run smoke:bundle
 
-      - name: Upload the site and apply nginx
+      # Only the site's files are sent. The web server's settings belong to root and are applied by hand (29.11.2026):
+      # a deploy key that could hand root a settings file could become root.
+      - name: Upload the site
         env:
           RU_HOST: ${{ secrets.RU_HOST }}
           RU_USER: ${{ secrets.RU_USER }}
@@ -123,8 +125,6 @@ jobs:
           printf '%s\n' "$RU_SSH_KEY" > "$dir/id"
           SSH="ssh -i $dir/id -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$dir/known_hosts"
           rsync -az --delete -e "$SSH" dist/ "$RU_USER@$RU_HOST:/var/www/Staysee-app/dist/"
-          rsync -az -e "$SSH" deploy/nginx/staysee.ru.conf "$RU_USER@$RU_HOST:/home/deploy/incoming/staysee.ru.conf"
-          $SSH "$RU_USER@$RU_HOST" "sudo -n /usr/local/bin/staysee-apply-nginx"
 
       - name: Verify production site
         env:
