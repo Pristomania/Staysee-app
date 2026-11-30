@@ -378,6 +378,11 @@ Deno.serve({ onError }, async (req: Request) => {
   // Keep the wall clock above the 150s request idle timeout configured in Compose.
   const workerTimeoutMs = 400_000
   const requestAbsentTimeoutMs = 60_000
+  // StaySee: processor time of one worker, counted over all the requests it serves. The runtime's own limits are 1 s
+  // and 2 s, made for light use: under load a busy worker was ended together with every request in it (error 546, load
+  // test of 30.11.2026). At the soft limit a worker takes no new requests; the hard one ends a runaway.
+  const cpuTimeSoftLimitMs = 120_000
+  const cpuTimeHardLimitMs = 240_000
   const noModuleCache = false
   // Using a common Import Map for all functions 
   // to use a scope 'deno.json' it must be dinamically resolved base on the 'service_name'
@@ -400,6 +405,8 @@ Deno.serve({ onError }, async (req: Request) => {
         servicePath,
         memoryLimitMb,
         workerTimeoutMs,
+        cpuTimeSoftLimitMs,
+        cpuTimeHardLimitMs,
         context: { supervisor: { requestAbsentTimeoutMs } },
         noModuleCache,
         importMapPath,
