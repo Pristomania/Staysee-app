@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, Pencil, X } from 'lucide-react';
+import { Check, ChevronDown, Lock, Pencil, X } from 'lucide-react';
 import { ConfirmDeleteButton } from '../ConfirmDeleteButton';
 import { MessageFeedback } from '../chat/MessageFeedback';
 import { loadFeedback, type FeedbackState } from '../../lib/messageFeedback';
@@ -7,6 +7,9 @@ import { DYNAMICS_FEEDBACK_COPY, DYNAMICS_FEEDBACK_GROUP_LABEL } from '../../lib
 import { supabaseDynamicsFeedbackDeps } from '../../lib/dynamicsFeedbackClient';
 import { ConversationHubNav } from '../ConversationHubNav';
 import { LockedFeaturePanel } from '../LockedPanels';
+import { DynamicsArchive } from '../DynamicsArchive';
+import { SummaryText } from '../SummaryText';
+import { useDeadlineReached } from '../../lib/useDeadlineReached';
 import { MonthSummarySection } from '../MonthSummarySection';
 import { supabaseMonthSummaryDeps } from '../../lib/monthSummary';
 import { usePlan } from '../../context/PlanContext';
@@ -18,7 +21,6 @@ import {conversationClient} from '../../lib/conversationAccessBrowser';
 import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
 import {
-  buildAliveView,
   buildChangingView,
   buildRepeatingView,
   fetchRepeatingThemes,
@@ -26,7 +28,7 @@ import {
   fetchMessageActivityForConversation,
   type ConversationDynamicsData,
 } from '../../lib/conversationDynamicsView';
-import { DYNAMICS_COPY, DYNAMICS_WEEKLY_TREND_MIN_WEEKLIES } from '../../lib/dynamicsCopy';
+import { DYNAMICS_COPY } from '../../lib/dynamicsCopy';
 import { formatWeeklyPeriod } from '../../lib/dynamicsDates';
 import { REFLECTION_COPY } from '../../lib/reflectionCopy';
 import {
@@ -38,7 +40,7 @@ import {
   type ProgressEntry,
   type WeeklyCooldownStatus,
 } from '../../lib/progressDiary';
-import { ScreenBackHeader, StickyScreenLayout, useSectionLabelClass } from '../layout';
+import { ScreenBackHeader, StickyScreenLayout } from '../layout';
 import type { Conversation } from '../../types';
 
 type ConvOption = Pick<Conversation, 'id' | 'title'>;
@@ -54,152 +56,6 @@ function formatNextAvailable(iso: string) {
   } catch {
     return '';
   }
-}
-
-function CollapsibleBlock({
-  title,
-  meta,
-  count,
-  open,
-  onToggle,
-  cardClass,
-  theme,
-  children,
-  intro,
-}: {
-  title: string;
-  meta?: string;
-  count?: number;
-  open: boolean;
-  onToggle: () => void;
-  cardClass: string;
-  theme: ReturnType<typeof useTheme>['theme'];
-  children: React.ReactNode;
-  intro?: string;
-}) {
-  return (
-    <div className="space-y-0">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className={`${cardClass} w-full px-4 py-3 flex items-center justify-between gap-3 text-left`}
-      >
-        <span className={`min-w-0 flex-1 ${theme.textPrimary}`}>
-          <span className="block text-sm font-light truncate">{title}</span>
-          {meta ? (
-            <span className={`block text-[11px] font-light mt-0.5 ${theme.textMuted} opacity-85 truncate`}>
-              {meta}
-            </span>
-          ) : null}
-        </span>
-        <span className="flex items-center gap-2 shrink-0">
-          {count != null && count > 0 && !meta ? (
-            <span className={`${theme.textMuted} text-xs font-light opacity-80`}>{count}</span>
-          ) : null}
-          <ChevronDown
-            className={`w-4 h-4 ${theme.textMuted} transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-            strokeWidth={1.5}
-          />
-        </span>
-      </button>
-      {open && (
-        <div className={`${cardClass} border-t-0 rounded-t-none px-4 pb-4 pt-2 -mt-px space-y-2`}>
-          {intro ? (
-            <p className={`${theme.textMuted} text-[11px] font-light opacity-80`}>{intro}</p>
-          ) : null}
-          {children}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function TrendGroup({
-  direction,
-  label,
-  items,
-  theme,
-}: {
-  direction: 'up' | 'down' | 'repeat';
-  label: string;
-  items: string[];
-  theme: ReturnType<typeof useTheme>['theme'];
-}) {
-  if (!items.length) return null;
-  const symbol = direction === 'up' ? '↑' : direction === 'down' ? '↓' : '↻';
-  return (
-    <div className={`rounded-lg border px-3 py-2.5 ${theme.border} bg-black/[0.04]`}>
-      <p className={`${theme.textMuted} text-[11px] font-light mb-2 opacity-90`}>
-        {symbol} {label}
-      </p>
-      <ul className="space-y-1.5">
-        {items.map((text) => (
-          <li
-            key={text}
-            className={`${theme.textSecondary} text-[13px] font-light leading-[1.6] pl-0 flex gap-2`}
-          >
-            <span className={`${theme.textMuted} opacity-60 shrink-0`}>•</span>
-            <span className="min-w-0 break-words">{text}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function RepeatingThemesList({
-  items,
-  theme,
-}: {
-  items: Array<{ text: string; displayText: string; sublabel: string }>;
-  theme: ReturnType<typeof useTheme>['theme'];
-}) {
-  return (
-    <div className={`rounded-lg border px-3 py-3 ${theme.border} bg-black/[0.04]`}>
-      <p className={`${theme.textMuted} text-[11px] font-light mb-2.5 opacity-90`}>
-        {DYNAMICS_COPY.repeatingIntro}
-      </p>
-      <ul className="space-y-2">
-        {items.map((item) => (
-          <li key={item.text} className="flex gap-2 items-start min-w-0">
-            <span className={`${theme.textMuted} text-[13px] opacity-60 shrink-0 pt-0.5`}>•</span>
-            <div className="min-w-0 flex-1">
-              <p className={`${theme.textSecondary} text-[13px] font-light leading-[1.6] break-words`}>
-                {item.displayText}
-              </p>
-              {item.sublabel === 'returnsHere' ? (
-                <p className={`${theme.textMuted} text-[10px] font-light mt-0.5 opacity-75`}>
-                  {DYNAMICS_COPY.returnsHere}
-                </p>
-              ) : null}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function TextCard({
-  text,
-  sublabel,
-  theme,
-}: {
-  text: string;
-  sublabel?: string;
-  theme: ReturnType<typeof useTheme>['theme'];
-}) {
-  return (
-    <div className={`rounded-lg border px-3 py-2.5 ${theme.border} bg-black/[0.04]`}>
-      {sublabel ? (
-        <p className={`${theme.textMuted} text-[10px] font-light mb-1 opacity-75`}>{sublabel}</p>
-      ) : null}
-      <p className={`${theme.textSecondary} text-[13px] font-light leading-[1.65] whitespace-pre-wrap`}>
-        {text}
-      </p>
-    </div>
-  );
 }
 
 function WeeklyEntryCard({
@@ -231,6 +87,7 @@ function WeeklyEntryCard({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left"
       >
         <span className={`${theme.textPrimary} text-sm font-light min-w-0 truncate`}>
@@ -254,6 +111,7 @@ function WeeklyEntryCard({
               <div className="flex flex-col gap-1 shrink-0">
                 <button
                   type="button"
+                  aria-label="Сохранить обзор"
                   onClick={() => {
                     onSave(draft);
                     setEditing(false);
@@ -264,6 +122,7 @@ function WeeklyEntryCard({
                 </button>
                 <button
                   type="button"
+                  aria-label="Отменить редактирование"
                   onClick={() => {
                     setDraft(entry.content);
                     setEditing(false);
@@ -309,8 +168,10 @@ export function ConversationDynamicsScreen() {
     dynamicsReturnScreen,
   } = useApp();
   const { theme } = useTheme();
-  const { has: planHas, counter } = usePlan();
-  const sectionLabel = useSectionLabelClass();
+  const { has: planHas } = usePlan();
+  const weeklyAllowed = planHas('conversationDynamics');
+  const monthlyAllowed = planHas('monthSummary');
+  const [period, setPeriod] = useState<'week' | 'month'>('week');
 
   const fromProfile = dynamicsReturnScreen === 'profile';
   const showHub = !fromProfile && !!currentConversation?.id;
@@ -327,13 +188,8 @@ export function ConversationDynamicsScreen() {
   const [weeklyBusy, setWeeklyBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [openSections, setOpenSections] = useState({
-    latest: true,
-    history: false,
-    changing: true,
-    repeating: false,
-    alive: false,
-  });
+  const loadGeneration = useRef(0);
+  const [loadedConvId, setLoadedConvId] = useState<string | null>(null);
   const conversationsRef = useRef(conversations);
   const selectedConvIdRef = useRef(selectedConvId);
   const currentConversationIdRef = useRef(currentConversation?.id);
@@ -344,12 +200,6 @@ export function ConversationDynamicsScreen() {
   const convId = fromProfile ? selectedConvId : currentConversation?.id;
   const convTitle =
     conversations.find((c) => c.id === convId)?.title ?? currentConversation?.title;
-
-  const cardBase = [
-    'w-full rounded-xl border transition-all duration-300',
-    theme.surface,
-    theme.border,
-  ].join(' ');
 
   useEffect(() => {
     if(!fromProfile||!user)return;
@@ -371,10 +221,11 @@ export function ConversationDynamicsScreen() {
       setConvsLoading(false);
     }).catch(()=>{if(isCurrent())setConvsLoading(false);});
     return()=>{active=false;};
-  },[fromProfile,setConversations,setCurrentConversation,user?.id,lease]);
+  },[fromProfile,setConversations,setCurrentConversation,user,lease]);
 
   const load = useCallback(async () => {
-    if (!user || !convId) {
+    const generation = ++loadGeneration.current;
+    if (!user || !convId || !weeklyAllowed) {
       setLoading(false);
       setWeeklies([]);
       setDynamicsData(null);
@@ -382,6 +233,9 @@ export function ConversationDynamicsScreen() {
       return;
     }
     setLoading(true);
+    setWeeklies([]);
+    setDynamicsData(null);
+    setCooldown(null);
     setError(null);
     try {
       const [weeklyRows, repeatingThemes, linkedPairs, activity, cd] = await Promise.all([
@@ -391,6 +245,7 @@ export function ConversationDynamicsScreen() {
         fetchMessageActivityForConversation(convId),
         getWeeklyCooldownStatus(convId),
       ]);
+      if (generation !== loadGeneration.current) return;
       setWeeklies(weeklyRows);
       setCooldown(cd);
       setDynamicsData({
@@ -400,14 +255,18 @@ export function ConversationDynamicsScreen() {
         messageActivity: activity,
       });
     } catch {
-      setError('Не удалось загрузить динамику.');
+      if (generation === loadGeneration.current) setError('Не удалось загрузить динамику.');
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) {
+        setLoading(false);
+        setLoadedConvId(convId);
+      }
     }
-  }, [user, convId]);
+  }, [user, convId, weeklyAllowed]);
 
   useEffect(() => {
     void load();
+    return () => { loadGeneration.current += 1; };
   }, [load]);
 
   const changing = useMemo(
@@ -418,11 +277,6 @@ export function ConversationDynamicsScreen() {
     () => (dynamicsData ? buildRepeatingView(dynamicsData) : []),
     [dynamicsData],
   );
-  const alive = useMemo(
-    () => (dynamicsData ? buildAliveView(dynamicsData) : []),
-    [dynamicsData],
-  );
-
   const latestWeekly = weeklies[0] ?? null;
   const historyWeeklies = weeklies.slice(1);
 
@@ -464,24 +318,13 @@ export function ConversationDynamicsScreen() {
     );
   }
 
-  function toggleSection(key: keyof typeof openSections) {
-    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
-  }
-
-  const showWeeklyTrend =
-    weeklies.length >= DYNAMICS_WEEKLY_TREND_MIN_WEEKLIES &&
-    changing &&
-    !changing.empty &&
-    (changing.newItems.length > 0 || changing.fadedItems.length > 0);
-
   async function handleWeekly() {
-    if (!user || !convId) return;
+    if (!user || !convId || !weeklyAllowed) return;
     setWeeklyBusy(true);
     setError(null);
     const result = await saveWeeklyDynamics(user.id, convId, convTitle);
     if (result.ok) {
       await load();
-      setOpenSections((prev) => ({ ...prev, latest: true, history: false }));
     } else if (result.reason === 'cooldown') {
       setError(
         `${REFLECTION_COPY.weeklyCooldown}: ${formatNextAvailable(result.nextAvailableAt ?? '')}`,
@@ -516,241 +359,77 @@ export function ConversationDynamicsScreen() {
     setBusyId(null);
   }
 
+  const deadlineReached = useDeadlineReached(cooldown?.nextAvailableAt);
   if (!user) return null;
 
-  const weeklyDisabled = weeklyBusy || (cooldown !== null && !cooldown.canCreate);
+  const weeklyWaiting = cooldown !== null && !cooldown.canCreate && !deadlineReached;
+  const weeklyDisabled = weeklyBusy || weeklyWaiting;
   const backLabel = dynamicsReturnScreen === 'chat' ? 'К беседе' : 'В контекст';
 
-  // A plan without the dynamics sees the section's name and the "after payment" button, nothing else.
-  if (!planHas('conversationDynamics')) {
-    return (
-      <StickyScreenLayout
-        header={(
-          <ScreenBackHeader
-            pinned
-            onBack={() => navigateBack()}
-            title={DYNAMICS_COPY.title}
-            subtitle={DYNAMICS_COPY.subtitle}
-            backLabel={backLabel}
-          />
-        )}
-      >
-        <ConversationHubNav active="dynamics" show={showHub} />
-        <LockedFeaturePanel hint={DYNAMICS_COPY.intro} />
-      </StickyScreenLayout>
-    );
-  }
-
+  const activeAllowed = period === 'week' ? weeklyAllowed : monthlyAllowed;
   return (
-    <StickyScreenLayout
-      header={(
-        <ScreenBackHeader
-          pinned
-          onBack={() => navigateBack()}
-          title={DYNAMICS_COPY.title}
-          subtitle={
-            fromProfile
-              ? 'Динамика только для выбранной беседы'
-              : convTitle
-                ? `${DYNAMICS_COPY.subtitle} · ${convTitle}`
-                : DYNAMICS_COPY.subtitle
-          }
-          backLabel={backLabel}
-        />
-      )}
-    >
-      <p className={`${theme.textMuted} text-xs font-light leading-relaxed mb-4 opacity-90`}>
-        {DYNAMICS_COPY.intro}
-      </p>
-
+    <StickyScreenLayout header={<ScreenBackHeader pinned onBack={() => navigateBack()}
+      title="Динамика" backLabel={backLabel} subtitle={!fromProfile ? convTitle : undefined} />}>
       <ConversationHubNav active="dynamics" show={showHub} />
-
-      {error && (
-        <p className="text-red-400/80 text-xs font-light text-center mb-4">{error}</p>
-      )}
-
-      {fromProfile && (
-        <section className="mb-6">
-          <p className={sectionLabel}>Беседа</p>
-          {convsLoading ? (
-            <div className="flex justify-center py-6">
-              <div className={`w-5 h-5 border-2 ${theme.spinnerBorder} ${theme.spinnerTop} rounded-full animate-spin`} />
-            </div>
-          ) : (
-            <ConversationScopePicker
-              cardClass={cardBase}
-              options={convOptions}
-              selectedId={selectedConvId}
-              onSelect={(id) => {
-                setSelectedConvId(id);
-                const conv = conversations.find((c) => c.id === id);
-                if (conv) setCurrentConversation(conv);
-              }}
-            />
-          )}
-        </section>
-      )}
-
-      {!convId ? (
-        fromProfile && !convsLoading ? (
-          <p className={`${theme.textMuted} text-sm font-light`}>Выберите беседу.</p>
-        ) : null
-      ) : loading ? (
-        <p className={`${theme.textMuted} text-sm font-light`}>{DYNAMICS_COPY.loading}</p>
-      ) : (
-        <div className="space-y-3 pb-6">
-          <section className={`${cardBase} px-4 py-4`}>
-            <p className={sectionLabel}>{REFLECTION_COPY.weeklySection}</p>
-            <div className={`${theme.textMuted} text-xs font-light leading-relaxed mt-2 mb-3 space-y-1`}>
-              {REFLECTION_COPY.weeklyHintLines.map((line) => (
-                <p key={line}>{line}</p>
-              ))}
-            </div>
-            {cooldown && !cooldown.canCreate && cooldown.nextAvailableAt && (
-              <p className={`${theme.textMuted} text-[11px] font-light mb-3`}>
-                {REFLECTION_COPY.weeklyCooldown}{' '}
-                {formatNextAvailable(cooldown.nextAvailableAt)}
-              </p>
-            )}
-            <button
-              type="button"
-              disabled={weeklyDisabled}
+      {fromProfile && <div className="mb-5">
+        {convsLoading ? <p className={`${theme.textMuted} text-sm`}>Загружаю беседы…</p> :
+          <ConversationScopePicker plain options={convOptions} selectedId={selectedConvId} onSelect={(id) => {
+            setSelectedConvId(id);
+            const conv = conversations.find((c) => c.id === id);
+            if (conv) setCurrentConversation(conv);
+          }} />}
+      </div>}
+      <nav aria-label="Период обзора" className={`mb-6 flex border-b ${theme.border}`}>
+        {(['week', 'month'] as const).map((value) => {
+          const allowed = value === 'week' ? weeklyAllowed : monthlyAllowed;
+          return <button key={value} type="button" aria-pressed={period === value}
+            aria-label={`${value === 'week' ? 'Неделя' : 'Месяц'}${allowed ? '' : ' — закрыто по тарифу'}`}
+            onClick={() => setPeriod(value)}
+            className={`flex flex-1 items-center justify-center gap-2 border-b-2 py-3 text-sm ${period === value ? `${theme.textPrimary} border-current` : `${theme.textSecondary} border-transparent`}`}>
+            {value === 'week' ? 'Неделя' : 'Месяц'}{!allowed && <Lock aria-hidden="true" className="h-3.5 w-3.5" />}
+          </button>;
+        })}
+      </nav>
+      {!activeAllowed ? <LockedFeaturePanel
+        title={period === 'week' ? 'Обзор недели' : 'Обзор месяца'}
+        hint={period === 'week' ? 'Недельные обзоры доступны в базовом тарифе и выше.' : 'Месячные обзоры доступны в премиальном тарифе.'} /> :
+        !convId ? <p className={`${theme.textMuted} text-sm`}>Выберите беседу.</p> :
+        period === 'month' ? <MonthSummarySection key={convId} userId={user.id} conversationId={convId}
+          cardClass={`border-b ${theme.border}`} deps={supabaseMonthSummaryDeps} /> :
+        loading || loadedConvId !== convId ? <p className={`${theme.textMuted} text-sm`}>{DYNAMICS_COPY.loading}</p> :
+        <div className="pb-6">
+          {error && <p role="alert" className="mb-4 text-sm text-red-400">{error}</p>}
+          <section>
+            <button type="button" disabled={weeklyDisabled}
               onClick={() => void handleWeekly()}
-              className={`w-full py-2.5 rounded-xl border ${theme.btnBg} ${theme.btnBorder} ${theme.btnText} text-sm font-light tracking-wide disabled:opacity-40`}
-            >
-              {weeklyBusy ? REFLECTION_COPY.weeklyBusy : REFLECTION_COPY.weeklyButton}
+              className={`mb-6 w-full rounded-lg border px-4 py-3 text-sm disabled:cursor-default ${theme.btnBg} ${theme.btnBorder} ${weeklyDisabled ? theme.textSecondary : theme.btnText}`}>
+              {weeklyBusy ? 'Готовлю динамику…' : weeklyWaiting && cooldown?.nextAvailableAt
+                ? `Динамика недели · доступна ${formatNextAvailable(cooldown.nextAvailableAt)}`
+                : 'Создать динамику недели'}
             </button>
+            <div className="mb-4"><h2 className={`text-base ${theme.textPrimary}`}>Взгляд StaySee на неделю</h2>
+              <p className={`mt-1 text-xs ${theme.textSecondary}`}>{latestWeekly ? formatWeeklyPeriod(latestWeekly) : 'Последние 7 дней этой беседы'}</p>
+            </div>
+            {latestWeekly ? <><SummaryText content={latestWeekly.content} /><div className="mt-3">{dynamicsThumbs(latestWeekly)}</div></> :
+              <p className={`text-sm leading-relaxed ${theme.textSecondary}`}>Здесь появится обзор: что было важным в разговоре и что изменилось за неделю.</p>}
           </section>
-
-          {/* The premium plan's (and an account without limits, as the server decides it). */}
-          {user && (planHas('monthSummary') || counter?.unlimited) && (
-            <MonthSummarySection key={convId} userId={user.id} conversationId={convId} cardClass={cardBase} deps={supabaseMonthSummaryDeps} />
-          )}
-
-          <CollapsibleBlock
-            title={DYNAMICS_COPY.latestWeek}
-            meta={latestWeekly ? formatWeeklyPeriod(latestWeekly) : undefined}
-            open={openSections.latest}
-            onToggle={() => toggleSection('latest')}
-            cardClass={cardBase}
-            theme={theme}
-          >
-            {latestWeekly ? (
-              <>
-                <TextCard text={latestWeekly.content} theme={theme} />
-                <div className="mt-2 px-1">{dynamicsThumbs(latestWeekly)}</div>
-              </>
-            ) : (
-              <p className={`${theme.textMuted} text-sm font-light`}>{DYNAMICS_COPY.emptyLatest}</p>
-            )}
-          </CollapsibleBlock>
-
-          {historyWeeklies.length > 0 && (
-            <CollapsibleBlock
-              title={DYNAMICS_COPY.weekHistory}
-              count={historyWeeklies.length}
-              open={openSections.history}
-              onToggle={() => toggleSection('history')}
-              cardClass={cardBase}
-              theme={theme}
-            >
-              <div className="space-y-2">
-                {historyWeeklies.map((entry) => (
-                  <WeeklyEntryCard
-                    key={entry.id}
-                    entry={entry}
-                    busy={busyId === entry.id}
-                    cardClass={cardBase}
-                    theme={theme}
-                    feedback={dynamicsThumbs(entry)}
-                    onSave={(content) => void handleUpdateWeekly(entry.id, content)}
-                    onDelete={() => void handleDeleteWeekly(entry.id)}
-                  />
-                ))}
-              </div>
-            </CollapsibleBlock>
-          )}
-
-          <CollapsibleBlock
-            title={DYNAMICS_COPY.changing}
-            open={openSections.changing}
-            onToggle={() => toggleSection('changing')}
-            cardClass={cardBase}
-            theme={theme}
-          >
-            {changing?.empty ? (
-              <p className={`${theme.textMuted} text-sm font-light`}>{DYNAMICS_COPY.emptyChanging}</p>
-            ) : showWeeklyTrend ? (
-              <div className="space-y-2">
-                <TrendGroup
-                  direction="up"
-                  label={DYNAMICS_COPY.trendUp}
-                  items={changing?.newItems ?? []}
-                  theme={theme}
-                />
-                <TrendGroup
-                  direction="down"
-                  label={DYNAMICS_COPY.trendDown}
-                  items={changing?.fadedItems ?? []}
-                  theme={theme}
-                />
-                {changing?.activityText ? (
-                  <TextCard text={changing.activityText} sublabel={DYNAMICS_COPY.rhythm} theme={theme} />
-                ) : null}
-              </div>
-            ) : (
-              <>
-                {changing?.newItems.map((text) => (
-                  <TextCard key={`new-${text}`} text={text} sublabel={DYNAMICS_COPY.appeared} theme={theme} />
-                ))}
-                {changing?.fadedItems.map((text) => (
-                  <TextCard key={`fade-${text}`} text={text} sublabel={DYNAMICS_COPY.faded} theme={theme} />
-                ))}
-                {changing?.activityText ? (
-                  <TextCard text={changing.activityText} sublabel={DYNAMICS_COPY.rhythm} theme={theme} />
-                ) : null}
-              </>
-            )}
-          </CollapsibleBlock>
-
-          <CollapsibleBlock
-            title={DYNAMICS_COPY.repeating}
-            count={repeating.length || undefined}
-            open={openSections.repeating}
-            onToggle={() => toggleSection('repeating')}
-            cardClass={cardBase}
-            theme={theme}
-          >
-            {repeating.length === 0 ? (
-              <p className={`${theme.textMuted} text-sm font-light`}>{DYNAMICS_COPY.emptyRepeating}</p>
-            ) : (
-              <RepeatingThemesList items={repeating} theme={theme} />
-            )}
-          </CollapsibleBlock>
-
-          <CollapsibleBlock
-            title={DYNAMICS_COPY.alive}
-            count={alive.length || undefined}
-            open={openSections.alive}
-            onToggle={() => toggleSection('alive')}
-            cardClass={cardBase}
-            theme={theme}
-            intro={alive.length > 0 ? DYNAMICS_COPY.aliveIntro : undefined}
-          >
-            {alive.length === 0 ? (
-              <p className={`${theme.textMuted} text-sm font-light`}>{DYNAMICS_COPY.emptyAlive}</p>
-            ) : (
-              alive.map((item) => (
-                <TextCard
-                  key={`${item.source}-${item.text}`}
-                  text={item.text}
-                  theme={theme}
-                />
-              ))
-            )}
-          </CollapsibleBlock>
-        </div>
-      )}
+          {(changing?.newItems.length || repeating.length) ? <div className={`mt-7 space-y-6 border-t pt-5 ${theme.border}`}>
+            {!!changing?.newItems.length && <section><h3 className={`mb-3 text-sm ${theme.textPrimary}`}>Что изменилось</h3>
+              <ul className="space-y-4">{changing.newItems.map((text, i) => <li key={`${i}-${text}`} className="space-y-1 text-sm leading-relaxed">
+                <p className={theme.textSecondary}><span className="mr-2 text-xs">Было</span>{changing.fadedItems[i]}</p>
+                <p className={theme.textPrimary}><span className={`mr-2 text-xs ${theme.textSecondary}`}>Стало</span>{text}</p>
+              </li>)}</ul>
+            </section>}
+            {!!repeating.length && <section><h3 className={`mb-2 text-sm ${theme.textPrimary}`}>Повторяющиеся темы</h3>
+              <ul className={`list-disc space-y-2 pl-4 text-sm leading-relaxed ${theme.textSecondary}`}>{repeating.map(item => <li key={item.text}>{item.displayText}</li>)}</ul>
+            </section>}
+          </div> : <p className={`mt-6 text-xs ${theme.textSecondary}`}>Для наблюдений об изменениях пока мало данных.</p>}
+          {changing?.activityText && <p className={`mt-5 text-xs leading-relaxed ${theme.textSecondary}`}>{changing.activityText}</p>}
+          <DynamicsArchive key={convId} entries={historyWeeklies} renderEntry={(entry) => <WeeklyEntryCard
+            key={entry.id} entry={entry} busy={busyId === entry.id} cardClass={`border-b ${theme.border}`} theme={theme}
+            feedback={dynamicsThumbs(entry)} onSave={(content) => void handleUpdateWeekly(entry.id, content)}
+            onDelete={() => void handleDeleteWeekly(entry.id)} />} />
+        </div>}
     </StickyScreenLayout>
   );
 }

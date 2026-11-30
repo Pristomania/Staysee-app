@@ -26,19 +26,26 @@ export async function askMonthSummary(conversationId: string, userId: string, ac
 
 /** The saved looks back of the conversation, the newest first; null when they could not be read. */
 export async function fetchMonthSummaries(userId: string, conversationId: string, kind: Kind = 'month'): Promise<ProgressEntry[] | null> {
-  const { data, error } = await supabase
-    .from('progress_entries')
-    .select('id, user_id, entry_date, entry_type, content, conversation_id, created_at')
-    .eq('user_id', userId)
-    .eq('conversation_id', conversationId)
-    .eq('entry_type', kind === 'trial' ? 'trial' : 'monthly')
-    .order('created_at', { ascending: false })
-    .limit(24);
-  if (error) {
-    console.error('[month-summary] fetch:', error.message);
-    return null;
+  const entries: ProgressEntry[] = [];
+  const pageSize = 100;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from('progress_entries')
+      .select('id, user_id, entry_date, entry_type, content, conversation_id, created_at')
+      .eq('user_id', userId)
+      .eq('conversation_id', conversationId)
+      .eq('entry_type', kind === 'trial' ? 'trial' : 'monthly')
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error) {
+      console.error('[month-summary] fetch:', error.message);
+      return null;
+    }
+    const page = (data ?? []) as ProgressEntry[];
+    entries.push(...page);
+    if (page.length < pageSize) return entries;
   }
-  return (data ?? []) as ProgressEntry[];
 }
 
 export const supabaseMonthSummaryDeps: MonthSummaryDeps = {
