@@ -1376,16 +1376,17 @@ ${built.message}` : built.message));
           className="absolute inset-0"
           style={{ background: `linear-gradient(to bottom, ${theme.bgHex}fa, ${theme.bgHex}b8)` }}
         />
-        <div className={`relative pt-6 pb-3 flex items-center gap-3 ${LAYOUT_CONTAINER_CLASS}`}>
+        <div className={`relative pt-6 pb-3 flex flex-wrap items-center gap-2 sm:gap-3 ${LAYOUT_CONTAINER_CLASS}`}>
           <button
             onClick={() => navigateBack()}
             className={`${theme.textSecondary} transition-opacity duration-200 opacity-80 hover:opacity-100 text-xl leading-none w-8 h-8 flex items-center justify-center shrink-0`}
           >
             ←
           </button>
-          <span className={`${theme.textSecondary} text-xs font-light tracking-[0.12em] truncate opacity-85 flex-1 min-w-0`}>
+          <span className={`${theme.textSecondary} text-xs font-light tracking-[0.12em] truncate opacity-85 flex-1 min-w-[6rem]`}>
             {roomTitle}
           </span>
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
           <button
             type="button"
             onClick={() => (searchOpen ? closeSearch() : openSearch())}
@@ -1453,6 +1454,7 @@ ${built.message}` : built.message));
             />
           </button>
           <EmergencyHelpButton />
+          </div>
         </div>
         {searchOpen && (
           <div className={`relative pb-3 ${LAYOUT_CONTAINER_CLASS}`}>
