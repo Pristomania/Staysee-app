@@ -745,7 +745,7 @@ export function MemoryScreen() {
 
               {selectedConvId && (
                 <div className="space-y-4">
-                  <MemoryV3ItemList plain grouped={false}
+                  <MemoryV3ItemList key={`${user?.id}:${selectedConvId}`} plain grouped={false}
                     items={memoryV3Dialogue}
                     theme={theme}
                     cardBase={cardBase}

@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap');
+/* The font comes with the app (01.12.2026): from another site it was slow on some networks and told it who opened the app. */
+@import '@fontsource-variable/inter';
 
 @tailwind base;
 @tailwind components;
@@ -42,18 +43,22 @@
 }
 
 @layer utilities {
-  .scrollbar-hide {
+  .scrollbar-hide,
+  .chat-compose-input {
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
 
-  .scrollbar-hide::-webkit-scrollbar {
+  .scrollbar-hide::-webkit-scrollbar,
+  .chat-compose-input::-webkit-scrollbar {
     display: none;
   }
 
   /* Chat compose — soft caret so blink does not pull attention from messages */
   .chat-compose-input {
     caret-color: color-mix(in srgb, currentColor 28%, transparent);
+    /* Keep a swipe at either end of the draft inside the composer. */
+    overscroll-behavior-y: contain;
   }
 }
 

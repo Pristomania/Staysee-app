@@ -68,7 +68,7 @@ assert(pack.includes('Подходят к любому тарифу, и к та�
 assert(![PACK_TITLE, packPriceLine(), ...pack].some((line) => /\$|потол|себестоим/i.test(line)), 'pack: nothing about the hidden money');
 
 assert(VOICE_PACK_TITLE === 'Докупить минуты голоса' && voicePackPriceLine() === '390 ₽ за 60 минут', voicePackPriceLine());
-assert(voicePackRows().join() === 'Тратятся после минут вашего тарифа,Действуют 12 месяцев,Для тарифов с голосовым вводом,На тарифе «Стэйси тебя знает» тратятся и на диктовку, и на прослушивание ответов', voicePackRows().join());
+assert(voicePackRows().join() === 'Голосовые минуты позволяют надиктовать текст вместо набора на клавиатуре. Отправка этого текста расходует сообщение отдельно. Сообщения в голосовой пакет не входят,Тратятся после минут вашего тарифа,Действуют 12 месяцев,Для тарифов с голосовым вводом,На тарифе «Стэйси тебя знает» тратятся и на диктовку, и на прослушивание ответов', voicePackRows().join());
 assert(/бета-тестирование/.test(BETA_NOTE) && /уже оплаченный период/.test(BETA_NOTE), BETA_NOTE);
 
 // A paid plan is a subscription (owner, 30.11.2026).

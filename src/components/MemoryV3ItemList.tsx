@@ -36,7 +36,7 @@ export function MemoryV3ItemList({
   emptyMessage: string;
   topicLabels: Record<string, string>;
 }) {
-  const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const [visibility, setVisibility] = useState<Map<string, boolean>>(new Map());
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
   if (items.length === 0) {
@@ -76,19 +76,15 @@ export function MemoryV3ItemList({
             <ul className={plain ? "" : "space-y-1.5"}>
               {visibleItems.map((item) => {
                 const isSensitive = item.sensitivity === 'sensitive';
-                const isRevealed = revealed.has(item.memoryKey);
+                const isRevealed = visibility.get(item.memoryKey) ?? !isSensitive;
                 const timing = formatMemoryRecordedOrUpdated(item);
                 return (
                   <li key={item.memoryKey} className={`${plain ? `border-b last:border-b-0 ${theme.border} py-3` : `${cardBase} px-4 py-3`} flex items-center justify-between gap-2`}>
                     <div className="flex-1 min-w-0">
-                      {isSensitive && !isRevealed ? (
-                        <button
-                          type="button"
-                          onClick={() => setRevealed((prev) => new Set(prev).add(item.memoryKey))}
-                          className={`${theme.textMuted} text-sm font-light text-left`}
-                        >
-                          Чувствительная запись — показать
-                        </button>
+                      {!isRevealed ? (
+                        <p className={`${theme.textMuted} text-sm font-light`}>
+                          {isSensitive ? 'Чувствительная запись' : 'Запись скрыта'}
+                        </p>
                       ) : (
                         <p className={`${theme.textPrimary} text-sm font-light`}>{item.claim}</p>
                       )}
@@ -97,6 +93,11 @@ export function MemoryV3ItemList({
                           {timing}
                         </p>
                       )}
+                      <button type="button" aria-expanded={isRevealed}
+                        onClick={() => setVisibility((prev) => new Map(prev).set(item.memoryKey, !isRevealed))}
+                        className={`${theme.textSecondary} text-xs underline underline-offset-4 py-1`}>
+                        {isRevealed ? 'Скрыть' : 'Показать'}
+                      </button>
                     </div>
                     {!readOnly && onDelete && (
                       <ConfirmDeleteButton theme={theme} onConfirm={() => onDelete(item)} />

@@ -9,7 +9,7 @@ import { EmergencyHelpContacts } from './EmergencyHelpContacts';
  * The exclamation mark at the end of the top row of the chat. A press opens the approved emergency contacts.
  * Fixed text: nothing here is decided by a model or by words.
  */
-export function EmergencyHelpButton() {
+export function EmergencyHelpButton({ compact = false }: { compact?: boolean }) {
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -29,7 +29,7 @@ export function EmergencyHelpButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`shrink-0 p-2 rounded-lg transition-opacity duration-300 opacity-70 hover:opacity-100 ${theme.surfaceHover}`}
+        className={`shrink-0 ${compact ? 'h-[32px] w-[32px] flex items-center justify-center' : 'p-2'} rounded-lg transition-opacity duration-300 opacity-70 hover:opacity-100 ${theme.surfaceHover}`}
         aria-label={EMERGENCY_HELP_COPY.button}
         title={EMERGENCY_HELP_COPY.button}
         aria-haspopup="dialog"
