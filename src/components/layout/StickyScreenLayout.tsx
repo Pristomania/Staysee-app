@@ -23,6 +23,12 @@ function scrollByDelta(el: HTMLElement, deltaY: number): boolean {
   return true;
 }
 
+function wheelPixels(event: WheelEvent, el: HTMLElement): number {
+  if (event.deltaMode === 1) return event.deltaY * (parseFloat(getComputedStyle(el).lineHeight) || 16);
+  if (event.deltaMode === 2) return event.deltaY * el.clientHeight;
+  return event.deltaY;
+}
+
 /**
  * Экран на всю высоту: шапка и dock закреплены, архив прокручивается отдельно.
  * Колесо / тачпад работают сразу, без лишнего клика по контенту.
@@ -63,7 +69,7 @@ export function StickyScreenLayout({
       for (let nested: Element | null = target; nested && nested !== root; nested = nested.parentElement) {
         if (nested === mainEl || nested === dockEl || !(nested instanceof HTMLElement)) continue;
         if (canScroll(nested) && /^(auto|scroll)$/.test(getComputedStyle(nested).overflowY)) {
-          scrollByDelta(nested, e.deltaY);
+          scrollByDelta(nested, wheelPixels(e, nested));
           e.preventDefault();
           return;
         }
@@ -74,17 +80,17 @@ export function StickyScreenLayout({
         const atBottom =
           dockEl.scrollTop + dockEl.clientHeight >= dockEl.scrollHeight - 1;
         if ((e.deltaY < 0 && !atTop) || (e.deltaY > 0 && !atBottom)) {
-          scrollByDelta(dockEl, e.deltaY);
+          scrollByDelta(dockEl, wheelPixels(e, dockEl));
           e.preventDefault();
           return;
         }
       }
 
       if (canScroll(mainEl)) {
-        scrollByDelta(mainEl, e.deltaY);
+        scrollByDelta(mainEl, wheelPixels(e, mainEl));
         e.preventDefault();
       } else if (dockEl && canScroll(dockEl)) {
-        scrollByDelta(dockEl, e.deltaY);
+        scrollByDelta(dockEl, wheelPixels(e, dockEl));
         e.preventDefault();
       }
     };

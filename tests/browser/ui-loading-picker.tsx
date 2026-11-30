@@ -5,6 +5,7 @@ import {ThemeProvider,useTheme} from '../../src/context/ThemeContext';
 import {ConversationScopePicker} from '../../src/components/ConversationScopePicker';
 import {StickyScreenLayout} from '../../src/components/layout/StickyScreenLayout';
 import {LoadingNotice} from '../../src/components/LoadingNotice';
+import {PlanVerificationNotice} from '../../src/components/PlanVerificationNotice';
 import '../../src/index.css';
 
 // Real components and DOM; only conversation metadata is synthetic. No API/auth.
@@ -29,12 +30,17 @@ const list=()=>menu().querySelector('ul')!;
 const toggle=()=>menu().querySelector('summary')!;
 const main=()=>fixture.querySelectorAll<HTMLDivElement>('[tabindex="-1"]')[1];
 const pointer=(el:Element)=>el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'mouse'}));
-const wheel=(el:Element,deltaY:number)=>{const event=new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY});el.dispatchEvent(event);return event;};
+const wheel=(el:Element,deltaY:number,deltaMode=0)=>{const event=new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY,deltaMode});el.dispatchEvent(event);return event;};
 async function open(){toggle().focus();toggle().click();await frame();check(menu().open,'menu did not open');}
 
 const tests:[string,()=>Promise<void>][]=[
  ['native scrollbar-like focus does not close the list',async()=>{await mount();await open();pointer(list());list().closest<HTMLDivElement>('[tabindex="-1"]')!.focus();await frame();check(menu().open,'scrollbar focus collapsed the menu');}],
+ ['Escape still closes after scrollbar moved focus to dock',async()=>{await mount();await open();const dock=list().closest<HTMLDivElement>('[tabindex="-1"]')!;pointer(list());dock.focus();dock.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));check(!menu().open,'Escape after scrollbar left menu open');check(document.activeElement===toggle(),'Escape after scrollbar lost trigger focus');}],
+ ['Tab exit still closes after scrollbar moved focus to dock',async()=>{await mount();await open();const dock=list().closest<HTMLDivElement>('[tabindex="-1"]')!;pointer(list());dock.focus();dock.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true}));fixture.querySelector<HTMLButtonElement>('#outside')!.focus();await frame();check(!menu().open,'Tab exit after scrollbar left menu open');}],
+ ['Tab from dock into the list keeps it open',async()=>{await mount();await open();const dock=list().closest<HTMLDivElement>('[tabindex="-1"]')!;pointer(list());dock.focus();dock.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true}));list().querySelector('button')!.focus();await frame();check(menu().open,'Tab into list collapsed it');}],
  ['wheel scrolls the nested list rather than the screen',async()=>{await mount();await open();wheel(list(),100);check(list().scrollTop===100,'wheel did not scroll list');check(main().scrollTop===0,'wheel scrolled background');}],
+ ['line-unit wheel moves more than three pixels',async()=>{await mount();await open();wheel(list(),3,1);check(list().scrollTop>=30,'line wheel interpreted as pixels');check(main().scrollTop===0,'line wheel moved background');}],
+ ['page-unit wheel moves one visible list page',async()=>{await mount();await open();wheel(list(),1,2);check(list().scrollTop===list().clientHeight,'page wheel interpreted as pixels');check(main().scrollTop===0,'page wheel moved background');}],
  ['wheel at the bottom does not move background',async()=>{await mount();await open();list().scrollTop=list().scrollHeight;const bottom=list().scrollTop;wheel(list(),100);check(list().scrollTop===bottom,'list escaped bottom');check(main().scrollTop===0,'bottom wheel jumped background');}],
  ['wheel at the top does not move background',async()=>{await mount();await open();main().scrollTop=100;wheel(list(),-100);check(list().scrollTop===0,'list escaped top');check(main().scrollTop===100,'top wheel jumped background');}],
  ['outside pointer closes without requiring focus movement',async()=>{await mount();await open();pointer(fixture.querySelector('#outside')!);await frame();check(!menu().open,'outside pointer left menu open');}],
@@ -64,6 +70,7 @@ const loadingTests:[string,()=>Promise<void>][]=[
  ['failed loading retries once and returns to quiet waiting',async()=>{await mountLoading({initialError:true});check(fixture.textContent?.includes('Не удалось загрузить'),'failure missing');check(retry(),'failure retry missing');retry()!.click();await frame();check(fixture.querySelector('#attempts')?.textContent==='1','retry callback not called once');check(!retry(),'old failure retry remained');check(fixture.textContent?.includes('Загружаем…'),'retry not loading');}],
  ['a running retry cannot be clicked again',async()=>{await mountLoading({initialError:true,busy:true});check(retry()?.disabled,'busy retry is enabled');}],
  ['slow loading offers recovery only after eight seconds',async()=>{await mountLoading();check(!retry(),'slow recovery shown immediately');await until(()=>retry(),'slow recovery never appeared',10000);check(fixture.textContent?.includes('Загрузка занимает больше времени'),'slow explanation missing');}],
+ ['slow plan retry restarts waiting with identical props and ignores a double click',async()=>{let attempts=0;root?.unmount();root=createRoot(fixture);root.render(<ThemeProvider><PlanVerificationNotice failed={false} onRetry={()=>{attempts++;}}/></ThemeProvider>);await until(()=>retry(),'initial slow retry missing',10000);const button=retry()!;button.click();button.click();await frame();check(attempts===1,'one retry started multiple reads');check(!retry(),'slow retry did not return to quiet waiting');check(!fixture.textContent?.includes('больше времени'),'stale slow warning remained');await until(()=>retry(),'new attempt never offered recovery',10000);check(attempts===1,'recovery display retried by itself');}],
 ];
 document.querySelector<HTMLButtonElement>('#manual')!.onclick=()=>void mount();
 async function run(selected:typeof tests,label:string){

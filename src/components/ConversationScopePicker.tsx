@@ -32,8 +32,30 @@ export function ConversationScopePicker({
     const dismissOutside = (event: PointerEvent) => {
       if (event.target instanceof Node && !details.contains(event.target)) details.open = false;
     };
+    let frame: number | undefined;
+    const dismissKeyboard = (event: KeyboardEvent) => {
+      if (!details.open) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        details.open = false;
+        details.querySelector('summary')?.focus();
+      } else if (event.key === 'Tab') {
+        // A scrollbar may leave focus on the dock, outside details. Observe
+        // the keyboard at document level, then let native Tab move focus first.
+        if (frame !== undefined) cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          if (details.isConnected && !details.contains(document.activeElement)) details.open = false;
+        });
+      }
+    };
     document.addEventListener('pointerdown', dismissOutside, true);
-    return () => document.removeEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('keydown', dismissKeyboard, true);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside, true);
+      document.removeEventListener('keydown', dismissKeyboard, true);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [plain, options.length]);
 
   const card =
@@ -52,20 +74,6 @@ export function ConversationScopePicker({
     <details
       ref={detailsRef}
       className={`group rounded-lg border ${theme.border} ${theme.surface}`}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.currentTarget.open = false;
-          event.currentTarget.querySelector('summary')?.focus();
-        }
-        if (event.key === 'Tab') {
-          // Check after the browser moves focus. Native scrollbar focus changes
-          // are not keyboard exits and must never collapse the list.
-          const details = event.currentTarget;
-          requestAnimationFrame(() => {
-            if (details.isConnected && !details.contains(details.ownerDocument.activeElement)) details.open = false;
-          });
-        }
-      }}
     >
       <summary className={`flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 outline-offset-4 [&::-webkit-details-marker]:hidden ${theme.textPrimary}`}>
         <span className={`${theme.textSecondary} text-xs`}>Беседа:</span>
