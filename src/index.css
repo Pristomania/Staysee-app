@@ -56,6 +56,8 @@
   /* Chat compose — soft caret so blink does not pull attention from messages */
   .chat-compose-input {
     caret-color: color-mix(in srgb, currentColor 28%, transparent);
+    /* Keep a swipe at either end of the draft inside the composer. */
+    overscroll-behavior-y: contain;
   }
 }
 
