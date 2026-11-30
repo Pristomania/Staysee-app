@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect } from 'react';
+import { INTERFACE_SIZE_KEY, readInterfaceSize, type InterfaceSize } from '../lib/interfaceSize';
 
 export type ThemeName = 'deep' | 'light' | 'mist';
 
@@ -175,6 +176,8 @@ const themes: Record<ThemeName, Theme> = {
 };
 
 interface ThemeContextType {
+  interfaceSize: InterfaceSize;
+  setInterfaceSize: (size: InterfaceSize) => void;
   theme: Theme;
   themeName: ThemeName;
   setTheme: (name: ThemeName) => void;
@@ -184,6 +187,15 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const [interfaceSize, updateInterfaceSize] = useState<InterfaceSize>(readInterfaceSize);
+  const setInterfaceSize = (size: InterfaceSize) => {
+    updateInterfaceSize(size);
+    try { localStorage.setItem(INTERFACE_SIZE_KEY, String(size)); } catch { /* Still usable without storage. */ }
+  };
+  useLayoutEffect(() => {
+    document.documentElement.style.fontSize = `${interfaceSize}%`;
+    document.documentElement.dataset.interfaceSize = String(interfaceSize);
+  }, [interfaceSize]);
   const [themeName, setThemeName] = useState<ThemeName>(() => {
     return (localStorage.getItem('staysee-theme') as ThemeName) || 'deep';
   });
@@ -198,7 +210,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [themeName]);
 
   return (
-    <ThemeContext.Provider value={{ theme: themes[themeName], themeName, setTheme, allThemes: themes }}>
+    <ThemeContext.Provider value={{ theme: themes[themeName], themeName, setTheme, allThemes: themes, interfaceSize, setInterfaceSize }}>
       {children}
     </ThemeContext.Provider>
   );

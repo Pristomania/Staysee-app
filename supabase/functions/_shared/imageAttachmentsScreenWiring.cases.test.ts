@@ -113,7 +113,7 @@ describe("pictures in the chat screen", () => {
 
 describe("the buttons of the message box", () => {
   const box = screen.slice(screen.indexOf("{/* Input field */}"), screen.indexOf("// ── Sub-components"));
-  const SAME_SIZE = "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg";
+  const SAME_SIZE = "flex h-10 w-8 shrink-0 items-center justify-center rounded-lg";
 
   it("puts attaching on the left as a plus, before the text field, and no longer as a paperclip", () => {
     const plus = box.indexOf('aria-label="Прикрепить файл"');
@@ -131,6 +131,6 @@ describe("the buttons of the message box", () => {
   it("keeps the text in line with the buttons, and the buttons close together", () => {
     const field = box.slice(box.indexOf("onChange={handleInputChange}") - 400, box.indexOf("onChange={handleInputChange}") + 400);
     assert.match(field, /py-2/);
-    assert.match(box, /flex items-end gap-2 rounded-xl/);
+    assert.match(box, /flex items-end gap-0\.5 rounded-xl px-1/);
   });
 });

@@ -1376,16 +1376,17 @@ ${built.message}` : built.message));
           className="absolute inset-0"
           style={{ background: `linear-gradient(to bottom, ${theme.bgHex}fa, ${theme.bgHex}b8)` }}
         />
-        <div className={`relative pt-6 pb-3 flex items-center gap-3 ${LAYOUT_CONTAINER_CLASS}`}>
+        <div className={`relative pt-6 pb-3 flex flex-wrap items-center gap-2 sm:gap-3 ${LAYOUT_CONTAINER_CLASS}`}>
           <button
             onClick={() => navigateBack()}
             className={`${theme.textSecondary} transition-opacity duration-200 opacity-80 hover:opacity-100 text-xl leading-none w-8 h-8 flex items-center justify-center shrink-0`}
           >
             ←
           </button>
-          <span className={`${theme.textSecondary} text-xs font-light tracking-[0.12em] truncate opacity-85 flex-1 min-w-0`}>
+          <span className={`${theme.textSecondary} text-xs font-light tracking-[0.12em] truncate opacity-85 flex-1 min-w-[6rem]`}>
             {roomTitle}
           </span>
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
           <button
             type="button"
             onClick={() => (searchOpen ? closeSearch() : openSearch())}
@@ -1453,6 +1454,7 @@ ${built.message}` : built.message));
             />
           </button>
           <EmergencyHelpButton />
+          </div>
         </div>
         {searchOpen && (
           <div className={`relative pb-3 ${LAYOUT_CONTAINER_CLASS}`}>
@@ -1788,7 +1790,7 @@ ${built.message}` : built.message));
             )}
 
             {/* Input field */}
-            <div className={`flex items-end gap-2 rounded-xl px-3 py-2.5 border transition-colors duration-200 ${theme.inputBg} ${theme.inputBorder}`}>
+            <div className={`flex items-end gap-0.5 rounded-xl px-1 py-2 border transition-colors duration-200 ${theme.inputBg} ${theme.inputBorder}`}>
               {voiceComposer === 'preparing' ? (
                 <VoicePreparingBar
                   progress={voice.snapshot.prepareProgress}
@@ -1833,10 +1835,10 @@ ${built.message}` : built.message));
                         disabled={fileReading || imagePreparing}
                         aria-label="Прикрепить файл"
                         title={imagesEnabled ? 'Прикрепить файл или картинку' : 'Прикрепить файл (.txt, .md, .docx, .pdf с текстом)'}
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-all duration-200 disabled:opacity-30 ${theme.surface} ${theme.surfaceHover}`}
+                        className={`flex h-10 w-8 shrink-0 items-center justify-center rounded-lg transition-all duration-200 disabled:opacity-50 ${theme.surface} ${theme.surfaceHover}`}
                       >
                         <span className="relative">
-                          <Plus className={`h-5 w-5 ${theme.textSecondary}`} strokeWidth={1.5} />
+                          <Plus className={`h-5 w-5 ${theme.textPrimary}`} strokeWidth={1.5} />
                           {!has('fileAttachments') && (
                             <Lock className="absolute -right-2 -top-2 h-2.5 w-2.5 text-[#c9a96e]" strokeWidth={2} />
                           )}
@@ -1852,7 +1854,7 @@ ${built.message}` : built.message));
                     readOnly={freeOver}
                     rows={1}
                     enterKeyHint="enter"
-                    className={`chat-compose-input flex-1 bg-transparent py-2 outline-none resize-none font-light text-[15px] leading-relaxed ${theme.inputText} ${theme.inputPlaceholder}`}
+                    className={`chat-compose-input min-w-0 flex-1 bg-transparent px-1 py-2 outline-none resize-none font-light text-[15px] leading-relaxed ${theme.inputText} ${theme.inputPlaceholder}`}
                   />
                   {!sending && (
                     <button
@@ -1867,10 +1869,10 @@ ${built.message}` : built.message));
                       title={voice.snapshot.supported
                         ? 'Голосовой ввод'
                         : 'В этом браузере голосовой ввод пока недоступен'}
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-all duration-200 disabled:opacity-30 ${theme.surface} ${theme.surfaceHover}`}
+                      className={`flex h-10 w-8 shrink-0 items-center justify-center rounded-lg transition-all duration-200 disabled:opacity-50 ${theme.surface} ${theme.surfaceHover}`}
                     >
                       <span className="relative">
-                        <Mic className={`h-4 w-4 ${theme.textSecondary}`} strokeWidth={1.5} />
+                        <Mic className={`h-5 w-5 ${theme.textPrimary}`} strokeWidth={1.5} />
                         {!has('voiceInput') && (
                           <Lock className="absolute -right-2 -top-2 h-2.5 w-2.5 text-[#c9a96e]" strokeWidth={2} />
                         )}
@@ -1886,10 +1888,10 @@ ${built.message}` : built.message));
                       aria-label="Отправить"
                       aria-disabled="true"
                       data-closed-send
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg opacity-40 ${theme.surface}`}
+                      className={`flex h-10 w-8 shrink-0 items-center justify-center rounded-lg opacity-40 ${theme.surface}`}
                     >
                       <span className="relative">
-                        <Send className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
+                        <Send className={`w-5 h-5 ${theme.textPrimary}`} strokeWidth={1.5} />
                         <Lock className="absolute -right-2 -top-2 h-2.5 w-2.5 text-[#c9a96e]" strokeWidth={2} />
                       </span>
                     </button>
@@ -1898,7 +1900,7 @@ ${built.message}` : built.message));
                       type="button"
                       onClick={handleStop}
                       aria-label="Остановить ответ"
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-all duration-200 border border-[#c9a96e]/25 bg-[#c9a96e]/8 hover:bg-[#c9a96e]/14`}
+                      className={`flex h-10 w-8 shrink-0 items-center justify-center rounded-lg transition-all duration-200 border border-[#c9a96e]/25 bg-[#c9a96e]/8 hover:bg-[#c9a96e]/14`}
                     >
                       <Square
                         className="w-3.5 h-3.5 text-[#c9a96e]/85"
@@ -1912,7 +1914,7 @@ ${built.message}` : built.message));
                       disabled
                       aria-label="Стейси отвечает"
                       data-waiting
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${theme.surface}`}
+                      className={`flex h-10 w-8 shrink-0 items-center justify-center rounded-lg ${theme.surface}`}
                     >
                       <span className={`h-3.5 w-3.5 animate-spin rounded-full border ${theme.spinnerBorder} ${theme.spinnerTop}`} />
                     </button>
@@ -1922,9 +1924,9 @@ ${built.message}` : built.message));
                       onClick={() => void handleSend()}
                       disabled={(!inputValue.trim() && attachedImages.length === 0) || lengthState.tooLong || fileReading || imagePreparing}
                       aria-label="Отправить"
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-all duration-200 disabled:opacity-30 ${theme.surface} ${theme.surfaceHover}`}
+                      className={`flex h-10 w-8 shrink-0 items-center justify-center rounded-lg transition-all duration-200 disabled:opacity-50 ${theme.surface} ${theme.surfaceHover}`}
                     >
-                      <Send className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
+                      <Send className={`w-5 h-5 ${theme.textPrimary}`} strokeWidth={1.5} />
                     </button>
                   )}
                 </>
