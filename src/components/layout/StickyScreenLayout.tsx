@@ -52,9 +52,21 @@ export function StickyScreenLayout({
       const dockEl = dockRef.current;
       if (!mainEl) return;
 
-      const target = e.target as HTMLElement;
+      if (!(e.target instanceof Element)) return;
+      const target = e.target;
       if (target.closest('textarea, input, select, [contenteditable="true"]')) {
         return;
+      }
+
+      // Lists/archives nested in the dock or main region own their wheel,
+      // including at their boundaries, instead of jumping the background.
+      for (let nested: Element | null = target; nested && nested !== root; nested = nested.parentElement) {
+        if (nested === mainEl || nested === dockEl || !(nested instanceof HTMLElement)) continue;
+        if (canScroll(nested) && /^(auto|scroll)$/.test(getComputedStyle(nested).overflowY)) {
+          scrollByDelta(nested, e.deltaY);
+          e.preventDefault();
+          return;
+        }
       }
 
       if (dockEl && dockEl.contains(target) && canScroll(dockEl)) {

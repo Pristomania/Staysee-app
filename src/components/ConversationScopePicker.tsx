@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, MessagesSquare } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
@@ -24,6 +24,17 @@ export function ConversationScopePicker({
 }: ConversationScopePickerProps) {
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!plain || !detailsRef.current) return;
+    const details = detailsRef.current;
+    const document = details.ownerDocument;
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !details.contains(event.target)) details.open = false;
+    };
+    document.addEventListener('pointerdown', dismissOutside, true);
+    return () => document.removeEventListener('pointerdown', dismissOutside, true);
+  }, [plain, options.length]);
 
   const card =
     cardClass ?? `w-full rounded-xl border ${theme.surface} ${theme.border}`;
@@ -39,14 +50,20 @@ export function ConversationScopePicker({
 
   if (plain) return (
     <details
+      ref={detailsRef}
       className={`group rounded-lg border ${theme.border} ${theme.surface}`}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-      }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.currentTarget.open = false;
           event.currentTarget.querySelector('summary')?.focus();
+        }
+        if (event.key === 'Tab') {
+          // Check after the browser moves focus. Native scrollbar focus changes
+          // are not keyboard exits and must never collapse the list.
+          const details = event.currentTarget;
+          requestAnimationFrame(() => {
+            if (details.isConnected && !details.contains(details.ownerDocument.activeElement)) details.open = false;
+          });
         }
       }}
     >
@@ -55,7 +72,7 @@ export function ConversationScopePicker({
         <span className="min-w-0 flex-1 truncate text-sm">{selectedTitle}</span>
         <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" strokeWidth={1.5} />
       </summary>
-      <ul aria-label="Выбрать беседу" className={`max-h-60 overflow-y-auto border-t p-1 ${theme.border}`}>
+      <ul aria-label="Выбрать беседу" className={`max-h-60 overflow-y-auto overscroll-contain border-t p-1 ${theme.border}`}>
         {options.map((option) => (
           <li key={option.id}>
             <button type="button" aria-pressed={option.id === selectedId}
