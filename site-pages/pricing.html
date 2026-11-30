@@ -88,55 +88,97 @@
       .deal{display:inline-block;margin:4px 0 12px;padding:5px 12px;border-radius:999px;background:linear-gradient(135deg,#e6cd95,#c9a96e);color:#16120a;font-size:12px;font-weight:700;letter-spacing:.04em;box-shadow:0 6px 18px rgba(201,169,110,.28)}
       .price .old{display:block;margin-bottom:2px;color:var(--muted);font-size:19px;letter-spacing:0;text-decoration:line-through;text-decoration-color:var(--gold);text-decoration-thickness:2px}
       .after{margin:-8px 0 14px;color:var(--muted);font-size:13px}
+      .plan{display:flex;flex-direction:column}
+      .plan-name{min-height:2.7em;color:var(--light);font-size:17px;font-weight:600;letter-spacing:0;text-transform:none}
+      .value{margin:0 0 6px;color:var(--gold);font-size:14px;font-weight:600}
+      .included{margin:14px 0 0;color:var(--light);font-size:14px}
+      .rows .off::before{content:"✕"}
+      .take{margin:auto 0 0;padding-top:18px;text-align:center}
+      .take .btn{display:block;padding:12px 14px}
       @media(min-width:641px){.plans{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.plan{padding:24px 18px 20px}}
+      @media(max-width:640px){.plan-name{min-height:0}}
     </style>
     <div class="plans">
       <section class="plan" data-plan="free">
-        <p class="plan-name">Бесплатный</p>
+        <p class="plan-name">Знакомство</p>
         
         <p class="price">0&nbsp;₽</p>
+        <p class="value">Для знакомства</p>
         <ul class="rows">
-          <li class="on">30 сообщений, новые через 3 месяца после последнего</li>
+          <li class="on">Память текущей беседы</li>
+          <li class="on">30 сообщений</li>
           <li class="on">1 беседа</li>
-          <li class="off">Сквозная память</li>
-          <li class="off">Динамика бесед</li>
-          <li class="off">Прикрепление файлов</li>
-          <li class="off">Голосовой ввод</li>
-          <li class="off">Итоги месяца</li>
         </ul>
-        <p class="plan-note">банковская карта не нужна</p>
+        <ul class="rows">
+          <li class="off">Память между беседами</li>
+          <li class="off">Итоги недели и месяца</li>
+          <li class="off">Изображения и документы</li>
+          <li class="off">Диктовка и прослушивание</li>
+          <li class="off">Приоритетный доступ</li>
+        </ul>
+        <p class="take"><a class="btn" href="https://app.stayseeai.online/">Попробовать Стэйси</a></p>
+        <p class="plan-note">Если покупок ещё не было, следующие 30 сообщений становятся доступны через 3 месяца после последнего сообщения.</p>
       </section>
       <section class="plan plan--main" data-plan="basic">
-        <p class="plan-name">Базовый</p>
+        <p class="plan-name">Стэйси тебя помнит</p>
         <p class="deal">−30% на время беты</p>
-        <p class="price"><s class="old">3 550&nbsp;₽</s> 2 490&nbsp;₽ <span>за 30 дней</span></p>
+        <p class="price"><s class="old">3 550&nbsp;₽</s> 2 490&nbsp;₽ <span>/ 30 дней</span></p>
         <p class="after">После беты: 3 550&nbsp;₽</p>
+        <p class="value">Для поддержки</p>
         <ul class="rows">
-          <li class="on">300 сообщений на 30 дней</li>
-          <li class="on">3 беседы</li>
-          <li class="on">Сквозная память</li>
-          <li class="on">Динамика бесед</li>
-          <li class="on">До 10 файлов и 30 картинок в месяц</li>
-          <li class="on">Голосовой ввод: 60 минут в месяц</li>
-          <li class="off">Итоги месяца</li>
+          <li class="on">Больше памяти внутри беседы</li>
+          <li class="on">Помнит важные факты о тебе между беседами</li>
+          <li class="on">Память можно посмотреть, удалить лишнее или отключить</li>
+          <li class="on">Итоги недели: изменения и повторения</li>
+          <li class="on">Можно разбирать изображения и скриншоты</li>
+          <li class="on">Можно прикреплять документы</li>
+          <li class="on">Можно говорить вместо того, чтобы печатать</li>
+          <li class="on">Приоритетный доступ при высокой нагрузке</li>
         </ul>
-        <p class="plan-note">подписка: списание каждые 30 дней, отключить можно в любой момент; неиспользованные сообщения не переносятся</p>
+        <p class="included">Включено:</p>
+        <ul class="rows">
+          <li class="on">300 сообщений</li>
+          <li class="on">3 беседы</li>
+          <li class="on">30 изображений</li>
+          <li class="on">10 документов</li>
+          <li class="on">60 минут диктовки</li>
+        </ul>
+        <ul class="rows">
+          <li class="off">Итоги месяца</li>
+          <li class="off">Прослушивание ответов</li>
+        </ul>
+        <p class="take"><a class="btn" href="https://app.stayseeai.online/">Выбрать тариф</a></p>
+        <p class="plan-note">Подписка: списание каждые 30 дней, отключить можно в любой момент.</p>
       </section>
       <section class="plan" data-plan="premium">
-        <p class="plan-name">Премиум</p>
+        <p class="plan-name">Стэйси тебя знает</p>
         <p class="deal">−30% на время беты</p>
-        <p class="price"><s class="old">6 990&nbsp;₽</s> 4 900&nbsp;₽ <span>за 30 дней</span></p>
+        <p class="price"><s class="old">6 990&nbsp;₽</s> 4 900&nbsp;₽ <span>/ 30 дней</span></p>
         <p class="after">После беты: 6 990&nbsp;₽</p>
+        <p class="value">Для глубокого участия</p>
         <ul class="rows">
-          <li class="on">700 сообщений на 30 дней</li>
-          <li class="on">6 бесед</li>
-          <li class="on">Сквозная память</li>
-          <li class="on">Динамика бесед</li>
-          <li class="on">До 30 файлов и 70 картинок в месяц</li>
-          <li class="on">Голосовой ввод и «Слушать»: 120 минут в месяц</li>
-          <li class="on">Итоги месяца</li>
+          <li class="on">Максимум памяти внутри беседы</li>
+          <li class="on">Помнит больше деталей продолжительного разговора</li>
+          <li class="on">Помнит важные факты о тебе между беседами</li>
+          <li class="on">Память можно посмотреть, удалить лишнее или отключить</li>
+          <li class="on">Итоги недели: изменения и повторения</li>
+          <li class="on">Итоги месяца: важные изменения и повторяющиеся темы</li>
+          <li class="on">Можно разбирать изображения и скриншоты</li>
+          <li class="on">Можно прикреплять документы</li>
+          <li class="on">Можно говорить вместо того, чтобы печатать</li>
+          <li class="on">Можно слушать ответы Стэйси</li>
+          <li class="on">Приоритетный доступ при высокой нагрузке</li>
         </ul>
-        <p class="plan-note">подписка: списание каждые 30 дней, отключить можно в любой момент; неиспользованные сообщения не переносятся</p>
+        <p class="included">Включено:</p>
+        <ul class="rows">
+          <li class="on">700 сообщений</li>
+          <li class="on">6 бесед</li>
+          <li class="on">70 изображений</li>
+          <li class="on">30 документов</li>
+          <li class="on">120 минут на диктовку и прослушивание вместе</li>
+        </ul>
+        <p class="take"><a class="btn" href="https://app.stayseeai.online/">Выбрать Premium</a></p>
+        <p class="plan-note">Подписка: списание каждые 30 дней, отключить можно в любой момент.</p>
       </section>
     </div>
     <p>На платных тарифах можно прикреплять документы .txt, .md, .docx, .pdf и картинки: на тарифе «Базовый» до 10 файлов и 30 картинок в месяц, на тарифе «Премиум» до 30 файлов и 70 картинок. Диктовка распознаётся моделью искусственного интеллекта провайдера Cloud.ru: 60 минут в месяц на тарифе «Базовый» и 120 минут на тарифе «Премиум» (вместе с «Слушать»), одна запись до 5 минут; когда минуты закончились, речь распознаётся на самом устройстве.</p>
@@ -166,6 +208,7 @@
     <ul>
       <li>Оплата проходит через платёжный сервис Робокасса (ООО «Робо.Ру»).</li>
       <li>Платный тариф оформляется подпиской и оплачивается банковской картой: стоимость списывается каждые 30 дней, пока вы не отключите подписку в приложении или письмом на <a href="mailto:support.stayseeai@gmail.com">support.stayseeai@gmail.com</a>. После отключения тариф действует до конца оплаченного срока. Если списание не прошло, новый срок не начинается.</li>
+      <li>Неиспользованные сообщения тарифа не переносятся на следующий срок.</li>
       <li>Пакеты покупаются разово, когда вам нужно: способы оплаты, например банковские карты и СБП, определяет платёжный сервис.</li>
       <li>Это услуга в электронном виде, доставки нет. Доступ к оплаченному тарифу открывается автоматически на вашей учётной записи сразу после подтверждения оплаты.</li>
       <li>Кассовый чек приходит на адрес электронной почты, указанный при оплате, в том числе при каждом списании.</li>

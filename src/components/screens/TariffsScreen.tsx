@@ -1,10 +1,11 @@
-import { Check, Lock } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { usePlan } from '../../context/PlanContext';
 import { useTheme } from '../../context/ThemeContext';
 import { PAYMENT_AVAILABLE } from '../../lib/payments';
 import { counterLine, renewalLine } from '../../lib/messageCounter';
-import { betaDiscount, SUBSCRIPTION_NOTE, BETA_NOTE, PACK_TITLE, PAYMENT_STATUS_LINE, VOICE_PACK_TITLE, packPriceLine, packRows, planRows, priceLine, voicePackPriceLine, voicePackRows } from '../../lib/planCopy';
+import { betaDiscount, BETA_NOTE, PACK_TITLE, PAYMENT_STATUS_LINE, VOICE_PACK_TITLE, packPriceLine, packRows, priceLine, voicePackPriceLine, voicePackRows } from '../../lib/planCopy';
+import { planCard, VOLUME_TITLE } from '../../lib/planCards';
 import { PLANS, type PlanId } from '../../lib/plans';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
 import { PaymentTestEntry } from '../payments/PaymentTestEntry';
@@ -58,6 +59,13 @@ export function TariffsScreen() {
           const plan = PLANS[id];
           const isCurrent = loaded && id === tier;
           const deal = betaDiscount(plan);
+          const content = planCard(id, { freeRenewable: loaded ? freeRenewable : null });
+          const has = (text: string) => (
+            <li key={text} className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#c9a96e]" strokeWidth={1.8} />
+              <span className={`${theme.textSecondary} text-sm font-light`}>{text}</span>
+            </li>
+          );
           return (
             <section
               key={id}
@@ -65,7 +73,7 @@ export function TariffsScreen() {
               className={`${card} px-5 py-5 ${isCurrent ? 'border-[#c9a96e]/55' : ''}`}
             >
               <div className="mb-1 flex items-center justify-between gap-3">
-                <p className={`${theme.textPrimary} text-base font-light`}>{plan.label}</p>
+                <p className={`${theme.textPrimary} text-base font-light`}>{content.title}</p>
                 {isCurrent && <span className="text-[11px] font-light text-[#c9a96e]">Ваш тариф</span>}
               </div>
               {deal && (
@@ -85,28 +93,32 @@ export function TariffsScreen() {
                 <p className={`${theme.textSecondary} mb-4 text-sm font-light`}>{priceLine(plan)}</p>
               )}
 
-              <ul className="mb-4 space-y-2">
-                {planRows(plan, {freeRenewable:loaded ? freeRenewable : null}).map((row) => (
-                  <li key={row.text} className="flex items-start gap-2.5">
-                    {row.included ? (
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#c9a96e]" strokeWidth={1.8} />
-                    ) : (
-                      <Lock className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${theme.textMuted} opacity-60`} strokeWidth={1.5} />
-                    )}
-                    <span className={`${theme.textSecondary} ${row.included ? '' : 'opacity-75'} text-sm font-light`}>
-                      {row.text}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <p className={`${theme.textPrimary} mb-3 text-sm`}>{content.value}</p>
 
-              {id !== 'free' && (
-                <p data-subscription className={`${theme.textMuted} mb-3 text-xs font-light leading-relaxed`}>{SUBSCRIPTION_NOTE}</p>
+              <ul className="mb-4 space-y-2">{content.features.map(has)}</ul>
+
+              {content.volume.length > 0 && (
+                <>
+                  <p className={`${theme.textPrimary} mb-2 text-sm font-light`}>{VOLUME_TITLE}</p>
+                  <ul className="mb-4 space-y-2">{content.volume.map(has)}</ul>
+                </>
+              )}
+
+              {content.excluded.length > 0 && (
+                <ul data-excluded className="mb-4 space-y-2">
+                  {content.excluded.map((text) => (
+                    <li key={text} className="flex items-start gap-2.5">
+                      <X className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${theme.textMuted} opacity-60`} strokeWidth={1.5} />
+                      <span className={`${theme.textMuted} text-sm font-light opacity-75`}>{text}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
 
               {id !== 'free' && !isCurrent && (
                 // No payment is connected yet, so the button cannot take money and says so. When the payment service is
-                // connected, this becomes the real button together with PAYMENT_AVAILABLE (a test keeps the two together).
+                // connected, this becomes the real button (with the words of content.button) together with
+                // PAYMENT_AVAILABLE (a test keeps the two together).
                 <button
                   type="button"
                   disabled
@@ -114,6 +126,10 @@ export function TariffsScreen() {
                 >
                   Оплата скоро
                 </button>
+              )}
+
+              {content.footnote && (
+                <p data-footnote className={`${theme.textMuted} mt-3 text-xs font-light leading-relaxed`}>{content.footnote}</p>
               )}
             </section>
           );

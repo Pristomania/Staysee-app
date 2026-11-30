@@ -1,4 +1,4 @@
-import { planRows } from "./planCopy";
+import { planCard } from "./planCards";
 import { PACK, PLANS, VOICE_PACK } from "./plans";
 import { parseServerTimestamp, parseServerTimestampMicros } from "./serverTime";
 
@@ -88,9 +88,7 @@ export function paymentOutcomeCopy(result: PaymentOutcome): PaymentOutcomeCopy {
   return {
     title: `Тариф «${plan.label}» подключён`,
     body: "Теперь вам доступны:",
-    benefits: planRows(plan).filter((row) => row.included).map((row) =>
-      row.text
-    ),
+    benefits: [...planCard(plan.id).volume, ...planCard(plan.id).features],
     dateLine: `Оплачен до ${
       new Intl.DateTimeFormat("ru-RU", {
         day: "numeric",

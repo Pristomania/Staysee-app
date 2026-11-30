@@ -14,18 +14,10 @@ export const PAYMENT_STATUS_LINE = 'Оплата скоро будет дост�
 
 const group = (value: number) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
-/** "0 ₽", "1 990 ₽ за 30 дней". */
+/** "0 ₽", "2 490 ₽ / 30 дней". */
 export function priceLine(plan: Plan): string {
   if (plan.priceRub === 0 || plan.periodDays === null) return '0 ₽';
-  return `${group(plan.priceRub)} ₽ за ${plan.periodDays} дней`;
-}
-
-function pluralRooms(count: number): string {
-  const last = count % 10;
-  if (count % 100 >= 11 && count % 100 <= 14) return 'бесед';
-  if (last === 1) return 'беседа';
-  if (last >= 2 && last <= 4) return 'беседы';
-  return 'бесед';
+  return `${group(plan.priceRub)} ₽ / ${plan.periodDays} дней`;
 }
 
 export interface BetaDiscount {
@@ -47,8 +39,7 @@ export function betaDiscount(plan: Plan): BetaDiscount | null {
   };
 }
 
-/** A paid plan is a subscription with automatic charges (owner's decision of 30.11.2026); packs are bought once. */
-export const SUBSCRIPTION_NOTE = 'Подписка: списание каждые 30 дней, отключить можно в любой момент.';
+export { SUBSCRIPTION_NOTE } from './planCards';
 
 /**
  * What the person agrees to beside the payment button of a plan: a separate box, not ticked in advance, that says how
@@ -57,35 +48,6 @@ export const SUBSCRIPTION_NOTE = 'Подписка: списание кажды�
 export function subscriptionConsent(plan: Plan): string {
   if (!plan.priceRub || plan.periodDays === null) throw new Error('no_subscription');
   return `Даю согласие на автоматические списания: ${group(plan.priceRub)} ₽ каждые ${plan.periodDays} дней за тариф «${plan.label}» с банковской карты, которой плачу сейчас, пока не отключу подписку. Принимаю условия оферты.`;
-}
-
-export interface PlanRow {
-  text: string;
-  /** False: the plan does not have it. The row stays, shown as closed, so the person sees what opens with a plan. */
-  included: boolean;
-}
-
-/** The rows of a plan's card: what it gives first, then the things that are open or closed. */
-export function planRows(plan: Plan, options?: {freeRenewable?: boolean | null}): PlanRow[] {
-  const messages =
-    plan.periodDays === null
-      ? options?.freeRenewable === false ? 'Бесплатные сообщения не возобновляются после покупки'
-        : options?.freeRenewable === null ? 'Проверяем доступные сообщения'
-        : `${group(plan.messages)} ${pluralMessages(plan.messages)}, новые через ${monthsPhrase(plan.renewAfterIdleMonths ?? 3)} после последнего`
-      : `${group(plan.messages)} ${pluralMessages(plan.messages)} на ${plan.periodDays} дней`;
-  // Listening to the answers is the premium plan's; the minutes are shared with the dictation.
-  const voice = plan.voiceMinutes === 0 ? 'Голосовой ввод'
-    : plan.id === 'premium' ? `Голосовой ввод и «Слушать»: ${plan.voiceMinutes} минут в месяц`
-      : `Голосовой ввод: ${plan.voiceMinutes} минут распознавания в месяц`;
-  return [
-    { text: messages, included: true },
-    { text: `${plan.maxConversations} ${pluralRooms(plan.maxConversations)}`, included: true },
-    { text: 'Сквозная память', included: plan.features.crossMemory },
-    { text: 'Динамика бесед', included: plan.features.conversationDynamics },
-    { text: 'Прикрепление файлов', included: plan.features.fileAttachments },
-    { text: voice, included: plan.voiceInput !== 'none' },
-    { text: 'Итоги месяца', included: plan.features.monthSummary },
-  ];
 }
 
 /** The card of the bought messages on the tariffs page. */

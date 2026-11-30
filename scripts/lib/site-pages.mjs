@@ -4,6 +4,7 @@
 // The look copies the site's existing document page (privacy.html). Authored copy follows the site's rule: no long dash.
 
 import { PLANS, PACK, VOICE_PACK, DICTATED_CHARS_LIMIT, voiceInputFor } from '../../supabase/functions/_shared/plans.ts';
+import { planCard, VOLUME_TITLE } from '../../supabase/functions/_shared/planCards.ts';
 
 export const SITE_URL = "https://stayseeai.online";
 export const APP_URL = "https://app.stayseeai.online/";
@@ -282,38 +283,25 @@ const plural = (n, one, few, many) => {
   return last >= 2 && last <= 4 ? few : many;
 };
 
-/** One card: the name, the price, what the plan gives and, shown as closed, what it does not. */
-function planCard(plan, id) {
+/** One card, in the owner's order: what it is for, what it can do, how much of it, the way to take it. */
+function planSection(plan, id) {
+  const content = planCard(id);
   // The beta discount: the price after the beta stands crossed out and is named under the price of today.
   const after = plan.priceAfterBetaRub;
   const crossed = after ? `<s class="old">${formatRub(after)}&nbsp;₽</s> ` : "";
   const badge = after ? `<p class="deal">−${Math.round((1 - plan.priceRub / after) * 100)}% на время беты</p>` : "";
   const later = after ? `\n        <p class="after">После беты: ${formatRub(after)}&nbsp;₽</p>` : "";
-  const price = plan.priceRub ? `${crossed}${formatRub(plan.priceRub)}&nbsp;₽ <span>за ${plan.periodDays} дней</span>` : "0&nbsp;₽";
-  const messages = plan.periodDays
-    ? `${formatRub(plan.messages)} ${plural(plan.messages, "сообщение", "сообщения", "сообщений")} на ${plan.periodDays} дней`
-    : `${plan.messages} сообщений, новые через ${formatMonths(plan.renewMonths)} после последнего`;
-  const rows = [
-    [messages, true],
-    [`${plan.conversations} ${plural(plan.conversations, "беседа", "беседы", "бесед")}`, true],
-    ["Сквозная память", plan.features.crossMemory],
-    ["Динамика бесед", plan.features.conversationDynamics],
-    [plan.features.fileAttachments ? `До ${plan.files} файлов и ${plan.pictures} картинок в месяц` : "Прикрепление файлов", plan.features.fileAttachments],
-    // «Слушать» is the premium plan's and shares the minutes with the dictation.
-    [plan.voiceMinutes ? `Голосовой ввод${id === "premium" ? " и «Слушать»" : ""}: ${plan.voiceMinutes} минут в месяц` : "Голосовой ввод", plan.features.voiceInput],
-    ["Итоги месяца", plan.features.monthSummary],
-  ];
-  const note = plan.periodDays
-    ? `подписка: списание каждые ${plan.periodDays} дней, отключить можно в любой момент; неиспользованные сообщения не переносятся`
-    : "банковская карта не нужна";
+  const price = plan.priceRub ? `${crossed}${formatRub(plan.priceRub)}&nbsp;₽ <span>/ ${plan.periodDays} дней</span>` : "0&nbsp;₽";
+  const list = (items, mark) => items.length
+    ? `\n        <ul class="rows">\n          ${items.map((text) => `<li class="${mark}">${text}</li>`).join("\n          ")}\n        </ul>`
+    : "";
+  const volume = content.volume.length ? `\n        <p class="included">${VOLUME_TITLE}</p>${list(content.volume, "on")}` : "";
   return `<section class="plan${id === "basic" ? " plan--main" : ""}" data-plan="${id}">
-        <p class="plan-name">${plan.label}</p>
+        <p class="plan-name">${content.title}</p>
         ${badge}
         <p class="price">${price}</p>${later}
-        <ul class="rows">
-          ${rows.map(([label, included]) => `<li class="${included ? "on" : "off"}">${label}</li>`).join("\n          ")}
-        </ul>
-        <p class="plan-note">${note}</p>
+        <p class="value">${content.value}</p>${list(content.features, "on")}${volume}${list(content.excluded, "off")}
+        <p class="take"><a class="btn" href="${APP_URL}">${content.button}</a></p>${content.footnote ? `\n        <p class="plan-note">${content.footnote}</p>` : ""}
       </section>`;
 }
 
@@ -326,12 +314,20 @@ function pricingBody() {
       .deal{display:inline-block;margin:4px 0 12px;padding:5px 12px;border-radius:999px;background:linear-gradient(135deg,#e6cd95,#c9a96e);color:#16120a;font-size:12px;font-weight:700;letter-spacing:.04em;box-shadow:0 6px 18px rgba(201,169,110,.28)}
       .price .old{display:block;margin-bottom:2px;color:var(--muted);font-size:19px;letter-spacing:0;text-decoration:line-through;text-decoration-color:var(--gold);text-decoration-thickness:2px}
       .after{margin:-8px 0 14px;color:var(--muted);font-size:13px}
+      .plan{display:flex;flex-direction:column}
+      .plan-name{min-height:2.7em;color:var(--light);font-size:17px;font-weight:600;letter-spacing:0;text-transform:none}
+      .value{margin:0 0 6px;color:var(--gold);font-size:14px;font-weight:600}
+      .included{margin:14px 0 0;color:var(--light);font-size:14px}
+      .rows .off::before{content:"✕"}
+      .take{margin:auto 0 0;padding-top:18px;text-align:center}
+      .take .btn{display:block;padding:12px 14px}
       @media(min-width:641px){.plans{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.plan{padding:24px 18px 20px}}
+      @media(max-width:640px){.plan-name{min-height:0}}
     </style>
     <div class="plans">
-      ${planCard(free, "free")}
-      ${planCard(basic, "basic")}
-      ${planCard(premium, "premium")}
+      ${planSection(free, "free")}
+      ${planSection(basic, "basic")}
+      ${planSection(premium, "premium")}
     </div>
     <p>На платных тарифах можно прикреплять документы .txt, .md, .docx, .pdf и картинки: на тарифе «${basic.label}» до ${basic.files} файлов и ${basic.pictures} картинок в месяц, на тарифе «${premium.label}» до ${premium.files} файлов и ${premium.pictures} картинок. Диктовка распознаётся моделью искусственного интеллекта провайдера Cloud.ru: ${basic.voiceMinutes} минут в месяц на тарифе «${basic.label}» и ${premium.voiceMinutes} минут на тарифе «${premium.label}» (вместе с «Слушать»), одна запись до ${Math.round(DICTATED_CHARS_LIMIT / 900)} минут; когда минуты закончились, речь распознаётся на самом устройстве.</p>
     <p>С тарифа «${basic.label}» можно перейти на тариф «${premium.label}»: оплачивается полная цена, начинается новый срок ${premium.periodDays} дней, дальше списания идут по тарифу «${premium.label}», остаток сообщений тарифа «${basic.label}» не переносится, купленные пакеты и беседы сохраняются. Чтобы перейти на тариф дешевле, отключите подписку и оформите другой тариф после окончания оплаченного срока.</p>
@@ -360,6 +356,7 @@ function pricingBody() {
     <ul>
       <li>Оплата проходит через платёжный сервис Робокасса (ООО «Робо.Ру»).</li>
       <li>Платный тариф оформляется подпиской и оплачивается банковской картой: стоимость списывается каждые ${basic.periodDays} дней, пока вы не отключите подписку в приложении или письмом на <a href="mailto:${SELLER.email}">${SELLER.email}</a>. После отключения тариф действует до конца оплаченного срока. Если списание не прошло, новый срок не начинается.</li>
+      <li>Неиспользованные сообщения тарифа не переносятся на следующий срок.</li>
       <li>Пакеты покупаются разово, когда вам нужно: способы оплаты, например банковские карты и СБП, определяет платёжный сервис.</li>
       <li>Это услуга в электронном виде, доставки нет. Доступ к оплаченному тарифу открывается автоматически на вашей учётной записи сразу после подтверждения оплаты.</li>
       <li>Кассовый чек приходит на адрес электронной почты, указанный при оплате, в том числе при каждом списании.</li>

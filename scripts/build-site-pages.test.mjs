@@ -59,7 +59,8 @@ describe("every page carries what a buyer and the payment service must see", () 
   it("the tariffs page states the price, the amount of messages and the terms", () => {
     const html = pages["pricing.html"];
     assert.match(html, /2(?:\s|&nbsp;)490/, "price 2 490");
-    assert.match(html, /300 сообщений на 30 дней/);
+    assert.match(html, /300 сообщений/);
+    assert.match(html, /\/ 30 дней/);
     assert.match(html, /30 сообщений/);
     assert.match(html, /бета-тестирование[^<]*могут измениться/);
     assert.match(html, /Робокасса/);
@@ -73,7 +74,7 @@ describe("every page carries what a buyer and the payment service must see", () 
     const html = pages["pricing.html"];
     assert.match(html, /data-plan="premium"/);
     assert.match(html, /4(?:\s|&nbsp;)900/);
-    assert.match(html, /700 сообщений на 30 дней/);
+    assert.match(html, /700 сообщений/);
     assert.match(html, /data-product="pack100"/);
     assert.match(html, /990(?:\s|&nbsp;)₽/);
     assert.match(html, /data-product="voice60"/);
@@ -94,11 +95,12 @@ describe("every page carries what a buyer and the payment service must see", () 
     const html = pages["pricing.html"];
     assert.doesNotMatch(html, /автоматических списаний нет/);
     for (const id of ["basic", "premium"]) {
-      assert.match(new RegExp(`<section class="plan[^"]*" data-plan="${id}">[^]*?</section>`).exec(html)?.[0] ?? "", /подписка: списание каждые 30 дней, отключить можно в любой момент/, id);
+      assert.match(new RegExp(`<section class="plan[^"]*" data-plan="${id}">[^]*?</section>`).exec(html)?.[0] ?? "", /Подписка: списание каждые 30 дней, отключить можно в любой момент/, id);
     }
     assert.match(html, /пока вы не отключите подписку в приложении или письмом/);
     assert.match(html, /Пакеты покупаются разово/);
     assert.match(html, /в том числе при каждом списании/);
+    assert.match(html, /Неиспользованные сообщения тарифа не переносятся/);
   });
 
   it("shows the beta discount: the price after the beta crossed out and named so; no count of people, no dates", () => {
@@ -112,21 +114,18 @@ describe("every page carries what a buyer and the payment service must see", () 
     assert.doesNotMatch(pages["pricing.html"], /первых \d+|до \d{1,2} (декабря|января)|осталось \d+/i);
   });
 
-  it("each card shows what the plan gives and, marked closed, what it does not", () => {
-    const card = (id) => new RegExp(`<section class="plan[^"]*" data-plan="${id}">[^]*?</section>`).exec(pages["pricing.html"])?.[0] ?? "";
-    const free = card("free");
-    for (const closed of ["Сквозная память", "Динамика бесед", "Прикрепление файлов", "Голосовой ввод", "Итоги месяца"]) {
-      assert.match(free, new RegExp(`<li class="off">${closed}</li>`), `free: ${closed} is shown closed`);
+  it("each card follows the owner's order: what it is for, what it can do, how much, the way to take it", () => {
+    const card = (id) => new RegExp(`<section class="plan[^"]*" data-plan="${id}">[^]*?</section>`).exec(pages["pricing.html"])?.[0].replace(/\u00a0|&nbsp;/g, " ") ?? "";
+    for (const [id, title, value, button] of [["free", "Знакомство", "Для знакомства", "Попробовать Стэйси"], ["basic", "Стэйси тебя помнит", "Для поддержки", "Выбрать тариф"], ["premium", "Стэйси тебя знает", "Для глубокого участия", "Выбрать Premium"]]) {
+      const html = card(id);
+      const places = [title, value, '<li class="on">', button].map((part) => html.indexOf(part));
+      assert.ok(places.every((place, i) => place >= 0 && (i === 0 || place > places[i - 1])), `${id}: ${places}`);
+      assert.match(html, new RegExp(`href="https://app\\.stayseeai\\.online/">${button}</a>`), `${id}: the button leads to the app`);
     }
-    for (const open of ["Сквозная память", "Динамика бесед", "До 10 файлов и 30 картинок в месяц", "Голосовой ввод: 60 минут в месяц"]) {
-      assert.match(card("basic"), new RegExp(`<li class="on">${open}</li>`), `basic: ${open}`);
-    }
-    assert.match(free, /<li class="on">1 беседа<\/li>/);
-    assert.match(card("basic"), /<li class="on">3 беседы<\/li>/);
-    assert.match(card("basic"), /<li class="off">Итоги месяца<\/li>/);
-    for (const open of ["Сквозная память", "Динамика бесед", "До 30 файлов и 70 картинок в месяц", "Голосовой ввод и «Слушать»: 120 минут в месяц", "Итоги месяца", "6 бесед"]) {
-      assert.match(card("premium"), new RegExp(`<li class="on">${open}</li>`), `premium: ${open}`);
-    }
+    assert.match(card("free"), /<li class="off">Приоритетный доступ<\/li>/);
+    assert.match(card("basic"), /Включено:[^]*<li class="on">300 сообщений<\/li>[^]*<li class="off">Итоги месяца<\/li>/);
+    assert.match(card("premium"), /<li class="on">120 минут на диктовку и прослушивание вместе<\/li>/);
+    assert.doesNotMatch(card("premium"), /<li class="off">/);
   });
 
   it("the authored pages use no long dash (the site's rule)", () => {
@@ -165,8 +164,8 @@ describe("the site and the app agree on the numbers", () => {
     const months = /SET renew_after_idle_months\s*=\s*(\d+)\s+WHERE tier\s*=\s*'free'/i.exec(sql);
     assert.equal(Number(months?.[1]), TARIFFS.free.renewMonths, "months in the database and on the page");
     assert.match(pages["pricing.html"], /бесплатные сообщения возвращаются через 3 месяца после вашего последнего сообщения/);
-    assert.match(pages["pricing.html"], /новые через 3 месяца после последнего/);
-    assert.match(pages["pricing.html"], /Бесплатный/);
+    assert.match(pages["pricing.html"], /следующие 30 сообщений становятся доступны через 3 месяца после последнего сообщения/);
+    assert.match(pages["pricing.html"], /Знакомство/);
     assert.doesNotMatch(pages["pricing.html"], /один раз на учётную запись/, "the old one-time promise is gone");
     assert.match(pages["offer.html"], /возобновляются через 3 месяца после последнего сообщения Пользователя/);
   });
