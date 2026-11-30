@@ -18,7 +18,7 @@ import { insertChatMessage } from '../../lib/chatMessages';
 import { formatRelativeTime } from '../../lib/chatPresentation';
 import { AppContainer } from '../layout';
 import { PlanVerificationNotice } from '../PlanVerificationNotice';
-import stayseeMark from '../../assets/staysee-mark-muted.png';
+import stayseeMark from '../../assets/staysee-mark-muted.webp';
 import { ThemePicker } from '../ThemePicker';
 import {
   canCreateFromConversationList,
@@ -263,7 +263,7 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
         {/* Header */}
         <div className="pt-10 sm:pt-14 pb-5 sm:pb-6 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center">
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <img src={stayseeMark} alt="" width={860} height={1195}
+            <img src={stayseeMark} alt="" width={461} height={640}
               className="h-10 sm:h-12 w-auto shrink-0" />
             <div>
             <h1 data-theme={theme.name} className={`${theme.textPrimary} staysee-wordmark whitespace-nowrap text-base sm:text-xl font-light`} style={{ transformOrigin: 'left center' }}>StaySee AI</h1>
