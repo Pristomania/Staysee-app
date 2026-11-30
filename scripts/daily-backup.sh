@@ -17,3 +17,8 @@ find "$dir" -name 'staysee-*.dump' -mtime +13 -delete
 # The policy promises that deleted data leaves the copies within 90 days: the ones made by hand before a change go too.
 find /root/backups -maxdepth 1 -name '*.dump' -mtime +80 -delete
 echo "$(date -u +%FT%TZ) copy made: $file, $size bytes; kept: $(find "$dir" -name 'staysee-*.dump' | wc -l)"
+# A second copy outside this server, when it is set up (offsite-backup.sh). A failure there leaves this copy made; the
+# morning watch tells the owner (security-watch.mjs).
+if [ -f /root/backup-offsite/yandex.conf ]; then
+  bash "$(dirname "$0")/offsite-backup.sh" "$file" || echo "$(date -u +%FT%TZ) the copy outside was not sent"
+fi
