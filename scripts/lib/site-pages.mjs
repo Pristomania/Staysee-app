@@ -315,6 +315,7 @@ function pricingBody() {
       .price .old{display:block;margin-bottom:2px;color:var(--muted);font-size:19px;letter-spacing:0;text-decoration:line-through;text-decoration-color:var(--gold);text-decoration-thickness:2px}
       .after{margin:-8px 0 14px;color:var(--muted);font-size:13px}
       .plan{display:flex;flex-direction:column}
+      .deal{align-self:flex-start}
       .plan-name{min-height:2.7em;color:var(--light);font-size:17px;font-weight:600;letter-spacing:0;text-transform:none}
       .value{margin:0 0 6px;color:var(--gold);font-size:14px;font-weight:600}
       .included{margin:14px 0 0;color:var(--light);font-size:14px}
