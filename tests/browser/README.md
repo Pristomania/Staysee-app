@@ -1,5 +1,11 @@
 # Browser regression checks
 
+## Conversation picker and neutral loading 30 November
+
+With the ordinary local Vite server, open `/tests/browser/ui-loading-picker.html`. The fixture uses real components and 100 fictional conversation titles, no auth/API. Require **All 11 picker browser regressions PASS** and **All 5 loading browser regressions PASS** from their separate buttons. Picker tests cover scrollbar-like focus, nested wheel and boundaries, outside pointer, Escape/Tab exit, last choice, forms and main scrolling. Also manually press the native scrollbar arrow and wheel over the long list; DOM-synthetic events alone cannot establish native scrollbar behavior. Loading tests exercise three themes, error→retry, busy retry and a real eight-second slow state. Narrow desktop viewports are not physical touch acceptance.
+
+The recovery fixture below now mounts ThemeProvider for isolated gates and expects neutral loading copy; private-content, expiry, callback/retry and timing assertions are unchanged.
+
 ## Conversation order and locked routes (21.11)
 
 `conversation-order.html` mounts the real ConversationListScreen with a controlled external RPC boundary. Click «Запустить регрессии» and wait for the explicit `All browser regressions PASS` (13 lines); an intermediate screen is not a pass. Covers measured44px targets, focus after DOM reorder, adjacent moves/edges, repeated moves, no optimistic network-failure success, rapid clicks, remount, stale entitlement-generation/unmounted completion, server expiry and plan refresh, revoked previews on failed reload, honest conflict failures, retry and free actions/locks. The driver is not evidence of a real database connection.

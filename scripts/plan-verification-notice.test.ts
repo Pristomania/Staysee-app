@@ -13,9 +13,9 @@ function markup(failed:boolean){
 }
 test('an initial-plan failure offers a retry instead of leaving a silent spinner',()=>{
  const html=markup(true);
- assert.match(html,/Не удалось проверить доступ/);assert.match(html,/>Повторить проверку<\/button>/);assert.match(html,/role="status"/);
+ assert.match(html,/Не удалось загрузить/);assert.match(html,/>Попробовать снова<\/button>/);assert.match(html,/role="status"/);
  assert.doesNotMatch(html,/Оплатить|Доступно после оплаты/);
 });
 test('a new initial-plan check describes verification without prematurely claiming failure or a slow response',()=>{
- const html=markup(false);assert.match(html,/Проверяем доступ/);assert.doesNotMatch(html,/Не удалось|дольше обычного|Повторить проверку/);
+ const html=markup(false);assert.match(html,/Загружаем/);assert.doesNotMatch(html,/Не удалось|больше времени|Попробовать снова/);
 });

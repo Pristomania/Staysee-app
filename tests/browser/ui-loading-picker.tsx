@@ -1,8 +1,10 @@
+/* eslint-disable react-refresh/only-export-components -- Standalone browser fixture entrypoint, not an imported component module. */
 import React,{useState} from 'react';
 import {createRoot,type Root} from 'react-dom/client';
 import {ThemeProvider,useTheme} from '../../src/context/ThemeContext';
 import {ConversationScopePicker} from '../../src/components/ConversationScopePicker';
 import {StickyScreenLayout} from '../../src/components/layout/StickyScreenLayout';
+import {LoadingNotice} from '../../src/components/LoadingNotice';
 import '../../src/index.css';
 
 // Real components and DOM; only conversation metadata is synthetic. No API/auth.
@@ -13,7 +15,7 @@ const options=Array.from({length:100},(_,i)=>({id:`fictional-${i}`,title:`Тес
 let root:Root|null=null;
 const check=(condition:unknown,message:string)=>{if(!condition)throw Error(message);};
 const frame=()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
-async function until(predicate:()=>unknown,message:string){const limit=performance.now()+3000;while(!predicate()){if(performance.now()>limit)throw Error(message);await frame();}}
+async function until(predicate:()=>unknown,message:string,timeout=3000){const limit=performance.now()+timeout;while(!predicate()){if(performance.now()>limit)throw Error(message);await frame();}}
 function Sample({count=100}:{count?:number}){
  const {theme}=useTheme();
  const [id,setId]=useState('fictional-0');
@@ -43,10 +45,33 @@ const tests:[string,()=>Promise<void>][]=[
  ['wheel over main content still scrolls the screen',async()=>{await mount();wheel(main().querySelector('p')!,100);check(main().scrollTop===100,'screen wheel stopped working');}],
  ['empty and one-item lists remain usable',async()=>{await mount(0);check(!fixture.querySelector('details'),'empty picker exposed choices');await mount(1);await open();check(list().querySelectorAll('button').length===1,'one choice missing');list().querySelector('button')!.click();await frame();check(!menu().open,'one-item selection left menu open');}],
 ];
+function LoadingPreview({initialError=false,busy=false}:{initialError?:boolean;busy?:boolean}){
+ const {theme,setTheme}=useTheme();
+ const [failed,setFailed]=useState(initialError);
+ const [attempts,setAttempts]=useState(0);
+ return <div data-loading-preview data-ui-theme={theme.name} className={`${theme.bg} ${theme.textPrimary}`}>
+  <nav className="flex flex-wrap gap-4 p-4" aria-label="Тема тестового экрана">
+   <button onClick={()=>setTheme('deep')}>Тёмная</button><button onClick={()=>setTheme('light')}>Светлая</button><button onClick={()=>setTheme('mist')}>Туман</button><button onClick={()=>setFailed(true)}>Показать ошибку</button><output id="attempts">{attempts}</output>
+  </nav>
+  <LoadingNotice fullscreen failed={failed} busy={busy} onRetry={()=>{setAttempts(x=>x+1);setFailed(false);}}/>
+ </div>;
+}
+async function mountLoading(props={}){root?.unmount();root=createRoot(fixture);root.render(<ThemeProvider><LoadingPreview {...props}/></ThemeProvider>);await until(()=>fixture.querySelector('[data-loading-preview]'),'loading fixture did not mount');await frame();}
+const retry=()=>[...fixture.querySelectorAll('button')].find(x=>x.textContent==='Попробовать снова');
+const loadingTests:[string,()=>Promise<void>][]=[
+ ['ordinary loading has no retry, error or payment explanation',async()=>{await mountLoading();check(fixture.textContent?.includes('Загружаем…'),'missing loading label');check(!retry(),'premature retry');check(!/Проверяем|оплат|тариф/i.test(fixture.textContent||''),'technical copy leaked');}],
+ ['all three themes use their own background',async()=>{await mountLoading();for(const [label,want] of [['Тёмная','rgb(14, 17, 23)'],['Светлая','rgb(247, 244, 239)'],['Туман','rgb(26, 30, 36)']]){[...fixture.querySelectorAll('button')].find(x=>x.textContent===label)!.click();await frame();const container=fixture.querySelector('[role="status"]')!.parentElement!;check(getComputedStyle(container).backgroundColor===want,`wrong background for ${label}`);}}],
+ ['failed loading retries once and returns to quiet waiting',async()=>{await mountLoading({initialError:true});check(fixture.textContent?.includes('Не удалось загрузить'),'failure missing');check(retry(),'failure retry missing');retry()!.click();await frame();check(fixture.querySelector('#attempts')?.textContent==='1','retry callback not called once');check(!retry(),'old failure retry remained');check(fixture.textContent?.includes('Загружаем…'),'retry not loading');}],
+ ['a running retry cannot be clicked again',async()=>{await mountLoading({initialError:true,busy:true});check(retry()?.disabled,'busy retry is enabled');}],
+ ['slow loading offers recovery only after eight seconds',async()=>{await mountLoading();check(!retry(),'slow recovery shown immediately');await until(()=>retry(),'slow recovery never appeared',10000);check(fixture.textContent?.includes('Загрузка занимает больше времени'),'slow explanation missing');}],
+];
 document.querySelector<HTMLButtonElement>('#manual')!.onclick=()=>void mount();
-document.querySelector<HTMLButtonElement>('#run')!.onclick=async()=>{
+async function run(selected:typeof tests,label:string){
  summary.textContent='Проверка…';output.textContent='';const results=[];
- for(const [name,run] of tests){try{await run();results.push({name,pass:true});}catch(error){results.push({name,pass:false,error:String(error)});}output.textContent=JSON.stringify(results,null,2);}
- summary.textContent=results.every(x=>x.pass)?`All ${results.length} picker browser regressions PASS`:`FAIL: ${results.filter(x=>!x.pass).length}/${results.length}`;
-};
+ for(const [name,run] of selected){try{await run();results.push({name,pass:true});}catch(error){results.push({name,pass:false,error:String(error)});}output.textContent=JSON.stringify(results,null,2);}
+ summary.textContent=results.every(x=>x.pass)?`All ${results.length} ${label} browser regressions PASS`:`FAIL: ${results.filter(x=>!x.pass).length}/${results.length}`;
+}
+document.querySelector<HTMLButtonElement>('#run')!.onclick=()=>void run(tests,'picker');
+document.querySelector<HTMLButtonElement>('#run-loading')!.onclick=()=>void run(loadingTests,'loading');
+document.querySelector<HTMLButtonElement>('#preview-loading')!.onclick=()=>void mountLoading();
 void mount();

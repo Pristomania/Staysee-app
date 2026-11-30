@@ -22,9 +22,9 @@ test("unverified billing offers verification, not repeat payment", () => {
         }),
       }),
     );
-    assert.match(html, /Не удалось проверить тариф/);
-    assert.match(html, /Повторно оплачивать не нужно/);
-    assert.match(html, />Проверить тариф<\/button>/);
+    assert.match(html, /Не удалось загрузить/);
+    assert.match(html, /Если оплата уже прошла, повторять её не нужно/);
+    assert.match(html, />Попробовать снова<\/button>/);
     assert.doesNotMatch(
       html,
       /Перейти к оплате|Оплатить|Доступно после оплаты/,
