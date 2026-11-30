@@ -38,13 +38,42 @@ export function ConversationScopePicker({
   }
 
   if (plain) return (
-    <label className={`flex items-center gap-2 rounded-lg border px-3 py-1 ${theme.border} ${theme.surface}`}>
-      <span className={`${theme.textSecondary} text-xs`}>Беседа:</span>
-      <select value={selectedId ?? ''} onChange={(event) => onSelect(event.target.value)}
-        className={`min-w-0 flex-1 py-2 pr-6 text-sm outline-offset-4 ${theme.surface} ${theme.textPrimary}`}>
-        {options.map((option) => <option key={option.id} value={option.id}>{option.title?.trim() || 'Без названия'}</option>)}
-      </select>
-    </label>
+    <details
+      className={`group rounded-lg border ${theme.border} ${theme.surface}`}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector('summary')?.focus();
+        }
+      }}
+    >
+      <summary className={`flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 outline-offset-4 [&::-webkit-details-marker]:hidden ${theme.textPrimary}`}>
+        <span className={`${theme.textSecondary} text-xs`}>Беседа:</span>
+        <span className="min-w-0 flex-1 truncate text-sm">{selectedTitle}</span>
+        <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" strokeWidth={1.5} />
+      </summary>
+      <ul aria-label="Выбрать беседу" className={`max-h-60 overflow-y-auto border-t p-1 ${theme.border}`}>
+        {options.map((option) => (
+          <li key={option.id}>
+            <button type="button" aria-pressed={option.id === selectedId}
+              className={`w-full rounded-md px-3 py-3 text-left text-sm break-words ${theme.surfaceHover} ${theme.textPrimary} ${option.id === selectedId ? 'font-medium underline decoration-current/40 underline-offset-4' : ''}`}
+              onClick={(event) => {
+                const container = event.currentTarget.closest('details');
+                onSelect(option.id);
+                if (container) {
+                  container.open = false;
+                  container.querySelector('summary')?.focus();
+                }
+              }}>
+              {option.title?.trim() || 'Без названия'}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 
   return (
