@@ -19,7 +19,7 @@ test("applied plans describe their actual features and server expiry", () => {
     verifiedAt,
   });
   assert.match(basic.title, /Стэйси тебя помнит.*подключён/);
-  assert.deepEqual(basic.benefits.slice(0, 5).map((line) => line.replace(/\u00a0/g, " ")), ["300 сообщений", "3 беседы", "30 изображений", "10 документов", "60 минут диктовки"]);
+  assert.deepEqual(basic.benefits.slice(0, 5).map((line) => line.replace(/\u00a0/g, " ")), ["300 сообщений", "3 беседы", "30 изображений", "10 документов", "100 минут диктовки"]);
   assert.ok(basic.benefits.includes("Помнит важные факты о тебе между беседами"));
   assert.ok(!basic.benefits.includes("Итоги месяца"));
   assert.equal(basic.dateLine, "Оплачен до 21 декабря 2026 г.");
@@ -33,7 +33,7 @@ test("applied plans describe their actual features and server expiry", () => {
   assert.match(premium.title, /Стэйси тебя знает.*подключён/);
   assert.equal(premium.benefits[0], "700 сообщений");
   assert.equal(premium.benefits[1], "6 бесед");
-  assert.ok(premium.benefits.includes("120 минут на диктовку и прослушивание вместе"));
+  assert.ok(premium.benefits.includes("240 минут на диктовку и прослушивание вместе"));
 });
 test("paid awaiting fulfillment offers no active benefits or payment retry", () => {
   const view = paymentOutcomeCopy({

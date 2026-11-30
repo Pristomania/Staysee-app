@@ -79,7 +79,7 @@ describe("every page carries what a buyer and the payment service must see", () 
     assert.match(html, /990(?:\s|&nbsp;)₽/);
     assert.match(html, /data-product="voice60"/);
     assert.match(html, /390(?:\s|&nbsp;)₽/);
-    assert.match(html, /Cloud\.ru: 60 минут в месяц на тарифе «Стэйси тебя помнит» и 120 минут на тарифе «Стэйси тебя знает» \(вместе с «Слушать»\), одна запись до 5 минут/);
+    assert.match(html, /Cloud\.ru: 100 минут в месяц на тарифе «Стэйси тебя помнит» и 240 минут на тарифе «Стэйси тебя знает» \(вместе с «Слушать»\), одна запись до 5 минут/);
   });
 
   it("the tariffs page says what the owner decided on 30.11.2026", () => {
@@ -124,7 +124,8 @@ describe("every page carries what a buyer and the payment service must see", () 
     }
     assert.match(card("free"), /<li class="off">Приоритетный доступ<\/li>/);
     assert.match(card("basic"), /Включено:[^]*<li class="on">300 сообщений<\/li>[^]*<li class="off">Итоги месяца<\/li>/);
-    assert.match(card("premium"), /<li class="on">120 минут на диктовку и прослушивание вместе<\/li>/);
+    assert.match(card("premium"), /<li class="on">240 минут на диктовку и прослушивание вместе<\/li>/);
+    assert.match(pages["pricing.html"], /На тарифе «Стэйси тебя знает» минуты пакета тратятся и на диктовку, и на прослушивание ответов\./);
     assert.doesNotMatch(card("premium"), /<li class="off">/);
   });
 

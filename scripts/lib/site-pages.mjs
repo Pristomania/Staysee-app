@@ -342,7 +342,7 @@ function pricingBody() {
     <section class="note" data-product="voice60">
       <h2>Дополнительные ${VOICE_PACK.seconds / 60} минут голоса</h2>
       <p class="price">${formatRub(VOICE_PACK.priceRub)} ₽</p>
-      <p>Минуты действуют ${VOICE_PACK.validMonths} месяцев с покупки и расходуются после минут тарифа. Пакет работает на платном тарифе, не меняет тариф или его срок.</p>
+      <p>Минуты действуют ${VOICE_PACK.validMonths} месяцев с покупки и расходуются после минут тарифа. Пакет работает на платном тарифе, не меняет тариф или его срок. На тарифе «${premium.label}» минуты пакета тратятся и на диктовку, и на прослушивание ответов.</p>
     </section>
     <p><a class="btn" href="${APP_URL}">Открыть приложение</a></p>
 

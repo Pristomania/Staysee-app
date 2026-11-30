@@ -1,4 +1,4 @@
-import { monthsPhrase, PACK, VOICE_PACK, type Plan } from './plans';
+import { PLANS, monthsPhrase, PACK, VOICE_PACK, type Plan } from './plans';
 import { pluralMessages } from './messageCounter';
 
 /** What stands on every closed thing. No extra words. */
@@ -70,6 +70,7 @@ export function voicePackRows(): string[] {
     'Тратятся после минут вашего тарифа',
     `Действуют ${monthsPhrase(VOICE_PACK.validMonths)}`,
     'Для тарифов с голосовым вводом',
+    `На тарифе «${PLANS.premium.label}» тратятся и на диктовку, и на прослушивание ответов`,
   ];
 }
 

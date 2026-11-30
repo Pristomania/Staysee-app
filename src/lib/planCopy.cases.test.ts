@@ -38,11 +38,11 @@ assert(free.excluded.join() === 'Память между беседами,Ито
 assert(free.button === 'Попробовать Стэйси' && free.volume.length === 0, 'free: the button, no volume');
 assert(free.footnote === 'Если покупок ещё не было, следующие 30 сообщений становятся доступны через 3 месяца после последнего сообщения.', String(free.footnote));
 assert(planCard('free', { freeRenewable: false }).footnote === null, 'no promise to a person who has bought something');
-assert(spaced(basic.volume).join() === '300 сообщений,3 беседы,30 изображений,10 документов,60 минут диктовки', basic.volume.join());
+assert(spaced(basic.volume).join() === '300 сообщений,3 беседы,30 изображений,10 документов,100 минут диктовки', basic.volume.join());
 assert(basic.excluded.join() === 'Итоги месяца,Прослушивание ответов', basic.excluded.join());
 assert(basic.button === 'Выбрать тариф' && premium.button === 'Выбрать Премиум', 'the buttons');
 assert(basic.features[0] === 'Больше памяти внутри беседы' && basic.features[basic.features.length - 1] === 'Приоритетный доступ при высокой нагрузке', basic.features.join());
-assert(spaced(premium.volume).join() === '700 сообщений,6 бесед,70 изображений,30 документов,120 минут на диктовку и прослушивание вместе', premium.volume.join());
+assert(spaced(premium.volume).join() === '700 сообщений,6 бесед,70 изображений,30 документов,240 минут на диктовку и прослушивание вместе', premium.volume.join());
 assert(premium.excluded.length === 0, 'premium has everything');
 for (const line of ['Максимум памяти внутри беседы', 'Помнит больше деталей продолжительного разговора', 'Итоги месяца: важные изменения и повторяющиеся темы', 'Можно слушать ответы Стэйси']) {
   assert(premium.features.includes(line), `premium: ${line}`);
@@ -68,7 +68,7 @@ assert(pack.includes('Подходят к любому тарифу, и к та�
 assert(![PACK_TITLE, packPriceLine(), ...pack].some((line) => /\$|потол|себестоим/i.test(line)), 'pack: nothing about the hidden money');
 
 assert(VOICE_PACK_TITLE === 'Докупить минуты голоса' && voicePackPriceLine() === '390 ₽ за 60 минут', voicePackPriceLine());
-assert(voicePackRows().join() === 'Тратятся после минут вашего тарифа,Действуют 12 месяцев,Для тарифов с голосовым вводом', voicePackRows().join());
+assert(voicePackRows().join() === 'Тратятся после минут вашего тарифа,Действуют 12 месяцев,Для тарифов с голосовым вводом,На тарифе «Стэйси тебя знает» тратятся и на диктовку, и на прослушивание ответов', voicePackRows().join());
 assert(/бета-тестирование/.test(BETA_NOTE) && /уже оплаченный период/.test(BETA_NOTE), BETA_NOTE);
 
 // A paid plan is a subscription (owner, 30.11.2026).
