@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ThumbsDown, ThumbsUp } from 'lucide-react';
 import {
   FEEDBACK_COMMENT_MAX,
@@ -32,8 +32,9 @@ export function MessageFeedback(props: {
   theme: ReturnType<typeof useTheme>['theme'];
   copy?: FeedbackCopy;
   groupLabel?: string;
+  actions?: ReactNode;
 }) {
-  const { conversationId, messageId, state, onChange, deps, theme, copy, groupLabel } = props;
+  const { conversationId, messageId, state, onChange, deps, theme, copy, groupLabel, actions } = props;
   const words: FeedbackCopy = copy ?? FEEDBACK_COPY;
   const [prompting, setPrompting] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -95,6 +96,7 @@ export function MessageFeedback(props: {
 
   return (
     <div className="mt-1" data-feedback-for={messageId}>
+      <div className="flex flex-wrap items-center gap-x-2">
       <div role="group" aria-label={groupLabel ?? 'Оценка ответа'} className="flex items-center gap-2">
         <button
           type="button"
@@ -118,6 +120,8 @@ export function MessageFeedback(props: {
         >
           <ThumbsDown className={`${iconClass} ${pressed(-1) ? 'fill-current' : ''}`} strokeWidth={1.5} />
         </button>
+      </div>
+      {actions}
       </div>
 
       {state && prompting && !writing && (

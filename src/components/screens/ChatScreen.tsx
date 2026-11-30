@@ -1,3 +1,4 @@
+import { CopyMessageButton } from '../chat/CopyMessageButton';
 import { TypingIndicator } from '../chat/TypingIndicator';
 import {
   useEffect,
@@ -2040,14 +2041,19 @@ function MessageRow({
             </div>
           ))}
         </div>
-        {timestamp && (
-          <p className={`mt-1 px-1 text-[10px] font-light tabular-nums opacity-45 ${theme.textMuted}`}>
-            {timestamp}
-          </p>
-        )}
+        <div className="mt-1 flex items-center gap-2">
+          <CopyMessageButton text={msg.content} mutedClass={theme.textMuted} />
+          {timestamp && <span className={`text-[10px] font-light tabular-nums opacity-45 ${theme.textMuted}`}>{timestamp}</span>}
+        </div>
       </div>
     );
   }
+
+  const messageActions = <>
+    {listen && <ListenButton {...listen} mutedClass={theme.textMuted} />}
+    <CopyMessageButton text={prepareAiDisplayText(msg.content)} mutedClass={theme.textMuted} />
+    {timestamp && <span className={`text-[10px] font-light tabular-nums whitespace-nowrap opacity-45 ${theme.textMuted}`}>{timestamp}</span>}
+  </>;
 
   return (
     <div
@@ -2064,13 +2070,7 @@ function MessageRow({
           renderAiMessageBody(msg.content, aiMessageStyle(theme))
         )}
       </div>
-      {timestamp && (
-        <p className={`mt-1 text-[10px] font-light tabular-nums opacity-45 ${theme.textMuted}`}>
-          {timestamp}
-        </p>
-      )}
-      {listen && <ListenButton {...listen} mutedClass={theme.textMuted} />}
-      {conversationId && onFeedbackChange && canMarkMessage(msg) && (
+      {conversationId && onFeedbackChange && canMarkMessage(msg) ? (
         <MessageFeedback
           conversationId={conversationId}
           messageId={msg.id}
@@ -2078,8 +2078,9 @@ function MessageRow({
           onChange={(next) => onFeedbackChange(msg.id, next)}
           deps={supabaseFeedbackDeps}
           theme={theme}
+          actions={messageActions}
         />
-      )}
+      ) : <div className="mt-1 flex flex-wrap items-center gap-x-2">{messageActions}</div>}
     </div>
   );
 }
