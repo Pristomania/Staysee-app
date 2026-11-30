@@ -26,12 +26,11 @@ export function WelcomeScreen() {
             </p>
           </div>
 
-          <div className="text-center mb-10 sm:mb-12">
-            <p className={`${theme.textPrimary} text-[19px] sm:text-xl font-light leading-[1.75] tracking-tight`}>
-              Иногда внутри слишком много всего,
-            </p>
-            <p className={`${theme.textPrimary} text-[19px] sm:text-xl font-light leading-[1.75] tracking-tight`}>
-              чтобы держать это в себе.
+          <div className="text-center mb-10 sm:mb-12" style={{ containerType: 'inline-size' }}>
+            <p className={`${theme.textPrimary} font-light leading-[1.75] tracking-tight`} style={{ fontSize: 'min(1.1875rem, 6.6cqw)' }}>
+              <span className="block whitespace-nowrap">Иногда внутри</span>
+              <span className="block whitespace-nowrap">слишком много всего,</span>
+              <span className="block whitespace-nowrap">чтобы держать это в себе.</span>
             </p>
           </div>
 

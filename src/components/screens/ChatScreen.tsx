@@ -181,7 +181,7 @@ export function ChatScreen() {
     setMessages,
     setNotesCaptureLaunch,
   } = useApp();
-  const { theme } = useTheme();
+  const { theme, interfaceSize } = useTheme();
   const { has, tier, counter, refresh: refreshPlan } = usePlan();
   const { openPaywall } = usePaywall();
   const lease=useConversationLease();
@@ -1295,7 +1295,10 @@ ${built.message}` : built.message));
   const voiceComposer = voiceComposerMode(voice.snapshot.phase);
   useLayoutEffect(() => {
     resizeChatComposer(inputRef.current, undefined, voiceComposer === 'recording');
-  }, [inputValue, voiceActive, voiceComposer, loading]);
+    // ThemeProvider updates the root font size in its layout effect after this child.
+    const frame = requestAnimationFrame(() => resizeChatComposer(inputRef.current, undefined, voiceComposer === 'recording'));
+    return () => cancelAnimationFrame(frame);
+  }, [inputValue, voiceActive, voiceComposer, loading, interfaceSize]);
   // The cap follows what is visible: the keyboard opening or closing, a turned phone.
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -1419,16 +1422,40 @@ ${built.message}` : built.message));
 
   const dynamicsReady = useDynamicsReady(currentConversation?.id);
 
+  useLayoutEffect(() => {
+    // The conversation owns scrolling; the page behind its composer must not.
+    const root = document.documentElement;
+    const viewport = window.visualViewport;
+    const fit = () => {
+      root.style.setProperty('--chat-viewport-height', `${viewport?.height ?? window.innerHeight}px`);
+      root.style.setProperty('--chat-viewport-top', `${viewport?.offsetTop ?? 0}px`);
+    };
+    root.classList.add('chat-viewport');
+    window.scrollTo(0, 0);
+    fit();
+    viewport?.addEventListener('resize', fit);
+    viewport?.addEventListener('scroll', fit);
+    window.addEventListener('resize', fit);
+    return () => {
+      viewport?.removeEventListener('resize', fit);
+      viewport?.removeEventListener('scroll', fit);
+      window.removeEventListener('resize', fit);
+      root.classList.remove('chat-viewport');
+      root.style.removeProperty('--chat-viewport-height');
+      root.style.removeProperty('--chat-viewport-top');
+    };
+  }, []);
+
   if (loading && roomMessages.length === 0) {
     return (
-      <div className={`h-[100dvh] ${theme.bg} flex items-center justify-center`}>
+      <div className={`chat-screen h-[100dvh] ${theme.bg} flex items-center justify-center`}>
         <div className={`w-5 h-5 border-2 ${theme.spinnerBorder} ${theme.spinnerTop} rounded-full animate-spin`} />
       </div>
     );
   }
 
   return (
-    <div className={`h-[100dvh] flex flex-col overflow-hidden ${theme.bg}`}>
+    <div className={`chat-screen h-[100dvh] flex flex-col overflow-hidden ${theme.bg}`}>
 
       {/* ── Top nav ───────────────────────────────────────────────────────────── */}
       <div
@@ -2103,7 +2130,7 @@ function MessageRow({
         className={`flex flex-col items-end ${enterClass} ${highlightClass}`}
         style={animateEnter ? { animationDelay: `${delay}ms` } : undefined}
       >
-        <div className={`${photos.length > 0 ? 'max-w-[92%] sm:max-w-[70%]' : 'max-w-[70%]'} px-5 py-3 rounded-2xl rounded-tr-sm ${theme.msgUserBg}`}>
+        <div className={`chat-user-bubble ${photos.length > 0 ? 'max-w-[92%] sm:max-w-[70%]' : 'max-w-[70%]'} px-5 py-3 rounded-2xl rounded-tr-sm ${theme.msgUserBg}`}>
           {text && (
             <p className={`${theme.msgUserText} font-light text-[15px] leading-[1.8] whitespace-pre-wrap break-words`}>
               {searchQuery && isSearchMatch ? highlightSearchInText(text, searchQuery) : text}

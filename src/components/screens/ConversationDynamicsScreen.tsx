@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, Lock, Pencil, X } from 'lucide-react';
+import { Check, Lock, Pencil, X } from 'lucide-react';
 import { ConfirmDeleteButton } from '../ConfirmDeleteButton';
 import { MessageFeedback } from '../chat/MessageFeedback';
 import { loadFeedback, type FeedbackState } from '../../lib/messageFeedback';
@@ -7,7 +7,7 @@ import { DYNAMICS_FEEDBACK_COPY, DYNAMICS_FEEDBACK_GROUP_LABEL } from '../../lib
 import { supabaseDynamicsFeedbackDeps } from '../../lib/dynamicsFeedbackClient';
 import { ConversationHubNav } from '../ConversationHubNav';
 import { LockedFeaturePanel } from '../LockedPanels';
-import { DynamicsArchive } from '../DynamicsArchive';
+import { ReviewCard } from '../ReviewCard';
 import { SummaryText } from '../SummaryText';
 import { useDeadlineReached } from '../../lib/useDeadlineReached';
 import { MonthSummarySection } from '../MonthSummarySection';
@@ -61,7 +61,6 @@ function formatNextAvailable(iso: string) {
 function WeeklyEntryCard({
   entry,
   busy,
-  cardClass,
   theme,
   defaultOpen,
   feedback,
@@ -70,89 +69,75 @@ function WeeklyEntryCard({
 }: {
   entry: ProgressEntry;
   busy: boolean;
-  cardClass: string;
   theme: ReturnType<typeof useTheme>['theme'];
   defaultOpen?: boolean;
   /** The thumbs for this dynamics, shown under the text when the card is open. */
   feedback?: ReactNode;
-  onSave: (content: string) => void;
-  onDelete: () => void;
+  /** Not given for the newest review: it is neither edited nor deleted (a deleted one could be made again at once). */
+  onSave?: (content: string) => void;
+  onDelete?: () => void;
 }) {
   const [open, setOpen] = useState(defaultOpen ?? false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(entry.content);
 
   return (
-    <div className={`${cardClass} ${busy ? 'opacity-60' : ''}`}>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left"
-      >
-        <span className={`${theme.textPrimary} text-sm font-light min-w-0 truncate`}>
-          {formatWeeklyPeriod(entry)}
-        </span>
-        <ChevronDown
-          className={`w-4 h-4 ${theme.textMuted} transition-transform ${open ? 'rotate-180' : ''}`}
-          strokeWidth={1.5}
-        />
-      </button>
-      {open && (
-        <div className="px-4 pb-3 pt-0 border-t border-opacity-20">
-          {editing ? (
-            <div className="flex gap-2 mt-2">
-              <textarea
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                rows={6}
-                className={`flex-1 rounded-lg border px-3 py-2 text-sm font-light resize-none ${theme.border} ${theme.surface} ${theme.textPrimary} bg-transparent leading-relaxed`}
-              />
-              <div className="flex flex-col gap-1 shrink-0">
+    <ReviewCard title={formatWeeklyPeriod(entry)} open={open} busy={busy} onToggle={() => setOpen((v) => !v)}>
+      {editing && onSave ? (
+        <div className="flex gap-2">
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            rows={6}
+            className={`flex-1 rounded-lg border px-3 py-2 text-sm font-light resize-none ${theme.border} ${theme.surface} ${theme.textPrimary} bg-transparent leading-relaxed`}
+          />
+          <div className="flex flex-col gap-1 shrink-0">
+            <button
+              type="button"
+              aria-label="Сохранить обзор"
+              onClick={() => {
+                onSave(draft);
+                setEditing(false);
+              }}
+              className={`p-2 rounded-lg ${theme.surfaceHover}`}
+            >
+              <Check className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              aria-label="Отменить редактирование"
+              onClick={() => {
+                setDraft(entry.content);
+                setEditing(false);
+              }}
+              className={`p-2 rounded-lg ${theme.surfaceHover}`}
+            >
+              <X className={`w-4 h-4 ${theme.textMuted}`} strokeWidth={1.5} />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <SummaryText content={entry.content} />
+          {(onSave || onDelete) && (
+            <div className="mt-2 flex justify-end gap-2">
+              {onSave && (
                 <button
                   type="button"
-                  aria-label="Сохранить обзор"
-                  onClick={() => {
-                    onSave(draft);
-                    setEditing(false);
-                  }}
-                  className={`p-2 rounded-lg ${theme.surfaceHover}`}
+                  onClick={() => setEditing(true)}
+                  className={`shrink-0 p-1.5 rounded-lg opacity-60 hover:opacity-100 ${theme.surfaceHover}`}
+                  aria-label={REFLECTION_COPY.editAria}
                 >
-                  <Check className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
+                  <Pencil className={`w-3.5 h-3.5 ${theme.textMuted}`} strokeWidth={1.5} />
                 </button>
-                <button
-                  type="button"
-                  aria-label="Отменить редактирование"
-                  onClick={() => {
-                    setDraft(entry.content);
-                    setEditing(false);
-                  }}
-                  className={`p-2 rounded-lg ${theme.surfaceHover}`}
-                >
-                  <X className={`w-4 h-4 ${theme.textMuted}`} strokeWidth={1.5} />
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex gap-2 items-start mt-2">
-              <p className={`flex-1 ${theme.textSecondary} text-[13px] font-light leading-[1.65] whitespace-pre-wrap`}>
-                {entry.content}
-              </p>
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className={`shrink-0 p-1.5 rounded-lg opacity-60 hover:opacity-100 ${theme.surfaceHover}`}
-                aria-label={REFLECTION_COPY.editAria}
-              >
-                <Pencil className={`w-3.5 h-3.5 ${theme.textMuted}`} strokeWidth={1.5} />
-              </button>
-              <ConfirmDeleteButton theme={theme} onConfirm={onDelete} />
+              )}
+              {onDelete && <ConfirmDeleteButton theme={theme} onConfirm={onDelete} />}
             </div>
           )}
-          {!editing && feedback ? <div className="mt-2">{feedback}</div> : null}
-        </div>
+        </>
       )}
-    </div>
+      {!editing && feedback ? <div className="mt-2">{feedback}</div> : null}
+    </ReviewCard>
   );
 }
 
@@ -277,8 +262,6 @@ export function ConversationDynamicsScreen() {
     () => (dynamicsData ? buildRepeatingView(dynamicsData) : []),
     [dynamicsData],
   );
-  const latestWeekly = weeklies[0] ?? null;
-  const historyWeeklies = weeklies.slice(1);
 
   // Thumbs under every weekly dynamics (table dynamics_feedback, migration 096). The marks already given are read again after a
   // reload; a failed read just leaves the thumbs unmarked.
@@ -394,8 +377,7 @@ export function ConversationDynamicsScreen() {
         title={period === 'week' ? 'Обзор недели' : 'Обзор месяца'}
         hint={period === 'week' ? 'Недельные обзоры доступны в базовом тарифе и выше.' : 'Месячные обзоры доступны в премиальном тарифе.'} /> :
         !convId ? <p className={`${theme.textMuted} text-sm`}>Выберите беседу.</p> :
-        period === 'month' ? <MonthSummarySection key={convId} userId={user.id} conversationId={convId}
-          cardClass={`border-b ${theme.border}`} deps={supabaseMonthSummaryDeps} /> :
+        period === 'month' ? <MonthSummarySection key={convId} userId={user.id} conversationId={convId} deps={supabaseMonthSummaryDeps} /> :
         loading || loadedConvId !== convId ? <p className={`${theme.textMuted} text-sm`}>{DYNAMICS_COPY.loading}</p> :
         <div className="pb-6">
           {error && <p role="alert" className="mb-4 text-sm text-red-400">{error}</p>}
@@ -408,9 +390,15 @@ export function ConversationDynamicsScreen() {
                 : 'Создать динамику недели'}
             </button>
             <div className="mb-4"><h2 className={`text-base ${theme.textPrimary}`}>Взгляд StaySee на неделю</h2>
-              <p className={`mt-1 text-xs ${theme.textSecondary}`}>{latestWeekly ? formatWeeklyPeriod(latestWeekly) : 'Последние 7 дней этой беседы'}</p>
+              {!weeklies.length && <p className={`mt-1 text-xs ${theme.textSecondary}`}>Последние 7 дней этой беседы</p>}
             </div>
-            {latestWeekly ? <><SummaryText content={latestWeekly.content} /><div className="mt-3">{dynamicsThumbs(latestWeekly)}</div></> :
+            {weeklies.length ? <div className="space-y-3">{weeklies.map((entry, index) => <WeeklyEntryCard
+              key={entry.id} entry={entry} busy={busyId === entry.id} theme={theme} defaultOpen={index === 0}
+              feedback={dynamicsThumbs(entry)}
+              {...(index > 0 ? {
+                onSave: (content: string) => void handleUpdateWeekly(entry.id, content),
+                onDelete: () => void handleDeleteWeekly(entry.id),
+              } : {})} />)}</div> :
               <p className={`text-sm leading-relaxed ${theme.textSecondary}`}>Здесь появится обзор: что было важным в разговоре и что изменилось за неделю.</p>}
           </section>
           {(changing?.newItems.length || repeating.length) ? <div className={`mt-7 space-y-6 border-t pt-5 ${theme.border}`}>
@@ -425,10 +413,6 @@ export function ConversationDynamicsScreen() {
             </section>}
           </div> : <p className={`mt-6 text-xs ${theme.textSecondary}`}>Для наблюдений об изменениях пока мало данных.</p>}
           {changing?.activityText && <p className={`mt-5 text-xs leading-relaxed ${theme.textSecondary}`}>{changing.activityText}</p>}
-          <DynamicsArchive key={convId} entries={historyWeeklies} renderEntry={(entry) => <WeeklyEntryCard
-            key={entry.id} entry={entry} busy={busyId === entry.id} cardClass={`border-b ${theme.border}`} theme={theme}
-            feedback={dynamicsThumbs(entry)} onSave={(content) => void handleUpdateWeekly(entry.id, content)}
-            onDelete={() => void handleDeleteWeekly(entry.id)} />} />
         </div>}
     </StickyScreenLayout>
   );

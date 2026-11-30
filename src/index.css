@@ -43,6 +43,21 @@
 }
 
 @layer utilities {
+  /* Only chat locks the document. Its message list and textarea still scroll. */
+  html.chat-viewport,
+  html.chat-viewport body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    scroll-behavior: auto;
+  }
+
+  html.chat-viewport .chat-screen {
+    position: fixed;
+    inset: var(--chat-viewport-top, 0px) 0 auto;
+    height: var(--chat-viewport-height, 100dvh);
+  }
+
   .scrollbar-hide,
   .chat-compose-input {
     -ms-overflow-style: none;
@@ -59,6 +74,16 @@
     caret-color: color-mix(in srgb, currentColor 28%, transparent);
     /* Keep a swipe at either end of the draft inside the composer. */
     overscroll-behavior-y: contain;
+  }
+
+  @media (max-width: 639px) {
+    html[data-interface-size='130'] .chat-user-bubble {
+      max-width: 100%;
+      padding-inline: 0.6rem;
+    }
+    html[data-interface-size='130'] .chat-compose-input:placeholder-shown {
+      min-height: calc(2lh + 1rem);
+    }
   }
 }
 
