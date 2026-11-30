@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import type { MonthSummaryDeps } from '../lib/monthSummaryDeps';
 import { monthNote, type MonthAnswer } from '../lib/monthSummaryView';
 import type { ProgressEntry } from '../lib/progressDiary';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
 import { SummaryText } from './SummaryText';
-import { DynamicsArchive } from './DynamicsArchive';
+import { ReviewCard } from './ReviewCard';
 import { useDeadlineReached } from '../lib/useDeadlineReached';
 
 /** How often the screen asks while a summary is being made. */
@@ -15,7 +14,7 @@ const ASK_AGAIN_MS = 5_000;
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** «Итоги месяца» inside the dynamics of one conversation. Give it a key by the conversation. */
-export function MonthSummarySection({ userId, conversationId, cardClass, deps }: { userId: string; conversationId: string; cardClass: string; deps: MonthSummaryDeps }) {
+export function MonthSummarySection({ userId, conversationId, deps }: { userId: string; conversationId: string; deps: MonthSummaryDeps }) {
   const { theme } = useTheme();
   const [answer, setAnswer] = useState<MonthAnswer | null>(null);
   const [entries, setEntries] = useState<ProgressEntry[]>([]);
@@ -74,17 +73,13 @@ export function MonthSummarySection({ userId, conversationId, cardClass, deps }:
   const note = answer ? monthNote(answer.state === 'wait' && deadlineReached ? { state: 'available' } : answer) : null;
   const open = openId === undefined ? entries[0]?.id : openId;
 
-  const latest = entries[0];
-  const renderArchived = (entry: ProgressEntry) => (
-    <section key={entry.id} data-month-entry className={`${cardClass} py-3`}>
-      <button type="button" aria-expanded={open === entry.id} onClick={() => setOpenId(open === entry.id ? null : entry.id)} className="flex w-full items-center justify-between gap-3 text-left">
-        <span className={`${theme.textPrimary} text-sm`}>Обзор от {dateOf(entry.created_at)}</span>
-        <ChevronDown aria-hidden="true" className={`h-4 w-4 ${theme.textSecondary} ${open === entry.id ? 'rotate-180' : ''}`} />
-      </button>
-      {open === entry.id && <div className="mt-3"><SummaryText content={entry.content} />
+  const renderEntry = (entry: ProgressEntry) => (
+    <div key={entry.id} data-month-entry>
+      <ReviewCard title={`Обзор от ${dateOf(entry.created_at)}`} open={open === entry.id} onToggle={() => setOpenId(open === entry.id ? null : entry.id)}>
+        <SummaryText content={entry.content} />
         <div className="mt-3 flex justify-end"><ConfirmDeleteButton theme={theme} confirmPrompt="Удалить итоги?" onConfirm={() => void remove(entry.id)} /></div>
-      </div>}
-    </section>
+      </ReviewCard>
+    </div>
   );
   return <div data-month-summary className="pb-6">
     {readError && <p role="alert" className="mb-4 text-sm text-red-400">Не удалось загрузить сохранённые обзоры. Попробуйте открыть раздел ещё раз.</p>}
@@ -100,12 +95,10 @@ export function MonthSummarySection({ userId, conversationId, cardClass, deps }:
         {!waiting && note?.text && <p role="status" className={`mt-2 text-xs leading-relaxed ${theme.textSecondary}`}>{note.text}</p>}
       </div>
       <div className="mb-4"><h2 className={`text-base ${theme.textPrimary}`}>Взгляд StaySee на месяц</h2>
-        <p className={`mt-1 text-xs ${theme.textSecondary}`}>{latest ? `Обзор от ${dateOf(latest.created_at)}` : 'Последние 30 дней этой беседы'}</p>
+        {!entries.length && <p className={`mt-1 text-xs ${theme.textSecondary}`}>Последние 30 дней этой беседы</p>}
       </div>
-      {latest ? <><SummaryText content={latest.content} /><div className="mt-3 flex justify-end">
-        <ConfirmDeleteButton theme={theme} confirmPrompt="Удалить итоги?" onConfirm={() => void remove(latest.id)} />
-      </div></> : <p className={`text-sm leading-relaxed ${theme.textSecondary}`}>Что было важным, что менялось и к чему вы возвращались за месяц — с цитатами из разговора.</p>}
+      {entries.length ? <div className="space-y-3">{entries.map(renderEntry)}</div> :
+        <p className={`text-sm leading-relaxed ${theme.textSecondary}`}>Что было важным, что менялось и к чему вы возвращались за месяц — с цитатами из разговора.</p>}
     </section>
-    <DynamicsArchive entries={entries.slice(1)} renderEntry={renderArchived} />
   </div>;
 }
