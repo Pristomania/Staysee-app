@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link2 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { setConversationCrossMemoryEnabled } from '../lib/conversationMemorySettings';
@@ -8,6 +8,8 @@ interface ConversationCrossMemoryToggleProps {
   enabled: boolean;
   profileDefaultEnabled: boolean;
   cardClass: string;
+  plain?: boolean;
+  trailing?: ReactNode;
   onChanged(enabled: boolean): void;
 }
 
@@ -16,6 +18,8 @@ export function ConversationCrossMemoryToggle({
   enabled,
   profileDefaultEnabled,
   cardClass,
+  plain = false,
+  trailing,
   onChanged,
 }: ConversationCrossMemoryToggleProps) {
   const { theme } = useTheme();
@@ -45,21 +49,21 @@ export function ConversationCrossMemoryToggle({
   const isException = !profileDefaultEnabled && confirmedEnabled;
 
   return (
-    <div className={`${cardClass} px-4 py-3.5`}>
+    <div className={plain ? "py-3" : `${cardClass} px-4 py-3.5`}>
       <div className="flex items-start justify-between gap-4">
-        <Link2
+        {!plain && <Link2
           className={`w-4 h-4 ${theme.textSecondary} shrink-0 mt-0.5 opacity-75`}
           strokeWidth={1.5}
-        />
+        />}
         <div className="min-w-0 flex-1">
           <p className={`${theme.textPrimary} text-sm font-light`}>
-            Учитывать сквозную память
+            Учитывать факты обо мне
           </p>
-          <p className={`${theme.textMuted} text-xs font-light mt-1 leading-relaxed opacity-90`}>
+          {!plain && <p className={`${theme.textMuted} text-xs font-light mt-1 leading-relaxed opacity-90`}>
             {confirmedEnabled
-              ? 'Учитывает общие факты и может сохранять новые.'
+              ? 'Стейси учитывает общие факты и может дополнять их из этого разговора.'
               : 'Использует только память этой беседы.'}
-          </p>
+          </p>}
           {isException && (
             <p className={`${theme.textSecondary} text-xs font-light mt-2 leading-relaxed`}>
               Включена только здесь.
@@ -75,7 +79,7 @@ export function ConversationCrossMemoryToggle({
           type="button"
           role="switch"
           aria-checked={confirmedEnabled}
-          aria-label="Учитывать сквозную память"
+          aria-label="Использовать факты обо мне"
           disabled={busy}
           onClick={() => void toggle()}
           className={`
@@ -92,6 +96,7 @@ export function ConversationCrossMemoryToggle({
             `}
           />
         </button>
+        {trailing}
       </div>
     </div>
   );

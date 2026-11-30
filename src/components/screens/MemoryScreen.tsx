@@ -1,5 +1,6 @@
+import { MemoryTabs, type MemoryTab } from '../MemoryTabs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Brain, ChevronDown, Download, History, Pencil, Plus, Sparkles, Trash2, X, Check } from 'lucide-react';
+import { Brain, ChevronDown, Download, History, Pencil, Plus, Trash2, X, Check } from 'lucide-react';
 import { ConversationScopePicker } from '../ConversationScopePicker';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
@@ -15,10 +16,9 @@ import { usePlan } from '../../context/PlanContext';
 import {useConversationLease} from '../../context/ConversationLeaseContext';
 import { REFLECTION_COPY } from '../../lib/reflectionCopy';
 import { isCrossMemoryEnabled } from '../../lib/profileSettings';
-import { ScreenBackHeader, StickyScreenLayout, useSectionLabelClass } from '../layout';
+import { ScreenBackHeader, StickyScreenLayout } from '../layout';
 import {
   emptyMemory,
-  GLOBAL_MEMORY_HINT,
   GLOBAL_MEMORY_PLACEHOLDER,
   GLOBAL_MEMORY_TYPE_LABELS,
   MEMORY_FIELD_LABELS,
@@ -315,8 +315,10 @@ export function MemoryScreen() {
     navigateBack,
   } = useApp();
   const capabilities = resolveMemoryScreenCapabilities(memoryReturnScreen);
+  const [memoryTab, setMemoryTab] = useState<MemoryTab>(memoryReturnScreen === 'chat' ? 'conversation' : 'about');
+  useEffect(() => { setMemoryTab(memoryReturnScreen === 'chat' ? 'conversation' : 'about'); }, [memoryReturnScreen]);
   const { theme } = useTheme();
-  const sectionLabel = useSectionLabelClass();
+
   const { has: planHas } = usePlan();
 
   const [convOptions, setConvOptions] = useState<ConvOption[]>([]);
@@ -340,6 +342,7 @@ export function MemoryScreen() {
   const [deprecatedOpen, setDeprecatedOpen] = useState(false);
   const [globalSaveError, setGlobalSaveError] = useState<string | null>(null);
   const [sectionOpen, setSectionOpen] = useState(initialSectionOpenState);
+  const [showSharedFacts, setShowSharedFacts] = useState(false);
   const [exportChoiceOpen, setExportChoiceOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -667,43 +670,14 @@ export function MemoryScreen() {
           pinned
           onBack={goBack}
           title="Память"
-          subtitle={memoryReturnScreen === 'chat'
-            ? (currentConversation?.title || 'Эта беседа')
-            : 'Факты и беседы'}
+          trailing={planHas('crossMemory') && <button type="button" onClick={() => setExportChoiceOpen((open) => !open)} aria-label="Скачать всю память" title="Скачать всю память" className={`flex shrink-0 items-center gap-1.5 rounded-lg p-2 text-xs ${theme.textSecondary} ${theme.surfaceHover}`}><Download className="h-4 w-4" /><span className="sm:hidden">Скачать</span><span className="hidden sm:inline">Скачать всю память</span></button>}
           backLabel={memoryReturnScreen === 'chat' ? 'Назад в беседу' : 'В контекст'}
         />
       )}
     >
-        <div className={`relative overflow-hidden rounded-2xl border px-5 py-5 mb-6 ${theme.border} ${theme.surface}`}>
-          <div className="absolute -right-10 -top-12 h-32 w-32 rounded-full bg-[#c9a96e]/10 blur-2xl" />
-          <div className="relative flex items-start gap-3.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#c9a96e]/20 bg-[#c9a96e]/10">
-              <Sparkles className="h-4 w-4 text-[#c9a96e]" strokeWidth={1.5} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className={`${theme.textPrimary} text-[15px] font-light`}>
-                Что помнит StaySee
-              </p>
-              <p className={`${theme.textMuted} mt-1 text-xs font-light leading-relaxed`}>
-                Здесь можно посмотреть сохранённые записи.
-              </p>
-              {!loading && capabilities.canChooseConversation && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <span className={`rounded-full border px-2.5 py-1 text-[11px] font-light ${theme.border} ${theme.textSecondary}`}>
-                    Эта беседа · {memoryV3Dialogue.length}
-                  </span>
-                  {(capabilities.showAccountWideMemory || capabilities.showAccountWidePreview) && (
-                    <span className={`rounded-full border px-2.5 py-1 text-[11px] font-light ${theme.border} ${theme.textSecondary}`}>
-                      Обо мне · {memoryV3AccountWide.length}
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
         <ConversationHubNav active="memory" show={memoryReturnScreen === 'chat' && !!selectedConvId} />
+
+        {planHas('crossMemory') && <MemoryTabs value={memoryTab} onChange={setMemoryTab} />}
 
         {loading ? (
           <div className="flex justify-center py-12">
@@ -721,18 +695,8 @@ export function MemoryScreen() {
               />
             ) : (
             <>
-            <div className={`${cardBase} px-4 py-3.5 mb-4`}>
-              {!exportChoiceOpen ? (
-                <button
-                  type="button"
-                  onClick={() => setExportChoiceOpen(true)}
-                  className={`inline-flex items-center gap-1.5 text-sm font-light ${theme.textSecondary}`}
-                >
-                  <Download className="w-4 h-4" strokeWidth={1.5} />
-                  Скачать мои данные
-                </button>
-              ) : (
-                <div className="flex flex-col gap-2">
+            {exportChoiceOpen && (
+                <div className={`mb-5 rounded-xl border p-4 flex flex-col gap-2 ${theme.border} ${theme.surface}`}>
                   <p className={`${theme.textMuted} text-xs font-light`}>
                     Выгрузка памяти по всем беседам — выберите формат:
                   </p>
@@ -766,70 +730,22 @@ export function MemoryScreen() {
                   )}
                 </div>
               )}
-            </div>
 
-            <section className="mb-8">
-              <p className={sectionLabel}>Память этой беседы</p>
-              <p className={`${theme.textMuted} text-xs font-light mb-3 leading-relaxed opacity-85`}>
-                Помогает продолжать разговор с учётом сказанного раньше.
-              </p>
+            {memoryTab === 'conversation' && <section className="mb-8">
               {capabilities.canChooseConversation ? (
                 <div className="mb-4">
-                  <ConversationScopePicker
+                  <ConversationScopePicker plain
                     cardClass={cardBase}
                     options={convOptions}
                     selectedId={selectedConvId}
                     onSelect={setSelectedConvId}
                   />
                 </div>
-              ) : null}
-
-              {capabilities.showConversationControl && selectedConvId && (
-                <div className="mb-4">
-                  <ConversationCrossMemoryToggle
-                    conversationId={selectedConvId}
-                    enabled={conversationCrossMemoryOn}
-                    profileDefaultEnabled={crossMemoryOn}
-                    cardClass={cardBase}
-                    onChanged={setConversationCrossMemoryOn}
-                  />
-                </div>
-              )}
-
-              {capabilities.showAccountWidePreview && (
-                <div className="mb-4">
-                  <p className={sectionLabel}>Сквозная память</p>
-                  <p className={`${theme.textMuted} text-xs font-light mb-3 leading-relaxed opacity-85`}>
-                    {conversationCrossMemoryOn
-                      ? 'Общие факты, которые StaySee учитывает в этой беседе.'
-                      : 'Сейчас не используется в этой беседе.'}
-                  </p>
-                  <details className={`${cardBase} overflow-hidden ${conversationCrossMemoryOn ? '' : 'opacity-70'}`}>
-                    <summary className={`cursor-pointer list-none px-4 py-3.5 flex items-center gap-3 ${theme.surfaceHover}`}>
-                      <Brain className={`w-4 h-4 ${theme.textMuted} shrink-0`} strokeWidth={1.5} />
-                      <span className={`${theme.textSecondary} text-sm font-light flex-1`}>
-                        Обо мне · {memoryV3AccountWide.length}
-                      </span>
-                      <ChevronDown className={`w-4 h-4 ${theme.textMuted}`} strokeWidth={1.5} />
-                    </summary>
-                    <div className="px-3 pb-3 pt-2">
-                      <MemoryV3ItemList
-                        items={memoryV3AccountWide}
-                        theme={theme}
-                        cardBase={cardBase}
-                        readOnly
-                        emptyMessage="Пока ничего не запомнено."
-                        topicLabels={MEMORY_V3_LIFECYCLE_TOPIC_LABELS}
-                      />
-                    </div>
-                  </details>
-                </div>
-              )}
+              ) : <p className={`${theme.textPrimary} mb-4 text-sm`}>{currentConversation?.title || 'Эта беседа'}</p>}
 
               {selectedConvId && (
                 <div className="space-y-4">
-                  <p className={sectionLabel}>Личная память беседы</p>
-                  <MemoryV3ItemList
+                  <MemoryV3ItemList plain grouped={false}
                     items={memoryV3Dialogue}
                     theme={theme}
                     cardBase={cardBase}
@@ -840,7 +756,7 @@ export function MemoryScreen() {
 
                   {showLegacyCompatibility && (
                     <details className={`${cardBase} overflow-hidden opacity-80`}>
-                      <summary className={`cursor-pointer list-none px-4 py-3.5 flex items-center gap-3 ${theme.surfaceHover}`}>
+                      <summary className={`cursor-pointer list-none py-3 flex items-center gap-3 ${theme.surfaceHover}`}>
                         <History className={`w-4 h-4 ${theme.textMuted} shrink-0`} strokeWidth={1.5} />
                         <span className={`${theme.textSecondary} text-sm font-light flex-1`}>
                           Старая память беседы — для сравнения
@@ -910,41 +826,62 @@ export function MemoryScreen() {
                   )}
                 </div>
               )}
-            </section>
-
-            {capabilities.showAccountWideMemory && (
-            <section>
-              <p className={sectionLabel}>Обо мне</p>
-              {capabilities.showProfileBulkControl && (
-                <div className="mb-3">
-                  <CrossMemoryToggle cardClass={cardBase} onChanged={() => void load()} />
+              {selectedConvId && (
+                <div className={`mt-8 mb-2 border-t pt-4 ${theme.border}`}>
+                  <ConversationCrossMemoryToggle plain
+                    trailing={<button type="button" aria-expanded={showSharedFacts} onClick={() => setShowSharedFacts((value) => !value)} className={`text-xs underline underline-offset-4 py-1 ${theme.textSecondary}`}>{showSharedFacts ? 'Скрыть' : 'Посмотреть'}</button>}
+                    conversationId={selectedConvId}
+                    enabled={conversationCrossMemoryOn}
+                    profileDefaultEnabled={crossMemoryOn}
+                    cardClass={cardBase}
+                    onChanged={setConversationCrossMemoryOn}
+                  />
                 </div>
               )}
-              {crossMemoryOn && (
-                <p className={`${theme.textMuted} text-xs font-light mb-3 leading-relaxed opacity-85`}>
-                  {GLOBAL_MEMORY_HINT}
-                </p>
+
+              {selectedConvId && showSharedFacts && (
+                <div className="pb-3 pt-2">
+                      <MemoryV3ItemList plain grouped={false}
+                        items={memoryV3AccountWide}
+                        theme={theme}
+                        cardBase={cardBase}
+                        readOnly
+                        emptyMessage="Пока ничего не запомнено."
+                        topicLabels={MEMORY_V3_LIFECYCLE_TOPIC_LABELS}
+                      />
+                    </div>
               )}
 
-              <MemoryV3ItemList
+            </section>}
+
+            {memoryTab === 'about' && (
+            <section>
+              <MemoryV3ItemList plain grouped={false}
                 items={memoryV3AccountWide}
                 theme={theme}
                 cardBase={cardBase}
-                onDelete={(item) => void deleteMemoryV3AccountWideItem(item)}
+                readOnly={!capabilities.showAccountWideMemory}
+                onDelete={capabilities.showAccountWideMemory ? (item) => void deleteMemoryV3AccountWideItem(item) : undefined}
                 emptyMessage="Пока ничего не запомнено."
                 topicLabels={MEMORY_V3_LIFECYCLE_TOPIC_LABELS}
               />
 
-              {showLegacyCompatibility && (
+              {capabilities.showProfileBulkControl && (
+                <details className={`mt-8 border-t pt-4 ${theme.border}`}>
+                  <summary className={`cursor-pointer text-sm ${theme.textSecondary}`}>Где использовать эту память</summary>
+                  <CrossMemoryToggle plain cardClass={cardBase} onChanged={() => void load()} />
+                </details>
+              )}
+              {showLegacyCompatibility && capabilities.showAccountWideMemory && (
                 <details className={`${cardBase} mt-4 overflow-hidden opacity-80`}>
-                  <summary className={`cursor-pointer list-none px-4 py-3.5 flex items-center gap-3 ${theme.surfaceHover}`}>
+                  <summary className={`cursor-pointer list-none py-3 flex items-center gap-3 ${theme.surfaceHover}`}>
                     <History className={`w-4 h-4 ${theme.textMuted} shrink-0`} strokeWidth={1.5} />
                     <span className={`${theme.textSecondary} text-sm font-light flex-1`}>
-                      Старая сквозная память — для сравнения
+                      Прежние общие записи — для сравнения
                     </span>
                     <ChevronDown className={`w-4 h-4 ${theme.textMuted}`} strokeWidth={1.5} />
                   </summary>
-                  <div className="px-3 pb-3 pt-2">
+                  <div className="pb-3 pt-2">
               {addingGlobal && crossMemoryOn ? (
                 <div className={`${cardBase} px-4 py-3.5 mb-2`}>
                   <textarea
@@ -986,7 +923,7 @@ export function MemoryScreen() {
                   className={`mb-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-light ${theme.border} ${theme.surfaceHover} ${theme.textSecondary}`}
                 >
                   <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  Добавить в сквозную память
+                  Добавить факт обо мне
                 </button>
               ) : null}
 
