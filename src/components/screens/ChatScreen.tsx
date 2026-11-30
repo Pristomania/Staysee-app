@@ -1360,16 +1360,40 @@ ${built.message}` : built.message));
 
   const dynamicsReady = useDynamicsReady(currentConversation?.id);
 
+  useLayoutEffect(() => {
+    // The conversation owns scrolling; the page behind its composer must not.
+    const root = document.documentElement;
+    const viewport = window.visualViewport;
+    const fit = () => {
+      root.style.setProperty('--chat-viewport-height', `${viewport?.height ?? window.innerHeight}px`);
+      root.style.setProperty('--chat-viewport-top', `${viewport?.offsetTop ?? 0}px`);
+    };
+    root.classList.add('chat-viewport');
+    window.scrollTo(0, 0);
+    fit();
+    viewport?.addEventListener('resize', fit);
+    viewport?.addEventListener('scroll', fit);
+    window.addEventListener('resize', fit);
+    return () => {
+      viewport?.removeEventListener('resize', fit);
+      viewport?.removeEventListener('scroll', fit);
+      window.removeEventListener('resize', fit);
+      root.classList.remove('chat-viewport');
+      root.style.removeProperty('--chat-viewport-height');
+      root.style.removeProperty('--chat-viewport-top');
+    };
+  }, []);
+
   if (loading && roomMessages.length === 0) {
     return (
-      <div className={`h-[100dvh] ${theme.bg} flex items-center justify-center`}>
+      <div className={`chat-screen h-[100dvh] ${theme.bg} flex items-center justify-center`}>
         <div className={`w-5 h-5 border-2 ${theme.spinnerBorder} ${theme.spinnerTop} rounded-full animate-spin`} />
       </div>
     );
   }
 
   return (
-    <div className={`h-[100dvh] flex flex-col overflow-hidden ${theme.bg}`}>
+    <div className={`chat-screen h-[100dvh] flex flex-col overflow-hidden ${theme.bg}`}>
 
       {/* ── Top nav ───────────────────────────────────────────────────────────── */}
       <div
