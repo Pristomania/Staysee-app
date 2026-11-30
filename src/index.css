@@ -43,6 +43,21 @@
 }
 
 @layer utilities {
+  /* Only chat locks the document. Its message list and textarea still scroll. */
+  html.chat-viewport,
+  html.chat-viewport body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    scroll-behavior: auto;
+  }
+
+  html.chat-viewport .chat-screen {
+    position: fixed;
+    inset: var(--chat-viewport-top, 0px) 0 auto;
+    height: var(--chat-viewport-height, 100dvh);
+  }
+
   .scrollbar-hide,
   .chat-compose-input {
     -ms-overflow-style: none;
