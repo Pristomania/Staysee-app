@@ -97,7 +97,7 @@ export function MemoryV3ItemList({
                     <div className="flex shrink-0 items-center gap-2">
                       <button type="button" aria-expanded={isRevealed}
                         onClick={() => setVisibility((prev) => new Map(prev).set(item.memoryKey, !isRevealed))}
-                        className={`${theme.textSecondary} text-xs whitespace-nowrap underline underline-offset-4 py-1`}>
+                        className={`${theme.textMuted} text-xs font-light whitespace-nowrap py-1 opacity-80 hover:opacity-100 transition-opacity`}>
                         {isRevealed ? 'Скрыть' : 'Показать'}
                       </button>
                     {!readOnly && onDelete && (

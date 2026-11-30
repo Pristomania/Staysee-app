@@ -50,7 +50,7 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
  conversations:Conversation[];setConversations:(rows:Conversation[])=>void;
  client?:typeof conversationClient;createRoom?:(userId:string)=>Promise<Conversation>;
 }){
-  const { theme } = useTheme();
+  const { theme, interfaceSize } = useTheme();
   const [loading, setLoading] = useState(true);
   const [limitReached, setLimitReached] = useState(false);
   const [previews, setPreviews] = useState<Record<string, string>>({});
@@ -261,20 +261,20 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
     <div className={`min-h-screen ${theme.bg} flex flex-col`}>
       <AppContainer className="flex flex-col flex-1">
         {/* Header */}
-        <div className="pt-10 sm:pt-14 pb-5 sm:pb-6 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center">
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className={`pt-10 sm:pt-14 pb-5 sm:pb-6 grid ${interfaceSize === 100 ? '-mx-2 sm:mx-0 grid-cols-[minmax(0,1fr)_auto_auto] gap-1' : 'grid-cols-[minmax(0,1fr)_auto] gap-3'} sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-3 items-center`}>
+          <div className={`flex min-w-0 items-center ${interfaceSize === 100 ? 'gap-1' : 'gap-2'} sm:gap-3`}>
             <img src={stayseeMark} alt="" width={461} height={640}
-              className="h-10 sm:h-12 w-auto shrink-0" />
-            <div>
-            <h1 data-theme={theme.name} className={`${theme.textPrimary} staysee-wordmark whitespace-nowrap text-base sm:text-xl font-light`} style={{ transformOrigin: 'left center' }}>StaySee AI</h1>
+              className={`${interfaceSize === 100 ? 'h-8' : 'h-10'} sm:h-12 w-auto shrink-0`} />
+            <div className="min-w-0">
+            <h1 data-theme={theme.name} className={`${theme.textPrimary} staysee-wordmark whitespace-nowrap ${interfaceSize === 100 ? 'text-sm' : 'text-base'} sm:text-xl font-light`} style={{ transformOrigin: 'left center' }}>StaySee AI</h1>
             <p className={`${theme.textMuted} text-xs font-light mt-0.5`}>Ваши беседы</p>
             </div>
           </div>
-          <div className="order-3 col-span-2 sm:order-2 sm:col-span-1"><ThemePicker compact inline /></div>
+          <div className={`${interfaceSize === 100 ? 'order-2 col-span-1' : 'order-3 col-span-2'} sm:order-2 sm:col-span-1`}><ThemePicker compact inline dense={interfaceSize === 100} /></div>
           <button
             onClick={() => navigateTo('profile')}
             aria-label="Контекст"
-            className={`order-2 sm:order-3 p-2.5 rounded-lg ${theme.surface} ${theme.surfaceHover} transition-colors duration-200`}
+            className={`${interfaceSize === 100 ? 'order-3 p-2' : 'order-2 p-2.5'} sm:order-3 sm:p-2.5 rounded-lg ${theme.surface} ${theme.surfaceHover} transition-colors duration-200`}
           >
             <User className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
           </button>

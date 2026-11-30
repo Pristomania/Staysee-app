@@ -180,7 +180,7 @@ export function ChatScreen() {
     setMessages,
     setNotesCaptureLaunch,
   } = useApp();
-  const { theme } = useTheme();
+  const { theme, interfaceSize } = useTheme();
   const { has, tier, counter, refresh: refreshPlan } = usePlan();
   const { openPaywall } = usePaywall();
   const lease=useConversationLease();
@@ -1236,7 +1236,10 @@ ${built.message}` : built.message));
   const voiceComposer = voiceComposerMode(voice.snapshot.phase);
   useLayoutEffect(() => {
     resizeChatComposer(inputRef.current, undefined, voiceComposer === 'recording');
-  }, [inputValue, voiceActive, voiceComposer, loading]);
+    // ThemeProvider updates the root font size in its layout effect after this child.
+    const frame = requestAnimationFrame(() => resizeChatComposer(inputRef.current, undefined, voiceComposer === 'recording'));
+    return () => cancelAnimationFrame(frame);
+  }, [inputValue, voiceActive, voiceComposer, loading, interfaceSize]);
   // The cap follows what is visible: the keyboard opening or closing, a turned phone.
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -2063,7 +2066,7 @@ function MessageRow({
         className={`flex flex-col items-end ${enterClass} ${highlightClass}`}
         style={animateEnter ? { animationDelay: `${delay}ms` } : undefined}
       >
-        <div className={`${photos.length > 0 ? 'max-w-[92%] sm:max-w-[70%]' : 'max-w-[70%]'} px-5 py-3 rounded-2xl rounded-tr-sm ${theme.msgUserBg}`}>
+        <div className={`chat-user-bubble ${photos.length > 0 ? 'max-w-[92%] sm:max-w-[70%]' : 'max-w-[70%]'} px-5 py-3 rounded-2xl rounded-tr-sm ${theme.msgUserBg}`}>
           {text && (
             <p className={`${theme.msgUserText} font-light text-[15px] leading-[1.8] whitespace-pre-wrap break-words`}>
               {searchQuery && isSearchMatch ? highlightSearchInText(text, searchQuery) : text}

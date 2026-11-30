@@ -61,9 +61,11 @@ export function MobileChatActions({ conversationId, ready, searchOpen, onSearch,
           <Brain className={`h-4 w-4 shrink-0 ${memorySaved ? 'text-[#c9a96e]' : ''}`} strokeWidth={1.5} />Память беседы
         </button>
         <button type="button" className={row} disabled={!conversationId} onClick={() => action(onDynamics)}>
-          <Activity className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+          <span className="relative shrink-0">
+            <Activity className="h-4 w-4" strokeWidth={1.5} />
+            {ready && <DynamicsReadyIndicator quiet className={`pointer-events-none absolute -right-[6px] -top-[12px] rounded-sm p-0.5 ${theme.bg}`} />}
+          </span>
           <span className="flex-1">{DYNAMICS_COPY.title}</span>
-          {ready && <DynamicsReadyIndicator quiet />}
         </button>
         <button type="button" className={`${row} ${notesNudge ? 'bg-[#c9a96e]/10' : ''}`} disabled={!conversationId} onClick={() => action(onNotes)}>
           <Feather className={`h-4 w-4 shrink-0 ${notesNudge ? 'text-[#c9a96e]' : ''}`} strokeWidth={1.5} />{REFLECTION_COPY.title}
