@@ -1,7 +1,7 @@
 /**
  * The queue for replies at the busiest moments (owner's decision of 29.11.2026): premium first, then basic, free last.
- * The order itself lives in the database (migration 124, tests/db); here: who gets which priority, the waiting, and a
- * model host that says «too many at once».
+ * The order itself lives in the database (migrations 124 and 153, tests/db); here: who gets which priority, the waiting
+ * of up to three minutes (decision of 01.12.2026), and a model host that says «too many at once».
  * Run: npx tsx supabase/functions/_shared/replyQueue.cases.test.ts
  */
 import assert from "node:assert/strict";
@@ -10,17 +10,17 @@ import { dirname, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { askAgainWhenBusy, REPLY_QUEUE, replyPriority, resolveReplyPlaces, waitForReplyPlace } from "./replyQueue.ts";
+import { askAgainWhenBusy, askPauseMs, REPLY_QUEUE, replyPriority, resolveReplyPlaces, waitForReplyPlace } from "./replyQueue.ts";
 
-/** A database that answers the asking with the given values in turn; the last one repeats. */
-function database(answers: Array<boolean | "error">) {
+/** A database that answers the asking with the given places in the queue in turn (0: taken); the last one repeats. */
+function database(answers: Array<number | "error">) {
   const calls: Array<[string, Record<string, unknown>]> = [];
   return {
     calls,
     client: {
       rpc: async (name: string, args: Record<string, unknown>) => {
         calls.push([name, args]);
-        if (name !== "reply_place_take") return { data: null, error: null };
+        if (name !== "reply_place_ask") return { data: null, error: null };
         const next = answers.length > 1 ? answers.shift()! : answers[0];
         return next === "error" ? { data: null, error: { code: "X" } } : { data: next, error: null };
       },
@@ -31,7 +31,7 @@ const clock = () => {
   let at = 0;
   return { now: () => at, sleep: async (ms: number) => { at += ms; }, newId: () => "11111111-1111-4111-8111-111111111111" };
 };
-const who = { userId: "u", priority: 2 as const, places: 14 };
+const who = { userId: "u", priority: 2 as const, places: 14, requestId: "request-1" };
 
 describe("priority", () => {
   it("premium and accounts without limits first, basic second, free and anything unknown last", () => {
@@ -48,16 +48,16 @@ describe("priority", () => {
 
 describe("waiting for a place", () => {
   it("goes at once when there is one, and gives it back once", async () => {
-    const db = database([true]);
+    const db = database([0]);
     const place = await waitForReplyPlace(db.client, who, clock());
     assert.equal(place.state, "taken");
-    assert.deepEqual(db.calls[0], ["reply_place_take", { p_ticket: "11111111-1111-4111-8111-111111111111", p_user_id: "u", p_priority: 2, p_capacity: 14 }]);
+    assert.deepEqual(db.calls[0], ["reply_place_ask", { p_ticket: "11111111-1111-4111-8111-111111111111", p_user_id: "u", p_priority: 2, p_capacity: 14, p_request_id: "request-1" }]);
     if (place.state === "taken") { await place.leave(); await place.leave(); }
     assert.equal(db.calls.filter(([name]) => name === "reply_place_leave").length, 1);
   });
 
   it("asks again under the same ticket until it is its turn", async () => {
-    const db = database([false, false, true]);
+    const db = database([3, 2, 0]);
     const time = clock();
     const place = await waitForReplyPlace(db.client, who, time);
     assert.equal(place.state, "taken");
@@ -66,12 +66,21 @@ describe("waiting for a place", () => {
     assert.equal(time.now(), 2 * REPLY_QUEUE.askEveryMs);
   });
 
-  it("gives up after the longest wait and leaves the queue", async () => {
-    const db = database([false]);
+  it("asks often near the front of the queue and rarely far back, always sooner than a waiting row dies", async () => {
+    assert.deepEqual([1, 14, 15, 42, 43, 600].map((position) => askPauseMs(position, 14)), [700, 700, 1500, 1500, 3000, 3000]);
+    assert.ok(REPLY_QUEUE.askFarEveryMs < 10_000 / 2, "a row dies after ten seconds of silence (migration 124)");
+    const time = clock();
+    await waitForReplyPlace(database([100, 20, 1, 0]).client, who, time);
+    assert.equal(time.now(), 3000 + 1500 + 700);
+  });
+
+  it("waits up to three minutes, then gives up and leaves the queue", async () => {
+    assert.equal(REPLY_QUEUE.maxWaitMs, 180_000);
+    const db = database([50]);
     const time = clock();
     const place = await waitForReplyPlace(db.client, who, time);
     assert.equal(place.state, "busy");
-    assert.ok(time.now() >= REPLY_QUEUE.maxWaitMs && time.now() < REPLY_QUEUE.maxWaitMs + 2 * REPLY_QUEUE.askEveryMs);
+    assert.ok(time.now() >= REPLY_QUEUE.maxWaitMs && time.now() < REPLY_QUEUE.maxWaitMs + 2 * REPLY_QUEUE.askFarEveryMs);
     assert.equal(db.calls.at(-1)![0], "reply_place_leave");
   });
 
@@ -122,6 +131,13 @@ describe("the chat's use of it", () => {
     assert.ok(place < at(/if \(hasImages\) \{/));
     assert.ok(place > at(/claimPaidWork\(makeServiceClient\(\), userId, "chat"/));
     at(/place\.state === "busy"[\s\S]{0,200}?CALM_ERRORS\.queueFull[\s\S]{0,120}?status: 429/);
+  });
+
+  it("names the message in the queue, and does not answer one that was stopped while it waited", () => {
+    at(/places: replyPlaces, requestId: openTurn\?\.requestId \?\? null \}\)/);
+    const checked = at(/await turnWasCancelled\(makeServiceClient\(\), userId, openTurn\.requestId\)/);
+    assert.ok(checked > at(/await waitForReplyPlace\(/) && checked < at(/reserveAiRequest\(quotaServiceClient, userId, conversationId\)/));
+    at(/turnWasCancelled[\s\S]{0,200}?await failTurn\(\);[\s\S]{0,200}?cancelled: true/);
   });
 
   it("says in the journal when the queue could not be asked: it holds nobody back, so it must not fail silently", () => {
