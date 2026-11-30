@@ -42,12 +42,14 @@
 }
 
 @layer utilities {
-  .scrollbar-hide {
+  .scrollbar-hide,
+  .chat-compose-input {
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
 
-  .scrollbar-hide::-webkit-scrollbar {
+  .scrollbar-hide::-webkit-scrollbar,
+  .chat-compose-input::-webkit-scrollbar {
     display: none;
   }
 
