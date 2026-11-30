@@ -67,6 +67,7 @@ export function voicePackPriceLine(): string {
 
 export function voicePackRows(): string[] {
   return [
+    'Голосовые минуты позволяют надиктовать текст вместо набора на клавиатуре. Отправка этого текста расходует сообщение отдельно. Сообщения в голосовой пакет не входят',
     'Тратятся после минут вашего тарифа',
     `Действуют ${monthsPhrase(VOICE_PACK.validMonths)}`,
     'Для тарифов с голосовым вводом',
