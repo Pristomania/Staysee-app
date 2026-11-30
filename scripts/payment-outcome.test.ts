@@ -18,7 +18,7 @@ test("applied plans describe their actual features and server expiry", () => {
     paidUntil: "2026-12-20T21:30:00Z",
     verifiedAt,
   });
-  assert.match(basic.title, /Базовый.*подключён/);
+  assert.match(basic.title, /Стэйси тебя помнит.*подключён/);
   assert.deepEqual(basic.benefits.slice(0, 5).map((line) => line.replace(/\u00a0/g, " ")), ["300 сообщений", "3 беседы", "30 изображений", "10 документов", "60 минут диктовки"]);
   assert.ok(basic.benefits.includes("Помнит важные факты о тебе между беседами"));
   assert.ok(!basic.benefits.includes("Итоги месяца"));
@@ -30,7 +30,7 @@ test("applied plans describe their actual features and server expiry", () => {
     paidUntil: "2026-12-20T12:00:00Z",
     verifiedAt,
   });
-  assert.match(premium.title, /Премиум.*подключён/);
+  assert.match(premium.title, /Стэйси тебя знает.*подключён/);
   assert.equal(premium.benefits[0], "700 сообщений");
   assert.equal(premium.benefits[1], "6 бесед");
   assert.ok(premium.benefits.includes("120 минут на диктовку и прослушивание вместе"));
@@ -189,7 +189,7 @@ test("real result card renders accessible CTA and date; test card stays unmistak
     assert.match(html, /role="status"/);
     const testHtml = render({ mode: "test", status: "test_paid" });
     assert.match(testHtml, /Тестовая оплата прошла/);
-    assert.doesNotMatch(testHtml, /Базовый.*подключён/);
+    assert.doesNotMatch(testHtml, /Стэйси тебя помнит.*подключён/);
   } finally {
     if (original) Object.defineProperty(globalThis, "localStorage", original);
     else Reflect.deleteProperty(globalThis, "localStorage");

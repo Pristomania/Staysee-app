@@ -60,7 +60,7 @@ export function planCard(id: PlanId, options?: { freeRenewable?: boolean | null 
   if (id === "free") {
     const renewable = options?.freeRenewable;
     return {
-      title: "Знакомство",
+      title: plan.label,
       value: "Для знакомства",
       features: [
         "Память текущей беседы",
@@ -78,7 +78,7 @@ export function planCard(id: PlanId, options?: { freeRenewable?: boolean | null 
   }
   if (id === "basic") {
     return {
-      title: "Стэйси тебя помнит",
+      title: plan.label,
       value: "Для поддержки",
       features: ["Больше памяти внутри беседы", ...BOTH_PAID_START, ...BOTH_PAID_MEDIA, PRIORITY],
       volume: volumeOf(plan, `${counted(plan.voiceMinutes, "минута", "минуты", "минут")} диктовки`),
@@ -88,7 +88,7 @@ export function planCard(id: PlanId, options?: { freeRenewable?: boolean | null 
     };
   }
   return {
-    title: "Стэйси тебя знает",
+    title: plan.label,
     value: "Для глубокого участия",
     features: [
       "Максимум памяти внутри беседы",
@@ -102,7 +102,7 @@ export function planCard(id: PlanId, options?: { freeRenewable?: boolean | null 
     // One pool of minutes for the dictation and the listening.
     volume: volumeOf(plan, `${counted(plan.voiceMinutes, "минута", "минуты", "минут")} на диктовку и прослушивание вместе`),
     excluded: [],
-    button: "Выбрать Premium",
+    button: "Выбрать Премиум",
     footnote: SUBSCRIPTION_NOTE,
   };
 }

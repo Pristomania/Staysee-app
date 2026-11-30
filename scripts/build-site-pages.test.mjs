@@ -79,13 +79,13 @@ describe("every page carries what a buyer and the payment service must see", () 
     assert.match(html, /990(?:\s|&nbsp;)₽/);
     assert.match(html, /data-product="voice60"/);
     assert.match(html, /390(?:\s|&nbsp;)₽/);
-    assert.match(html, /Cloud\.ru: 60 минут в месяц на тарифе «Базовый» и 120 минут на тарифе «Премиум» \(вместе с «Слушать»\), одна запись до 5 минут/);
+    assert.match(html, /Cloud\.ru: 60 минут в месяц на тарифе «Стэйси тебя помнит» и 120 минут на тарифе «Стэйси тебя знает» \(вместе с «Слушать»\), одна запись до 5 минут/);
   });
 
   it("the tariffs page says what the owner decided on 30.11.2026", () => {
     const html = pages["pricing.html"].replace(/\u00a0|&nbsp;/g, " ");
     assert.doesNotMatch(html, /за 24 часа|в сутки/);
-    assert.match(html, /С тарифа «Базовый» можно перейти на тариф «Премиум»/);
+    assert.match(html, /С тарифа «Стэйси тебя помнит» можно перейти на тариф «Стэйси тебя знает»/);
     assert.match(html, /не более 3 диалоговых пар/);
     assert.doesNotMatch(html, /диалоговых сеансов|2000-122/);
     assert.match(html, /\+7 \(495\) 989-50-50/);
@@ -116,7 +116,7 @@ describe("every page carries what a buyer and the payment service must see", () 
 
   it("each card follows the owner's order: what it is for, what it can do, how much, the way to take it", () => {
     const card = (id) => new RegExp(`<section class="plan[^"]*" data-plan="${id}">[^]*?</section>`).exec(pages["pricing.html"])?.[0].replace(/\u00a0|&nbsp;/g, " ") ?? "";
-    for (const [id, title, value, button] of [["free", "Знакомство", "Для знакомства", "Попробовать Стэйси"], ["basic", "Стэйси тебя помнит", "Для поддержки", "Выбрать тариф"], ["premium", "Стэйси тебя знает", "Для глубокого участия", "Выбрать Premium"]]) {
+    for (const [id, title, value, button] of [["free", "Знакомство", "Для знакомства", "Попробовать Стэйси"], ["basic", "Стэйси тебя помнит", "Для поддержки", "Выбрать тариф"], ["premium", "Стэйси тебя знает", "Для глубокого участия", "Выбрать Премиум"]]) {
       const html = card(id);
       const places = [title, value, '<li class="on">', button].map((part) => html.indexOf(part));
       assert.ok(places.every((place, i) => place >= 0 && (i === 0 || place > places[i - 1])), `${id}: ${places}`);
@@ -196,3 +196,16 @@ describe("the published pages are the committed ones", () => {
     }
   });
 });
+
+describe("the tariffs are named as on the cards (owner, 30.11.2026)", () => {
+  it("no page keeps an old name", () => {
+    for (const file of ["pricing.html", "offer.html", "app-privacy.html", "consent.html", "contacts.html"]) {
+      const text = pages[file].split("<main")[1].split("</main>")[0];
+      assert.doesNotMatch(text, /«Базов|«Премиум|>Базовый<|>Премиум<|>Бесплатный<|\| Бесплатный|тариф[а-я]* «Бесплатн|бесплатн(ому|ом) тариф|бесплатный тариф/, file);
+    }
+    assert.match(pages["offer.html"], /Стэйси тебя помнит/);
+    assert.match(pages["offer.html"], /Стэйси тебя знает/);
+    assert.match(pages["offer.html"], /Знакомство/);
+  });
+});
+

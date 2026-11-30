@@ -71,7 +71,7 @@ export interface Plan {
 export const PLANS: Record<PlanId, Plan> = {
   free: {
     id: "free",
-    label: "Бесплатный",
+    label: "Знакомство",
     priceRub: 0,
     priceAfterBetaRub: null,
     periodDays: null,
@@ -91,7 +91,7 @@ export const PLANS: Record<PlanId, Plan> = {
   },
   basic: {
     id: "basic",
-    label: "Базовый",
+    label: "Стэйси тебя помнит",
     priceRub: 2490,
     priceAfterBetaRub: 3550,
     periodDays: 30,
@@ -109,7 +109,7 @@ export const PLANS: Record<PlanId, Plan> = {
   },
   premium: {
     id: "premium",
-    label: "Премиум",
+    label: "Стэйси тебя знает",
     priceRub: 4900,
     priceAfterBetaRub: 6990,
     periodDays: 30,

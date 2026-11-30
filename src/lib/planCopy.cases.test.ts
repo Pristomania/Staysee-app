@@ -25,7 +25,8 @@ assert(betaDiscount(PLANS.free) === null, 'no discount on the free plan');
 assert(deal('basic') === JSON.stringify({ badge: '−30% на время беты', oldPrice: '3 550 ₽', after: 'После беты: 3 550 ₽' }), deal('basic'));
 assert(deal('premium') === JSON.stringify({ badge: '−30% на время беты', oldPrice: '6 990 ₽', after: 'После беты: 6 990 ₽' }), deal('premium'));
 
-// The cards (the owner's texts of 30.11.2026).
+// The cards (the owner's texts of 30.11.2026); the plans are named as the cards everywhere.
+assert([PLANS.free.label, PLANS.basic.label, PLANS.premium.label].join() === 'Знакомство,Стэйси тебя помнит,Стэйси тебя знает', 'the names of the plans');
 const spaced = (list: string[]) => list.map((line) => line.replace(/\u00a0/g, ' '));
 const free = planCard('free');
 const basic = planCard('basic');
@@ -39,7 +40,7 @@ assert(free.footnote === 'Если покупок ещё не было, след
 assert(planCard('free', { freeRenewable: false }).footnote === null, 'no promise to a person who has bought something');
 assert(spaced(basic.volume).join() === '300 сообщений,3 беседы,30 изображений,10 документов,60 минут диктовки', basic.volume.join());
 assert(basic.excluded.join() === 'Итоги месяца,Прослушивание ответов', basic.excluded.join());
-assert(basic.button === 'Выбрать тариф' && premium.button === 'Выбрать Premium', 'the buttons');
+assert(basic.button === 'Выбрать тариф' && premium.button === 'Выбрать Премиум', 'the buttons');
 assert(basic.features[0] === 'Больше памяти внутри беседы' && basic.features[basic.features.length - 1] === 'Приоритетный доступ при высокой нагрузке', basic.features.join());
 assert(spaced(premium.volume).join() === '700 сообщений,6 бесед,70 изображений,30 документов,120 минут на диктовку и прослушивание вместе', premium.volume.join());
 assert(premium.excluded.length === 0, 'premium has everything');
@@ -63,7 +64,7 @@ assert(packPriceLine() === '990 ₽ за 100 сообщений', packPriceLine(
 const pack = packRows();
 assert(pack.includes('Тратятся после сообщений вашего тарифа'), 'pack: spent after the plan');
 assert(pack.includes('Действуют 12 месяцев'), 'pack: twelve months');
-assert(pack.includes('Подходят к любому тарифу, и к бесплатному'), 'pack: any plan');
+assert(pack.includes('Подходят к любому тарифу, и к тарифу «Знакомство»'), 'pack: any plan');
 assert(![PACK_TITLE, packPriceLine(), ...pack].some((line) => /\$|потол|себестоим/i.test(line)), 'pack: nothing about the hidden money');
 
 assert(VOICE_PACK_TITLE === 'Докупить минуты голоса' && voicePackPriceLine() === '390 ₽ за 60 минут', voicePackPriceLine());
@@ -73,7 +74,7 @@ assert(/бета-тестирование/.test(BETA_NOTE) && /уже оплач
 // A paid plan is a subscription (owner, 30.11.2026).
 assert(SUBSCRIPTION_NOTE === 'Подписка: списание каждые 30 дней, отключить можно в любой момент.', SUBSCRIPTION_NOTE);
 const consent = subscriptionConsent(PLANS.basic).replace(/\u00a0/g, ' ');
-assert(consent === 'Даю согласие на автоматические списания: 2 490 ₽ каждые 30 дней за тариф «Базовый» с банковской карты, которой плачу сейчас, пока не отключу подписку. Принимаю условия оферты.', consent);
+assert(consent === 'Даю согласие на автоматические списания: 2 490 ₽ каждые 30 дней за тариф «Стэйси тебя помнит» с банковской карты, которой плачу сейчас, пока не отключу подписку. Принимаю условия оферты.', consent);
 let freeRefused = false;
 try { subscriptionConsent(PLANS.free); } catch { freeRefused = true; }
 assert(freeRefused, 'nothing to subscribe to on the free plan');
