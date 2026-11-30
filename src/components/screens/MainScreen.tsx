@@ -261,7 +261,7 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
     <div className={`min-h-screen ${theme.bg} flex flex-col`}>
       <AppContainer className="flex flex-col flex-1">
         {/* Header */}
-        <div className="pt-10 sm:pt-14 pb-5 sm:pb-6 flex items-center justify-between">
+        <div className="pt-10 sm:pt-14 pb-5 sm:pb-6 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center">
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <img src={stayseeMark} alt="" width={860} height={1195}
               className="h-10 sm:h-12 w-auto shrink-0" />
@@ -270,11 +270,11 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
             <p className={`${theme.textMuted} text-xs font-light mt-0.5`}>Ваши беседы</p>
             </div>
           </div>
-          <ThemePicker compact inline />
+          <div className="order-3 col-span-2 sm:order-2 sm:col-span-1"><ThemePicker compact inline /></div>
           <button
             onClick={() => navigateTo('profile')}
             aria-label="Контекст"
-            className={`p-2.5 rounded-lg ${theme.surface} ${theme.surfaceHover} transition-colors duration-200`}
+            className={`order-2 sm:order-3 p-2.5 rounded-lg ${theme.surface} ${theme.surfaceHover} transition-colors duration-200`}
           >
             <User className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
           </button>

@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { Palette } from 'lucide-react';
 import { useTheme, type ThemeName } from '../context/ThemeContext';
 import { THEME_PREVIEW } from '../lib/themePreviews';
+import { InterfaceSizePicker } from './InterfaceSizePicker';
 
 const ORDER: ThemeName[] = ['deep', 'light', 'mist'];
 
@@ -17,6 +18,7 @@ export function ThemePicker({ compact = false, inline = false }: { compact?: boo
 
   if (compact) {
     return (
+      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
       <div role="group" aria-label="Оформление" className={`inline-flex shrink-0 items-center ${inline ? 'gap-0' : 'gap-1'}`} style={{ '--theme-control-accent': THEME_PREVIEW[themeName].accent } as CSSProperties}>
         {!inline && <span className={`mr-1 text-xs font-light ${theme.textSecondary}`}>Темы</span>}
         <Palette className={`mr-1 h-[18px] w-[18px] ${theme.textSecondary}`} strokeWidth={1.5} aria-hidden />
@@ -30,13 +32,15 @@ export function ThemePicker({ compact = false, inline = false }: { compact?: boo
           </button>
         ))}
       </div>
+      <InterfaceSizePicker />
+      </div>
     );
   }
 
   const card = `w-full rounded-xl border ${theme.surface} ${theme.border}`;
 
   return (
-    <div className={`${card} flex items-center gap-3 px-4 py-3`}>
+    <div className={`${card} flex flex-wrap items-center gap-3 px-4 py-3`}>
       <Palette
         className={`w-4 h-4 ${theme.textSecondary} shrink-0 opacity-75`}
         strokeWidth={1.5}
@@ -44,7 +48,7 @@ export function ThemePicker({ compact = false, inline = false }: { compact?: boo
       />
       <p className={`${theme.textPrimary} text-sm font-light shrink-0`}>Оформление</p>
 
-      <div className="flex-1 grid grid-cols-3 gap-2 min-w-0">
+      <div className="flex-1 grid grid-cols-3 gap-2 min-w-[7rem]">
         {ORDER.map((name) => {
           const meta = allThemes[name];
           const active = themeName === name;
@@ -85,6 +89,10 @@ export function ThemePicker({ compact = false, inline = false }: { compact?: boo
             </button>
           );
         })}
+      </div>
+      <div className={`flex w-full items-center justify-between border-t pt-2 ${theme.border}`}>
+        <span className={`text-sm font-light ${theme.textSecondary}`}>Размер интерфейса</span>
+        <InterfaceSizePicker />
       </div>
     </div>
   );
