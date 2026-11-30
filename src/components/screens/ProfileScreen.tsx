@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { DynamicsReadyBell } from '../DynamicsReadyBell';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -35,6 +36,7 @@ function CabinetRow({
   onClick,
   expanded,
   trailing = 'navigate',
+  indicator,
 }: {
   icon: LucideIcon;
   title: string;
@@ -43,15 +45,17 @@ function CabinetRow({
   onClick?: () => void;
   expanded?: boolean;
   trailing?: 'expand' | 'navigate';
+  indicator?: ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`${cardClass} w-full flex items-center gap-3 px-4 py-3 text-left ${theme.surfaceHover} transition-colors`}
+      className={`${cardClass} relative w-full flex items-center gap-3 px-4 py-3 text-left ${theme.surfaceHover} transition-colors`}
     >
       <Icon className={`w-4 h-4 ${theme.textSecondary} shrink-0 opacity-75`} strokeWidth={1.5} />
       <span className={`${theme.textPrimary} text-sm font-light flex-1`}>{title}</span>
+      {indicator}
       {trailing === 'expand' ? (
         <ChevronDown
           className={`w-4 h-4 ${theme.textMuted} shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`}
@@ -127,6 +131,7 @@ export function ProfileScreen() {
           <CabinetRow
             icon={Activity}
             title="Динамика бесед"
+            indicator={<DynamicsReadyBell className={`absolute -left-1.5 -top-2.5 p-0.5 ${theme.bg}`} />}
             theme={theme}
             cardClass={card}
             onClick={() => {

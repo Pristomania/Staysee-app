@@ -111,20 +111,26 @@ export async function fetchWeeklyDynamics(
   userId: string,
   conversationId: string,
 ): Promise<ProgressEntry[]> {
-  const { data, error } = await supabase
-    .from('progress_entries')
-    .select('id, user_id, entry_date, entry_type, content, conversation_id, created_at')
-    .eq('user_id', userId)
-    .eq('conversation_id', conversationId)
-    .eq('entry_type', 'weekly')
-    .order('created_at', { ascending: false })
-    .limit(52);
-
-  if (error) {
-    console.error('[reflection] weekly fetch:', error.message);
-    return [];
+  const entries: ProgressEntry[] = [];
+  const pageSize = 100;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from('progress_entries')
+      .select('id, user_id, entry_date, entry_type, content, conversation_id, created_at')
+      .eq('user_id', userId)
+      .eq('conversation_id', conversationId)
+      .eq('entry_type', 'weekly')
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error) {
+      console.error('[reflection] weekly fetch:', error.message);
+      throw new Error('weekly_archive_load_failed');
+    }
+    const page = (data ?? []) as ProgressEntry[];
+    entries.push(...page);
+    if (page.length < pageSize) return entries;
   }
-  return (data ?? []) as ProgressEntry[];
 }
 
 export async function addSelfNote(

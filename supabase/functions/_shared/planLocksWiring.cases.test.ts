@@ -56,8 +56,12 @@ describe("the sections", () => {
     assert.match(memory, /!planHas\('crossMemory'\) \? \(\s*<LockedMemoryPanel\s+cardBase=\{cardBase\}/);
   });
 
-  it("dynamics: a plan without it sees the section's name and the button, nothing else", () => {
-    assert.match(dynamics, /if \(!planHas\('conversationDynamics'\)\) \{[^]*?<LockedFeaturePanel/);
+  it("dynamics: both periods remain visible, unavailable periods hide their content and data reads", () => {
+    assert.match(dynamics, /weeklyAllowed = planHas\('conversationDynamics'\)/);
+    assert.match(dynamics, /monthlyAllowed = planHas\('monthSummary'\)/);
+    assert.match(dynamics, /!activeAllowed \? <LockedFeaturePanel/);
+    assert.match(dynamics, /if \(!user \|\| !convId \|\| !weeklyAllowed\)/);
+    assert.match(dynamics, /!allowed && <Lock/);
   });
 
   it("the section tabs show a lock on what is closed", () => {

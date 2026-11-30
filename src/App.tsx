@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppProvider, useApp } from './context/AppContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
-import { PlanProvider } from './context/PlanContext';
+import { PlanProvider, usePlan } from './context/PlanContext';
 import { PaywallProvider } from './context/PaywallContext';
 import { AppLockGate } from './components/appLock/AppLockGate';
 import { PaymentTestReturnRouter } from './components/payments/PaymentTestReturnRouter';
@@ -37,6 +37,7 @@ const PUBLIC_SCREENS = ['welcome', 'login', 'register', 'terms', 'privacy', 'pol
 const AUTH_ENTRY_SCREENS = ['welcome', 'login', 'register'] as const;
 
 function AppContent() {
+  const { has: planHas } = usePlan();
   const { user, loading, passwordRecoveryPending, emergencyResetAuth } = useAuth();
   const {
     currentScreen,
@@ -180,7 +181,7 @@ function AppContent() {
       case 'memory':    return user ? <ProtectedConversationScreen paid><MemoryScreen /></ProtectedConversationScreen> : <WelcomeScreen />;
       case 'tariffs':   return user ? <TariffsScreen /> : <WelcomeScreen />;
       case 'conversation-dynamics':
-        return user ? <ProtectedConversationScreen paid><ConversationDynamicsScreen /></ProtectedConversationScreen> : <WelcomeScreen />;
+        return user ? <ProtectedConversationScreen paid={planHas('conversationDynamics')}><ConversationDynamicsScreen /></ProtectedConversationScreen> : <WelcomeScreen />;
       case 'conversation-notes':
         // The notes are the person's own, tied to no conversation: no conversation's lock stands before them.
         return user ? <ConversationNotesScreen /> : <WelcomeScreen />;

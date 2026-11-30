@@ -6,7 +6,8 @@ import { monthNote, type MonthAnswer } from '../lib/monthSummaryView';
 import type { ProgressEntry } from '../lib/progressDiary';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
 import { SummaryText } from './SummaryText';
-import { useSectionLabelClass } from './layout';
+import { DynamicsArchive } from './DynamicsArchive';
+import { useDeadlineReached } from '../lib/useDeadlineReached';
 
 /** How often the screen asks while a summary is being made. */
 const ASK_AGAIN_MS = 5_000;
@@ -16,15 +17,16 @@ const dateOf = (iso: string) => new Date(iso).toLocaleDateString('ru-RU', { day:
 /** «Итоги месяца» inside the dynamics of one conversation. Give it a key by the conversation. */
 export function MonthSummarySection({ userId, conversationId, cardClass, deps }: { userId: string; conversationId: string; cardClass: string; deps: MonthSummaryDeps }) {
   const { theme } = useTheme();
-  const sectionLabel = useSectionLabelClass();
   const [answer, setAnswer] = useState<MonthAnswer | null>(null);
   const [entries, setEntries] = useState<ProgressEntry[]>([]);
   const [sending, setSending] = useState(false);
+  const [readError, setReadError] = useState(false);
   // The newest is open; the person opens the older ones.
   const [openId, setOpenId] = useState<string | null | undefined>(undefined);
 
   const readEntries = useCallback(async () => {
     const found = await deps.fetch(userId, conversationId);
+    setReadError(found === null);
     if (found) setEntries(found);
   }, [deps, userId, conversationId]);
 
@@ -67,42 +69,43 @@ export function MonthSummarySection({ userId, conversationId, cardClass, deps }:
     if (await deps.remove(id)) await readEntries();
   }
 
-  const note = answer ? monthNote(answer) : null;
+  const deadlineReached = useDeadlineReached(answer?.state === 'wait' ? answer.nextAt : null);
+  const waiting = answer?.state === 'wait' && !deadlineReached;
+  const note = answer ? monthNote(answer.state === 'wait' && deadlineReached ? { state: 'available' } : answer) : null;
   const open = openId === undefined ? entries[0]?.id : openId;
 
-  return (
-    <div data-month-summary className="space-y-2">
-      <section className={`${cardClass} px-4 py-4`}>
-        <p className={sectionLabel}>Итоги месяца</p>
-        <p className={`${theme.textMuted} mt-2 mb-3 text-xs font-light leading-relaxed`}>
-          Разбор последних 30 дней этой беседы: что было важным, что менялось и что повторялось, с вашими словами дословно.
-        </p>
-        {note?.text && <p role="status" className={`${theme.textSecondary} mb-3 text-xs font-light leading-relaxed`}>{note.text}</p>}
-        <button
-          type="button"
-          disabled={!note?.canStart || sending}
-          onClick={() => void start()}
-          className={`w-full rounded-xl border py-2.5 text-sm font-light tracking-wide disabled:opacity-40 ${theme.btnBg} ${theme.btnBorder} ${theme.btnText}`}
-        >
-          {running || sending ? 'Готовлю итоги…' : 'Сделать итоги месяца'}
-        </button>
-      </section>
-      {entries.map((entry) => (
-        <section key={entry.id} data-month-entry className={`${cardClass} px-4 py-3`}>
-          <button type="button" aria-expanded={open === entry.id} onClick={() => setOpenId(open === entry.id ? null : entry.id)} className="flex w-full items-center justify-between gap-3 text-left">
-            <span className={`${theme.textPrimary} text-sm font-light`}>Итоги от {dateOf(entry.created_at)}</span>
-            <ChevronDown className={`h-4 w-4 shrink-0 ${theme.textMuted} transition-transform ${open === entry.id ? 'rotate-180' : ''}`} strokeWidth={1.5} />
-          </button>
-          {open === entry.id && (
-            <div className="mt-1">
-              <SummaryText content={entry.content} />
-              <div className="mt-3 flex justify-end">
-                <ConfirmDeleteButton theme={theme} confirmPrompt="Удалить итоги?" onConfirm={() => void remove(entry.id)} />
-              </div>
-            </div>
-          )}
-        </section>
-      ))}
-    </div>
+  const latest = entries[0];
+  const renderArchived = (entry: ProgressEntry) => (
+    <section key={entry.id} data-month-entry className={`${cardClass} py-3`}>
+      <button type="button" aria-expanded={open === entry.id} onClick={() => setOpenId(open === entry.id ? null : entry.id)} className="flex w-full items-center justify-between gap-3 text-left">
+        <span className={`${theme.textPrimary} text-sm`}>Обзор от {dateOf(entry.created_at)}</span>
+        <ChevronDown aria-hidden="true" className={`h-4 w-4 ${theme.textSecondary} ${open === entry.id ? 'rotate-180' : ''}`} />
+      </button>
+      {open === entry.id && <div className="mt-3"><SummaryText content={entry.content} />
+        <div className="mt-3 flex justify-end"><ConfirmDeleteButton theme={theme} confirmPrompt="Удалить итоги?" onConfirm={() => void remove(entry.id)} /></div>
+      </div>}
+    </section>
   );
+  return <div data-month-summary className="pb-6">
+    {readError && <p role="alert" className="mb-4 text-sm text-red-400">Не удалось загрузить сохранённые обзоры. Попробуйте открыть раздел ещё раз.</p>}
+    <section>
+      <div className="mb-6">
+        <button type="button" disabled={!note?.canStart || sending}
+          onClick={() => void start()} className={`w-full rounded-lg border px-4 py-3 text-sm disabled:cursor-default ${theme.btnBg} ${theme.btnBorder} ${!note?.canStart || sending ? theme.textSecondary : theme.btnText}`}>
+          {running || sending ? 'Готовлю итоги…' : waiting && answer?.state === 'wait'
+            ? `Динамика месяца · доступна ${dateOf(answer.nextAt)}`
+            : 'Создать динамику месяца'}
+        </button>
+        {!answer && <p role="status" className={`mt-2 text-xs ${theme.textSecondary}`}>Проверяю доступность обзора…</p>}
+        {!waiting && note?.text && <p role="status" className={`mt-2 text-xs leading-relaxed ${theme.textSecondary}`}>{note.text}</p>}
+      </div>
+      <div className="mb-4"><h2 className={`text-base ${theme.textPrimary}`}>Взгляд StaySee на месяц</h2>
+        <p className={`mt-1 text-xs ${theme.textSecondary}`}>{latest ? `Обзор от ${dateOf(latest.created_at)}` : 'Последние 30 дней этой беседы'}</p>
+      </div>
+      {latest ? <><SummaryText content={latest.content} /><div className="mt-3 flex justify-end">
+        <ConfirmDeleteButton theme={theme} confirmPrompt="Удалить итоги?" onConfirm={() => void remove(latest.id)} />
+      </div></> : <p className={`text-sm leading-relaxed ${theme.textSecondary}`}>Что было важным, что менялось и к чему вы возвращались за месяц — с цитатами из разговора.</p>}
+    </section>
+    <DynamicsArchive entries={entries.slice(1)} renderEntry={renderArchived} />
+  </div>;
 }

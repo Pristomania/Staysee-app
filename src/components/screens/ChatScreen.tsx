@@ -21,6 +21,7 @@ import { formatMessageTime } from '../../lib/formatMessageTime';
 import { findMatchingMessageIds } from '../../lib/chatInDialogSearch';
 import { REFLECTION_COPY } from '../../lib/reflectionCopy';
 import { DYNAMICS_COPY } from '../../lib/dynamicsCopy';
+import { DynamicsReadyBell } from '../DynamicsReadyBell';
 import { EmergencyHelpButton } from '../EmergencyHelpButton';
 import type { Message } from '../../types';
 import { dedupeMessages, mergeFetchedWithPending } from '../../lib/messages';
@@ -1414,11 +1415,13 @@ ${built.message}` : built.message));
             type="button"
             onClick={() => leaveChatFor('conversation-dynamics')}
             disabled={!currentConversation?.id}
-            className={`shrink-0 p-2 rounded-lg transition-opacity duration-300 opacity-70 hover:opacity-100 disabled:opacity-30 ${theme.surfaceHover}`}
+            className={`relative shrink-0 p-2 rounded-lg transition-opacity duration-300 opacity-70 hover:opacity-100 disabled:opacity-30 ${theme.surfaceHover}`}
             aria-label={DYNAMICS_COPY.title}
             title={DYNAMICS_COPY.title}
           >
             <Activity className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
+            {currentConversation?.id && <DynamicsReadyBell conversationId={currentConversation.id} quiet
+              className={`absolute -right-0.5 -top-0.5 rounded-sm p-0.5 ${theme.bg}`} />}
           </button>
           <button
             type="button"

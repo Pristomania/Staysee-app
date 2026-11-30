@@ -200,3 +200,20 @@
   opacity: 0;
   animation: gateDelayedIn 0.15s ease-out 0.45s forwards;
 }
+@keyframes dynamics-bell-ring {
+  0%, 100% { transform: rotate(0deg); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(9deg); }
+  60% { transform: rotate(-6deg); }
+  75% { transform: rotate(3deg); }
+}
+
+.dynamics-bell-ring {
+  transform-origin: 50% 15%;
+  animation: dynamics-bell-ring 850ms ease-in-out 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dynamics-bell-ring { animation: none; }
+}
