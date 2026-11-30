@@ -21,8 +21,10 @@ import { formatMessageTime } from '../../lib/formatMessageTime';
 import { findMatchingMessageIds } from '../../lib/chatInDialogSearch';
 import { REFLECTION_COPY } from '../../lib/reflectionCopy';
 import { DYNAMICS_COPY } from '../../lib/dynamicsCopy';
-import { DynamicsReadyBell } from '../DynamicsReadyBell';
+import { DynamicsReadyIndicator } from '../DynamicsReadyBell';
+import { useDynamicsReady } from '../../hooks/useDynamicsReady';
 import { EmergencyHelpButton } from '../EmergencyHelpButton';
+import { MobileChatActions } from '../chat/MobileChatActions';
 import type { Message } from '../../types';
 import { dedupeMessages, mergeFetchedWithPending } from '../../lib/messages';
 import {
@@ -1356,6 +1358,8 @@ ${built.message}` : built.message));
     setActiveMatchIndex((i) => (i + 1) % matchCount);
   }, [matchCount]);
 
+  const dynamicsReady = useDynamicsReady(currentConversation?.id);
+
   if (loading && roomMessages.length === 0) {
     return (
       <div className={`h-[100dvh] ${theme.bg} flex items-center justify-center`}>
@@ -1373,20 +1377,30 @@ ${built.message}` : built.message));
         style={{ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }}
       >
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 pointer-events-none"
           style={{ background: `linear-gradient(to bottom, ${theme.bgHex}fa, ${theme.bgHex}b8)` }}
         />
-        <div className={`relative pt-6 pb-3 flex flex-wrap items-center gap-2 sm:gap-3 ${LAYOUT_CONTAINER_CLASS}`}>
+        <div className={`relative pt-6 pb-3 flex flex-nowrap sm:flex-wrap items-center gap-1 sm:gap-3 ${LAYOUT_CONTAINER_CLASS}`}>
           <button
             onClick={() => navigateBack()}
-            className={`${theme.textSecondary} transition-opacity duration-200 opacity-80 hover:opacity-100 text-xl leading-none w-8 h-8 flex items-center justify-center shrink-0`}
+            aria-label="Назад"
+            className={`${theme.textSecondary} transition-opacity duration-200 opacity-80 hover:opacity-100 text-xl leading-none w-[32px] h-[32px] sm:w-8 sm:h-8 flex items-center justify-center shrink-0`}
           >
             ←
           </button>
-          <span className={`${theme.textSecondary} text-xs font-light tracking-[0.12em] truncate opacity-85 flex-1 min-w-[6rem]`}>
+          <span title={roomTitle} className={`${theme.textSecondary} text-xs font-light tracking-[0.12em] truncate opacity-85 flex-1 min-w-0 sm:min-w-[6rem]`}>
             {roomTitle}
           </span>
-          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
+          <MobileChatActions conversationId={currentConversation?.id} ready={dynamicsReady} searchOpen={searchOpen}
+            onSearch={() => (searchOpen ? closeSearch() : openSearch())}
+            onMemory={() => leaveChatFor('memory')}
+            onDynamics={() => leaveChatFor('conversation-dynamics')}
+            onNotes={() => {
+              if (captureNudge?.kind === 'notes') { openNotesFromNudge(captureNudge.snippet); return; }
+              leaveChatFor('conversation-notes');
+            }}
+            memorySaved={captureNudge?.kind === 'memory_saved'} notesNudge={captureNudge?.kind === 'notes'} />
+          <div className="ml-auto hidden sm:flex shrink-0 items-center gap-1 sm:gap-3">
           <button
             type="button"
             onClick={() => (searchOpen ? closeSearch() : openSearch())}
@@ -1421,7 +1435,7 @@ ${built.message}` : built.message));
             title={DYNAMICS_COPY.title}
           >
             <Activity className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
-            {currentConversation?.id && <DynamicsReadyBell conversationId={currentConversation.id} quiet
+            {currentConversation?.id && dynamicsReady && <DynamicsReadyIndicator quiet
               className={`absolute -right-0.5 -top-0.5 rounded-sm p-0.5 ${theme.bg}`} />}
           </button>
           <button
