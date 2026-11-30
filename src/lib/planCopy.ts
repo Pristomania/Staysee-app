@@ -28,6 +28,37 @@ function pluralRooms(count: number): string {
   return 'бесед';
 }
 
+export interface BetaDiscount {
+  /** "−30% на время беты" */
+  badge: string;
+  /** The price after the beta, shown crossed out. */
+  oldPrice: string;
+  after: string;
+}
+
+/** The beta discount of a plan, or null. No count of people and no dates (owner's decision of 30.11.2026). */
+export function betaDiscount(plan: Plan): BetaDiscount | null {
+  const after = plan.priceAfterBetaRub;
+  if (!after || after <= plan.priceRub) return null;
+  return {
+    badge: `−${Math.round((1 - plan.priceRub / after) * 100)}% на время беты`,
+    oldPrice: `${group(after)} ₽`,
+    after: `После беты: ${group(after)} ₽`,
+  };
+}
+
+/** A paid plan is a subscription with automatic charges (owner's decision of 30.11.2026); packs are bought once. */
+export const SUBSCRIPTION_NOTE = 'Подписка: списание каждые 30 дней, отключить можно в любой момент.';
+
+/**
+ * What the person agrees to beside the payment button of a plan: a separate box, not ticked in advance, that says how
+ * much, how often, for what and until when, with the offer. The checkout shows exactly this text.
+ */
+export function subscriptionConsent(plan: Plan): string {
+  if (!plan.priceRub || plan.periodDays === null) throw new Error('no_subscription');
+  return `Даю согласие на автоматические списания: ${group(plan.priceRub)} ₽ каждые ${plan.periodDays} дней за тариф «${plan.label}» с банковской карты, которой плачу сейчас, пока не отключу подписку. Принимаю условия оферты.`;
+}
+
 export interface PlanRow {
   text: string;
   /** False: the plan does not have it. The row stays, shown as closed, so the person sees what opens with a plan. */
@@ -49,11 +80,11 @@ export function planRows(plan: Plan, options?: {freeRenewable?: boolean | null})
   return [
     { text: messages, included: true },
     { text: `${plan.maxConversations} ${pluralRooms(plan.maxConversations)}`, included: true },
-    { text: `Сообщение до ${group(plan.typedCharsLimit)} знаков`, included: true },
     { text: 'Сквозная память', included: plan.features.crossMemory },
     { text: 'Динамика бесед', included: plan.features.conversationDynamics },
     { text: 'Прикрепление файлов', included: plan.features.fileAttachments },
     { text: voice, included: plan.voiceInput !== 'none' },
+    { text: 'Итоги месяца', included: plan.features.monthSummary },
   ];
 }
 

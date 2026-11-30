@@ -12,7 +12,7 @@ import { ThemeProvider } from "../src/context/ThemeContext.tsx";
 
 test("Premium review discloses full price/new term/replacement and separately bought messages", () => {
   const view = purchaseReview("premium");
-  assert.equal(view.priceRub, 4990);
+  assert.equal(view.priceRub, 4900);
   assert.equal(view.messages, 700);
   assert.equal(view.periodDays, 30);
   const text = view.conditions.join(" ");

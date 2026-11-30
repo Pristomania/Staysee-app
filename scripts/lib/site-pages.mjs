@@ -22,6 +22,7 @@ export const SELLER = {
 export const TARIFFS = Object.fromEntries(Object.entries(PLANS).map(([id, plan]) => [id, {
   label: plan.label,
   priceRub: plan.priceRub,
+  priceAfterBetaRub: plan.priceAfterBetaRub,
   periodDays: plan.periodDays,
   messages: plan.messages,
   renewMonths: plan.renewAfterIdleMonths,
@@ -283,25 +284,32 @@ const plural = (n, one, few, many) => {
 
 /** One card: the name, the price, what the plan gives and, shown as closed, what it does not. */
 function planCard(plan, id) {
-  const price = plan.priceRub ? `${formatRub(plan.priceRub)}&nbsp;₽ <span>за ${plan.periodDays} дней</span>` : "0&nbsp;₽";
+  // The beta discount: the price after the beta stands crossed out and is named under the price of today.
+  const after = plan.priceAfterBetaRub;
+  const crossed = after ? `<s class="old">${formatRub(after)}&nbsp;₽</s> ` : "";
+  const badge = after ? `<p class="deal">−${Math.round((1 - plan.priceRub / after) * 100)}% на время беты</p>` : "";
+  const later = after ? `\n        <p class="after">После беты: ${formatRub(after)}&nbsp;₽</p>` : "";
+  const price = plan.priceRub ? `${crossed}${formatRub(plan.priceRub)}&nbsp;₽ <span>за ${plan.periodDays} дней</span>` : "0&nbsp;₽";
   const messages = plan.periodDays
     ? `${formatRub(plan.messages)} ${plural(plan.messages, "сообщение", "сообщения", "сообщений")} на ${plan.periodDays} дней`
     : `${plan.messages} сообщений, новые через ${formatMonths(plan.renewMonths)} после последнего`;
   const rows = [
     [messages, true],
     [`${plan.conversations} ${plural(plan.conversations, "беседа", "беседы", "бесед")}`, true],
-    [`Сообщение до ${formatRub(plan.typedChars)} знаков`, true],
     ["Сквозная память", plan.features.crossMemory],
     ["Динамика бесед", plan.features.conversationDynamics],
     [plan.features.fileAttachments ? `До ${plan.files} файлов и ${plan.pictures} картинок в месяц` : "Прикрепление файлов", plan.features.fileAttachments],
-    [plan.voiceMinutes ? `Голосовой ввод: ${plan.voiceMinutes} минут в месяц` : "Голосовой ввод", plan.features.voiceInput],
+    // «Слушать» is the premium plan's and shares the minutes with the dictation.
+    [plan.voiceMinutes ? `Голосовой ввод${id === "premium" ? " и «Слушать»" : ""}: ${plan.voiceMinutes} минут в месяц` : "Голосовой ввод", plan.features.voiceInput],
+    ["Итоги месяца", plan.features.monthSummary],
   ];
   const note = plan.periodDays
-    ? "неиспользованные сообщения не переносятся, автоматических списаний нет"
+    ? `подписка: списание каждые ${plan.periodDays} дней, отключить можно в любой момент; неиспользованные сообщения не переносятся`
     : "банковская карта не нужна";
   return `<section class="plan${id === "basic" ? " plan--main" : ""}" data-plan="${id}">
         <p class="plan-name">${plan.label}</p>
-        <p class="price">${price}</p>
+        ${badge}
+        <p class="price">${price}</p>${later}
         <ul class="rows">
           ${rows.map(([label, included]) => `<li class="${included ? "on" : "off"}">${label}</li>`).join("\n          ")}
         </ul>
@@ -310,15 +318,23 @@ function planCard(plan, id) {
 }
 
 function pricingBody() {
-  const { free, basic } = TARIFFS;
+  const { free, basic, premium } = TARIFFS;
   return `<h1>Тарифы StaySee AI</h1>
     <p class="lead">StaySee AI - приложение для спокойного разговора с ИИ-собеседником Стэйси. Объём тарифа измеряется в сообщениях: одно ваше сообщение вместе с ответом Стэйси считается за одно.</p>
 
+    <style>
+      .deal{display:inline-block;margin:4px 0 12px;padding:5px 12px;border-radius:999px;background:linear-gradient(135deg,#e6cd95,#c9a96e);color:#16120a;font-size:12px;font-weight:700;letter-spacing:.04em;box-shadow:0 6px 18px rgba(201,169,110,.28)}
+      .price .old{display:block;margin-bottom:2px;color:var(--muted);font-size:19px;letter-spacing:0;text-decoration:line-through;text-decoration-color:var(--gold);text-decoration-thickness:2px}
+      .after{margin:-8px 0 14px;color:var(--muted);font-size:13px}
+      @media(min-width:641px){.plans{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.plan{padding:24px 18px 20px}}
+    </style>
     <div class="plans">
       ${planCard(free, "free")}
       ${planCard(basic, "basic")}
+      ${planCard(premium, "premium")}
     </div>
-    <p>На платном тарифе можно прикреплять документы .txt, .md, .docx, .pdf (до ${basic.files} в месяц) и картинки (до ${basic.pictures} в месяц). Диктовка распознаётся моделью искусственного интеллекта провайдера Cloud.ru: ${basic.voiceMinutes} минут в месяц, одна запись до ${Math.round(DICTATED_CHARS_LIMIT / 900)} минут; когда минуты закончились, речь распознаётся на самом устройстве.</p>
+    <p>На платных тарифах можно прикреплять документы .txt, .md, .docx, .pdf и картинки: на тарифе «${basic.label}» до ${basic.files} файлов и ${basic.pictures} картинок в месяц, на тарифе «${premium.label}» до ${premium.files} файлов и ${premium.pictures} картинок. Диктовка распознаётся моделью искусственного интеллекта провайдера Cloud.ru: ${basic.voiceMinutes} минут в месяц на тарифе «${basic.label}» и ${premium.voiceMinutes} минут на тарифе «${premium.label}» (вместе с «Слушать»), одна запись до ${Math.round(DICTATED_CHARS_LIMIT / 900)} минут; когда минуты закончились, речь распознаётся на самом устройстве.</p>
+    <p>С тарифа «${basic.label}» можно перейти на тариф «${premium.label}»: оплачивается полная цена, начинается новый срок ${premium.periodDays} дней, дальше списания идут по тарифу «${premium.label}», остаток сообщений тарифа «${basic.label}» не переносится, купленные пакеты и беседы сохраняются. Чтобы перейти на тариф дешевле, отключите подписку и оформите другой тариф после окончания оплаченного срока.</p>
     <p class="note" data-beta>Сейчас идёт бета-тестирование. После его окончания цены и объём ресурсов в тарифах могут измениться. Изменения не затрагивают уже оплаченный период и купленные пакеты.</p>
     <section class="note" data-product="pack100">
       <h2>Дополнительные ${PACK.messages} сообщений</h2>
@@ -337,22 +353,24 @@ function pricingBody() {
     <ol>
       <li>Создайте учётную запись в приложении по адресу электронной почты и подтвердите её по ссылке из письма.</li>
       <li>Используйте ${free.messages} бесплатных сообщений. Платить для этого не нужно.</li>
-      <li>Когда сообщения закончатся, приложение сообщит об этом. Можно выбрать тариф «Базовый» или дополнительный пакет сообщений. Если вы никогда не покупали тариф или пакет, бесплатные сообщения возвращаются через ${formatMonths(free.renewMonths)} после вашего последнего сообщения.</li>
+      <li>Когда сообщения закончатся, приложение сообщит об этом. Можно выбрать тариф «Базовый», тариф «Премиум» или дополнительный пакет сообщений. Если вы никогда не покупали тариф или пакет, бесплатные сообщения возвращаются через ${formatMonths(free.renewMonths)} после вашего последнего сообщения.</li>
     </ol>
 
     <h2>Оплата и получение доступа</h2>
     <ul>
-      <li>Оплата проходит через платёжный сервис Робокасса (ООО «Робо.Ру»). Способы оплаты, например банковские карты и СБП, определяет платёжный сервис.</li>
+      <li>Оплата проходит через платёжный сервис Робокасса (ООО «Робо.Ру»).</li>
+      <li>Платный тариф оформляется подпиской и оплачивается банковской картой: стоимость списывается каждые ${basic.periodDays} дней, пока вы не отключите подписку в приложении или письмом на <a href="mailto:${SELLER.email}">${SELLER.email}</a>. После отключения тариф действует до конца оплаченного срока. Если списание не прошло, новый срок не начинается.</li>
+      <li>Пакеты покупаются разово, когда вам нужно: способы оплаты, например банковские карты и СБП, определяет платёжный сервис.</li>
       <li>Это услуга в электронном виде, доставки нет. Доступ к оплаченному тарифу открывается автоматически на вашей учётной записи сразу после подтверждения оплаты.</li>
-      <li>Кассовый чек приходит на адрес электронной почты, указанный при оплате.</li>
+      <li>Кассовый чек приходит на адрес электронной почты, указанный при оплате, в том числе при каждом списании.</li>
       <li>Стоимость указана в рублях. Изменение тарифов не затрагивает уже оплаченные периоды.</li>
     </ul>
 
     <h2>Возврат</h2>
-    <p>В течение 3 календарных дней после первой оплаты можно запросить полный возврат, если за это время проведено не более 3 диалоговых сеансов. Напишите на <a href="mailto:${SELLER.email}">${SELLER.email}</a> с темой письма «Возврат». Возврат делается в течение 10 рабочих дней тем же способом, которым вы платили. Полные условия - в <a href="/offer.html#sec-6">разделе 6 договора-оферты</a>.</p>
+    <p>В течение 3 календарных дней после первой оплаты можно запросить полный возврат, если за это время использовано не более 3 диалоговых пар (одна пара: ваше сообщение и ответ на него). Напишите на <a href="mailto:${SELLER.email}">${SELLER.email}</a> с темой письма «Возврат». Возврат делается в течение 10 рабочих дней тем же способом, которым вы платили. Полные условия - в <a href="/offer.html#sec-6">разделе 6 договора-оферты</a>.</p>
 
     <h2>Важно знать</h2>
-    <p class="note">StaySee AI не является психологической, психотерапевтической или медицинской помощью и не заменяет консультацию специалиста. Если вам тяжело, обратитесь к специалисту. Бесплатная психологическая помощь: телефон доверия 8-800-2000-122 (круглосуточно, звонок бесплатный). Сервис предназначен для лиц старше 18 лет.</p>
+    <p class="note">StaySee AI не является психологической, психотерапевтической или медицинской помощью и не заменяет консультацию специалиста. Если вам тяжело, обратитесь к специалисту. Линия психологической кризисной поддержки МЧС: +7 (495) 989-50-50. При угрозе жизни или физической опасности: 112 или 103. Сервис предназначен для лиц старше 18 лет.</p>
     <p>Подробнее об условиях: <a href="/offer.html">договор-оферта</a> и <a href="/contacts.html">контакты продавца</a>.</p>`;
 }
 
@@ -389,7 +407,7 @@ function documentBody(md) {
 /** All pages as { file: html }. `docs` carries the markdown of the three legal documents. */
 export function buildSitePages(docs) {
   const description = {
-    "pricing.html": `Тарифы StaySee AI: бесплатный на ${TARIFFS.free.messages} сообщений и тариф «Базовый». Стоимость, состав, оплата и возврат.`,
+    "pricing.html": `Тарифы StaySee AI: бесплатный на ${TARIFFS.free.messages} сообщений, тарифы «Базовый» и «Премиум». Стоимость, состав, оплата и возврат.`,
     "offer.html": "Договор-оферта сервиса StaySee AI.",
     "app-privacy.html": "Политика обработки персональных данных приложения StaySee AI.",
     "consent.html": "Согласие на обработку персональных данных при использовании приложения StaySee AI.",

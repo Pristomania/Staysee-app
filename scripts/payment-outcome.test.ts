@@ -22,7 +22,6 @@ test("applied plans describe their actual features and server expiry", () => {
   assert.deepEqual(basic.benefits, [
     "300 сообщений на 30 дней",
     "3 беседы",
-    "Сообщение до 2 000 знаков",
     "Сквозная память",
     "Динамика бесед",
     "Прикрепление файлов",
