@@ -75,6 +75,16 @@
     /* Keep a swipe at either end of the draft inside the composer. */
     overscroll-behavior-y: contain;
   }
+
+  @media (max-width: 639px) {
+    html[data-interface-size='130'] .chat-user-bubble {
+      max-width: 100%;
+      padding-inline: 0.6rem;
+    }
+    html[data-interface-size='130'] .chat-compose-input:placeholder-shown {
+      min-height: calc(2lh + 1rem);
+    }
+  }
 }
 
 /* ── Message entrance — gentle upward drift ─────────────────────────────────── */
