@@ -1,14 +1,17 @@
 /**
  * The queue for replies at the busiest moments (owner's decision of 29.11.2026): premium first, then basic, free last.
- * Cloud.ru runs at most twenty requests of an organisation at once. Replies take at most REPLY_QUEUE.places of them and
- * the rest is left for the memory, the search and the other work around a reply. The order is kept in the database
- * (migration 124), because every turn may run in its own worker.
+ * Cloud.ru limits an organisation to twenty requests a second (its answer of 30.11.2026), not to twenty at once as was
+ * thought before. An estimate for a full queue: one message makes about 3.5 requests (5.6 with the search of the past)
+ * and holds its place a little longer than the reply takes (4.7 s on average in the live log of 28-30.11), so twenty
+ * places come to about 13-15 requests a second. Twenty-five would come to 16-19 and leave almost no room. If many
+ * messages search at once even twenty can touch the limit: the reply is then asked again after a pause.
+ * The order is kept in the database (migration 124), because every turn may run in its own worker.
  *
  * No imports: the cases run it in plain Node.
  */
 
 export const REPLY_QUEUE = {
-  places: 14,
+  places: 20,
   /** The longest a turn waits for its place before the person is asked to send again. */
   maxWaitMs: 45_000,
   askEveryMs: 700,
@@ -16,7 +19,7 @@ export const REPLY_QUEUE = {
   busyPausesMs: [1_500, 3_000] as readonly number[],
 } as const;
 
-const CLOUDRU_AT_ONCE = 20;
+const MOST_PLACES = 20;
 
 export type ReplyPriority = 1 | 2 | 3;
 
@@ -28,7 +31,7 @@ export function replyPriority(tier: unknown, unlimited: boolean): ReplyPriority 
 /** STAYSEE_REPLY_PLACES changes the number without a release; anything senseless leaves the usual one. */
 export function resolveReplyPlaces(raw?: string): number {
   const places = Number(raw);
-  return Number.isInteger(places) && places >= 1 && places <= CLOUDRU_AT_ONCE ? places : REPLY_QUEUE.places;
+  return Number.isInteger(places) && places >= 1 && places <= MOST_PLACES ? places : REPLY_QUEUE.places;
 }
 
 interface RpcClient {

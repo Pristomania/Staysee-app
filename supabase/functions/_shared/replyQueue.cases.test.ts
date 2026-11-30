@@ -41,8 +41,8 @@ describe("priority", () => {
     );
   });
 
-  it("the number of places is fourteen of Cloud.ru's twenty unless set, and never outside them", () => {
-    assert.deepEqual([resolveReplyPlaces(undefined), resolveReplyPlaces("8"), resolveReplyPlaces("0"), resolveReplyPlaces("100"), resolveReplyPlaces("abc")], [14, 8, 14, 14, 14]);
+  it("the number of places is twenty unless set lower, and never above twenty", () => {
+    assert.deepEqual([resolveReplyPlaces(undefined), resolveReplyPlaces("8"), resolveReplyPlaces("0"), resolveReplyPlaces("25"), resolveReplyPlaces("abc")], [20, 8, 20, 20, 20]);
   });
 });
 
