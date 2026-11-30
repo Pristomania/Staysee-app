@@ -53,8 +53,8 @@ export function MobileChatActions({ conversationId, ready, searchOpen, onSearch,
     }}>
       <button ref={trigger} type="button" className={button} aria-label="Другие действия беседы"
         aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
-        <MoreHorizontal className="h-4 w-4" strokeWidth={1.5} />
-        {ready && <DynamicsReadyIndicator quiet className={`absolute -right-0.5 -top-0.5 rounded-sm p-0.5 ${theme.bg}`} />}
+        <MoreHorizontal className="h-[20px] w-[20px]" strokeWidth={2} />
+        {ready && <DynamicsReadyIndicator quiet className={`pointer-events-none absolute -right-[4px] -top-[10px] rounded-sm p-0.5 ${theme.bg}`} />}
       </button>
       {open && <div id={panelId} aria-label="Действия беседы" className={`absolute right-0 top-full z-30 mt-2 w-[240px] max-w-[calc(100vw-32px)] rounded-xl border p-1 shadow-lg ${theme.bg} ${theme.border}`}>
         <button type="button" className={row} onClick={() => action(onMemory)}>
