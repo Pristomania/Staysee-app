@@ -17,6 +17,7 @@ import { trimHistoryByChars } from "../_shared/historyWindow.ts";
 import { sendSpendCeilingAlertSafely } from "../_shared/spendCeilingAlert.ts";
 import { claimOwnerReport, claimPaidWork, fileClaimId, forgetOwnerReport, type PaidWork, paidWorkStopped } from "../_shared/paidWork.ts";
 import { askAgainWhenBusy, type ReplyPlace, replyPriority, resolveReplyPlaces, waitForReplyPlace } from "../_shared/replyQueue.ts";
+import { noteQueueWaitSafely, noteReplyMessageSafely } from "../_shared/loadAlert.ts";
 import { startTrialReportIfDue } from "../_shared/trialStart.ts";
 import { giveBackTurn, type TakenTurn } from "../_shared/giveBackTurn.ts";
 import { beginTurn, readSavedReply, turnKey } from "../_shared/chatTurns.ts";
@@ -956,7 +957,12 @@ Deno.serve(async (req: Request) => {
     // ── The queue for replies at the busiest moments (replyQueue.ts) ─────────────────
     // Premium first, then basic, free last. Before the message is counted and before any paid work, so a turn that is
     // not let in costs the person nothing.
-    const place = await waitForReplyPlace(makeServiceClient(), { userId, priority: replyPriority(userTier, unlimited), places: resolveReplyPlaces(Deno.env.get("STAYSEE_REPLY_PLACES")) });
+    // The owner is told of a rush and of long waits (loadAlert.ts); no reply waits for it.
+    const replyPlaces = resolveReplyPlaces(Deno.env.get("STAYSEE_REPLY_PLACES"));
+    EdgeRuntime.waitUntil(noteReplyMessageSafely(makeServiceClient()));
+    const queuedAt = Date.now();
+    const place = await waitForReplyPlace(makeServiceClient(), { userId, priority: replyPriority(userTier, unlimited), places: replyPlaces });
+    EdgeRuntime.waitUntil(noteQueueWaitSafely({ state: place.state, waitedMs: Date.now() - queuedAt, places: replyPlaces }));
     if (place.state === "busy") {
       console.warn(`[staysee-chat] reply queue full, tier=${userTier}`);
       return new Response(JSON.stringify({ content: CALM_ERRORS.queueFull }), {
