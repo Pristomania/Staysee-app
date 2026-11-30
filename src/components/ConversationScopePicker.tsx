@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, MessagesSquare } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
@@ -24,6 +24,39 @@ export function ConversationScopePicker({
 }: ConversationScopePickerProps) {
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!plain || !detailsRef.current) return;
+    const details = detailsRef.current;
+    const document = details.ownerDocument;
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !details.contains(event.target)) details.open = false;
+    };
+    let frame: number | undefined;
+    const dismissKeyboard = (event: KeyboardEvent) => {
+      if (!details.open) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        details.open = false;
+        details.querySelector('summary')?.focus();
+      } else if (event.key === 'Tab') {
+        // A scrollbar may leave focus on the dock, outside details. Observe
+        // the keyboard at document level, then let native Tab move focus first.
+        if (frame !== undefined) cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          if (details.isConnected && !details.contains(document.activeElement)) details.open = false;
+        });
+      }
+    };
+    document.addEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('keydown', dismissKeyboard, true);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside, true);
+      document.removeEventListener('keydown', dismissKeyboard, true);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, [plain, options.length]);
 
   const card =
     cardClass ?? `w-full rounded-xl border ${theme.surface} ${theme.border}`;
@@ -39,23 +72,15 @@ export function ConversationScopePicker({
 
   if (plain) return (
     <details
+      ref={detailsRef}
       className={`group rounded-lg border ${theme.border} ${theme.surface}`}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.currentTarget.open = false;
-          event.currentTarget.querySelector('summary')?.focus();
-        }
-      }}
     >
       <summary className={`flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 outline-offset-4 [&::-webkit-details-marker]:hidden ${theme.textPrimary}`}>
         <span className={`${theme.textSecondary} text-xs`}>Беседа:</span>
         <span className="min-w-0 flex-1 truncate text-sm">{selectedTitle}</span>
         <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" strokeWidth={1.5} />
       </summary>
-      <ul aria-label="Выбрать беседу" className={`max-h-60 overflow-y-auto border-t p-1 ${theme.border}`}>
+      <ul aria-label="Выбрать беседу" className={`max-h-60 overflow-y-auto overscroll-contain border-t p-1 ${theme.border}`}>
         {options.map((option) => (
           <li key={option.id}>
             <button type="button" aria-pressed={option.id === selectedId}

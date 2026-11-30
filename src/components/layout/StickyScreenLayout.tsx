@@ -23,6 +23,12 @@ function scrollByDelta(el: HTMLElement, deltaY: number): boolean {
   return true;
 }
 
+function wheelPixels(event: WheelEvent, el: HTMLElement): number {
+  if (event.deltaMode === 1) return event.deltaY * (parseFloat(getComputedStyle(el).lineHeight) || 16);
+  if (event.deltaMode === 2) return event.deltaY * el.clientHeight;
+  return event.deltaY;
+}
+
 /**
  * Экран на всю высоту: шапка и dock закреплены, архив прокручивается отдельно.
  * Колесо / тачпад работают сразу, без лишнего клика по контенту.
@@ -52,9 +58,21 @@ export function StickyScreenLayout({
       const dockEl = dockRef.current;
       if (!mainEl) return;
 
-      const target = e.target as HTMLElement;
+      if (!(e.target instanceof Element)) return;
+      const target = e.target;
       if (target.closest('textarea, input, select, [contenteditable="true"]')) {
         return;
+      }
+
+      // Lists/archives nested in the dock or main region own their wheel,
+      // including at their boundaries, instead of jumping the background.
+      for (let nested: Element | null = target; nested && nested !== root; nested = nested.parentElement) {
+        if (nested === mainEl || nested === dockEl || !(nested instanceof HTMLElement)) continue;
+        if (canScroll(nested) && /^(auto|scroll)$/.test(getComputedStyle(nested).overflowY)) {
+          scrollByDelta(nested, wheelPixels(e, nested));
+          e.preventDefault();
+          return;
+        }
       }
 
       if (dockEl && dockEl.contains(target) && canScroll(dockEl)) {
@@ -62,17 +80,17 @@ export function StickyScreenLayout({
         const atBottom =
           dockEl.scrollTop + dockEl.clientHeight >= dockEl.scrollHeight - 1;
         if ((e.deltaY < 0 && !atTop) || (e.deltaY > 0 && !atBottom)) {
-          scrollByDelta(dockEl, e.deltaY);
+          scrollByDelta(dockEl, wheelPixels(e, dockEl));
           e.preventDefault();
           return;
         }
       }
 
       if (canScroll(mainEl)) {
-        scrollByDelta(mainEl, e.deltaY);
+        scrollByDelta(mainEl, wheelPixels(e, mainEl));
         e.preventDefault();
       } else if (dockEl && canScroll(dockEl)) {
-        scrollByDelta(dockEl, e.deltaY);
+        scrollByDelta(dockEl, wheelPixels(e, dockEl));
         e.preventDefault();
       }
     };

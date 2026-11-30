@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {createElement} from 'react';
 import React from 'react';
-import {renderToStaticMarkup} from 'react-dom/server';
+import {renderWithTheme as renderToStaticMarkup} from './lib/render-themed';
 import {ConversationAccessGate} from '../src/components/ConversationAccessGate';
 (globalThis as unknown as {React:typeof React}).React=React;
 test('protected content never renders before fresh access check or while billing unverified',()=>{
@@ -14,7 +14,7 @@ test('protected content never renders before fresh access check or while billing
    onInvalidate:()=>{},onBack:()=>{},onPlans:()=>{},
   },createElement('p',null,'PRIVATE TRANSCRIPT')));
   assert.equal(html.includes('PRIVATE TRANSCRIPT'),false);
-  assert.equal(html.includes('Проверяем доступ'),true);
+  assert.equal(html.includes('Загружаем'),true);
  }
 });
 
@@ -32,7 +32,7 @@ test('the "checking" screen appears only if the check takes noticeable time, and
   readAccess:async()=>yes,onInvalidate:()=>{},onBack:()=>{},onPlans:()=>{},
  },createElement('p',null,'PRIVATE TRANSCRIPT')));
  assert.equal(html.includes('PRIVATE TRANSCRIPT'),false);
- assert.equal(html.includes('Проверяем доступ'),true,'the words are there for a screen reader and for a slow check');
+ assert.equal(html.includes('Загружаем'),true,'a screen reader can identify ordinary loading');
  assert.match(html,/gate-delayed/,'but the screen fades in late, so a fast check is never seen');
 });
 
@@ -54,7 +54,7 @@ test('a fresh yes for the same person, plan state, room and screen lets the scre
   readAccess:async()=>yes,onInvalidate:()=>{},onBack:()=>{},onPlans:()=>{},
  },createElement('p',null,'ROOM TEXT')));
  assert.equal(html.includes('ROOM TEXT'),true);
- assert.equal(html.includes('Проверяем доступ'),false);
+ assert.equal(html.includes('Загружаем'),false);
 });
 
 test('the memory of a yes is short and exact: another room, another screen kind, another plan state, or time passing forgets it',()=>{
@@ -111,7 +111,7 @@ test('the gate source shows the slow hint and wires the retry of the plan',()=>{
  const gate=readFileSync(new URL('../src/components/ConversationAccessGate.tsx',import.meta.url),'utf8');
  assert.match(gate,/planFailed/,'the gate takes the plan failure');
  assert.match(gate,/onRetryPlan/,'and a way to read the plan again');
- assert.match(gate,/дольше обычного/,'it says when the check is slow');
+ assert.match(gate,/LoadingNotice/,'slow/error presentation is shared, not dropped');
  const wrapper=readFileSync(new URL('../src/components/ProtectedConversationScreen.tsx',import.meta.url),'utf8');
  assert.match(wrapper,/verificationError/,'the wrapper passes the plan failure on');
  assert.match(wrapper,/refresh/,'and the plan refresh');

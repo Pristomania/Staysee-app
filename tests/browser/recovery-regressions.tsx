@@ -16,7 +16,7 @@ const output=document.querySelector('#results')!;
 const pause=(ms=35)=>new Promise<void>(done=>setTimeout(done,ms));
 const check=(condition:unknown,message:string)=>{if(!condition)throw Error(message);};
 let root:Root|null=null;
-const render=(node:React.ReactNode)=>{root?.unmount();root=createRoot(fixture);root.render(node);};
+const render=(node:React.ReactNode)=>{root?.unmount();root=createRoot(fixture);root.render(<ThemeProvider>{node}</ThemeProvider>);};
 function Probe(){const a=useAuth();return <><output id="auth-state" data-user={a.user?.id??'none'} data-profile={a.profile?.id??'none'} data-loading={String(a.loading)} data-recovery={String(a.passwordRecoveryPending)}>User:{a.user?.id??'none'}; profile:{a.profile?.id??'none'}; recovery:{String(a.passwordRecoveryPending)}</output><button id="refresh-profile" onClick={()=>void a.refreshProfile()}>Refresh profile</button><button id="explicit-sign-in" onClick={()=>void a.signIn('alpha@example.invalid','fictional-test-only')}>Explicit sign-in</button></>;}
 const state=(attribute:string)=>fixture.querySelector('#auth-state')?.getAttribute(attribute);
 const user=(id:string)=>({id,email:`${id}@example.invalid`,app_metadata:{},user_metadata:{},aud:'authenticated',created_at:'2026-01-01T00:00:00Z'});
@@ -120,19 +120,19 @@ const tests:[string,()=>Promise<void>][]=[
   let lists=0,retries=0;
   const props={userId:'alpha',tier:'free' as const,planLoaded:false,maxConversations:1,planFailed:true,onRetryPlan:()=>{retries++;},navigateTo:()=>{},setMessages:()=>{},conversations:[{id:'private',user_id:'alpha',title:'PRIVATE OLD TITLE',is_active:true,created_at:'2026-01-01',can_read:true}],setConversations:()=>{},client:{list:async()=>{lists++;return[];},previews:async()=>({})} as never};
   render(<ThemeProvider><ConversationListScreen {...props}/></ThemeProvider>);await pause();
-  check(fixture.textContent?.includes('Не удалось проверить доступ'),'missing failed-plan explanation');
-  const retry=[...fixture.querySelectorAll('button')].find(b=>b.textContent==='Повторить проверку');check(retry,'missing retry button');retry!.click();await pause();
+  check(fixture.textContent?.includes('Не удалось загрузить'),'missing failed-plan explanation');
+  const retry=[...fixture.querySelectorAll('button')].find(b=>b.textContent==='Попробовать снова');check(retry,'missing retry button');retry!.click();await pause();
   check(retries===1,'retry did not call the plan reader');check(lists===0,'unverified plan read private list');check(!fixture.textContent?.includes('PRIVATE OLD TITLE'),'unverified plan leaked an old title');
  }],
  ['slow initial plan gives a retry after eight seconds and opens nothing',async()=>{
   const props={userId:'alpha',tier:'free' as const,planLoaded:false,maxConversations:1,navigateTo:()=>{},setMessages:()=>{},conversations:[],setConversations:()=>{},client:{list:async()=>{throw Error('private list must not be read');},previews:async()=>({})} as never};
-  render(<ThemeProvider><ConversationListScreen {...props}/></ThemeProvider>);await pause();check(!fixture.textContent?.includes('Проверка идёт дольше обычного'),'slow hint appeared immediately');await pause(8100);
-  check(fixture.textContent?.includes('Проверка идёт дольше обычного'),'missing slow-plan explanation after eight seconds');check([...fixture.querySelectorAll('button')].some(b=>b.textContent==='Повторить проверку'),'missing slow-plan retry');
+  render(<ThemeProvider><ConversationListScreen {...props}/></ThemeProvider>);await pause();check(!fixture.textContent?.includes('Загрузка занимает больше времени, чем обычно'),'slow hint appeared immediately');await pause(8100);
+  check(fixture.textContent?.includes('Загрузка занимает больше времени, чем обычно'),'missing slow-plan explanation after eight seconds');check([...fixture.querySelectorAll('button')].some(b=>b.textContent==='Попробовать снова'),'missing slow-plan retry');
  }],
  ['a slow access gate first becomes visible around450ms, never while opacity is zero',async()=>{
   const identity='browser-css-delay',room='css-room',key=accessGateKey(identity,true,room,false);forgetAccessYes(key);
   let mountedAt:number|null=null;
-  const observer=new MutationObserver(()=>{if(mountedAt===null&&[...fixture.querySelectorAll('p')].some(e=>e.textContent==='Проверяем доступ…'))mountedAt=performance.now();});
+  const observer=new MutationObserver(()=>{if(mountedAt===null&&[...fixture.querySelectorAll('p')].some(e=>e.textContent==='Загружаем…'))mountedAt=performance.now();});
   observer.observe(fixture,{childList:true,subtree:true});
   render(<ConversationAccessGate identityKey={identity} verified={true} conversationId={room} requirePaid={false} readAccess={()=>new Promise(()=>{})} onInvalidate={()=>{}} onBack={()=>{}} onPlans={()=>{}}><p>PRIVATE GATE CHILD</p></ConversationAccessGate>);
   const mountWait=performance.now();while(mountedAt===null&&performance.now()-mountWait<1000)await pause(10);
@@ -143,7 +143,7 @@ const tests:[string,()=>Promise<void>][]=[
   const start=mountedAt;let firstVisible:number|null=null,samples=0;
   while(performance.now()-start<900){
    await pause(50);samples++;
-   const p=[...fixture.querySelectorAll('p')].find(e=>e.textContent==='Проверяем доступ…');
+   const p=[...fixture.querySelectorAll('p')].find(e=>e.textContent==='Загружаем…');
    if(p){let opacity=1;for(let a:HTMLElement|null=p;a;a=a.parentElement)opacity*=Number(getComputedStyle(a).opacity);if(opacity>0.05&&firstVisible===null)firstVisible=performance.now()-start;}
   }
   observer.disconnect();
@@ -154,15 +154,15 @@ const tests:[string,()=>Promise<void>][]=[
  ['a protected screen explains an unverified plan after eight seconds and retries only the plan',async()=>{
   let retries=0,reads=0;
   render(<ConversationAccessGate identityKey="gate-slow-plan" verified={false} conversationId="closed-room" requirePaid={false} readAccess={()=>{reads++;return Promise.resolve(null);}} onRetryPlan={()=>{retries++;}} onInvalidate={()=>{}} onBack={()=>{}} onPlans={()=>{}}><p>PRIVATE SLOW CHILD</p></ConversationAccessGate>);
-  await pause();check(!fixture.textContent?.includes('дольше обычного'),'protected slow hint appeared immediately');await pause(8100);
-  check(fixture.textContent?.includes('Проверка идёт дольше обычного'),'protected slow hint missing after eight seconds');
-  const retry=[...fixture.querySelectorAll('button')].find(b=>b.textContent==='Повторить проверку');check(retry,'protected slow retry missing');retry!.click();await pause();
+  await pause();check(!fixture.textContent?.includes('больше времени'),'protected slow hint appeared immediately');await pause(8100);
+  check(fixture.textContent?.includes('Загрузка занимает больше времени, чем обычно'),'protected slow hint missing after eight seconds');
+  const retry=[...fixture.querySelectorAll('button')].find(b=>b.textContent==='Попробовать снова');check(retry,'protected slow retry missing');retry!.click();await pause();
   check(retries===1,'protected retry did not refresh the plan');check(reads===0,'unverified plan attempted a private access read');check(!fixture.textContent?.includes('PRIVATE SLOW CHILD'),'protected slow child leaked');
  }],
  ['a protected screen explains a failed plan immediately without rendering its child',async()=>{
   let retries=0;
   render(<ConversationAccessGate identityKey="gate-failed-plan" verified={false} planFailed={true} conversationId="closed-room" requirePaid={false} readAccess={()=>Promise.resolve(null)} onRetryPlan={()=>{retries++;}} onInvalidate={()=>{}} onBack={()=>{}} onPlans={()=>{}}><p>PRIVATE FAILED CHILD</p></ConversationAccessGate>);
-  await pause();check(fixture.textContent?.includes('Не удалось проверить доступ'),'protected error missing');const retry=[...fixture.querySelectorAll('button')].find(b=>b.textContent==='Повторить проверку');check(retry,'protected error retry missing');retry!.click();await pause();check(retries===1,'protected error retry did not refresh plan');check(!fixture.textContent?.includes('PRIVATE FAILED CHILD'),'protected failed child leaked');
+  await pause();check(fixture.textContent?.includes('Не удалось загрузить'),'protected error missing');const retry=[...fixture.querySelectorAll('button')].find(b=>b.textContent==='Попробовать снова');check(retry,'protected error retry missing');retry!.click();await pause();check(retries===1,'protected error retry did not refresh plan');check(!fixture.textContent?.includes('PRIVATE FAILED CHILD'),'protected failed child leaked');
  }],
  ['a cached access grant opens immediately at19s but a remount after21s must wait for the server',async()=>{
   const identity='browser-cache-boundary',room='cache-room',key=accessGateKey(identity,true,room,false);forgetAccessYes(key);rememberAccessYes(key);
@@ -170,7 +170,7 @@ const tests:[string,()=>Promise<void>][]=[
   try{
    render(gate());await pause();check(fixture.textContent?.includes('PRIVATE CACHE CHILD'),'fresh yes did not open');await pause(19000);
    render(gate());await pause();check(fixture.textContent?.includes('PRIVATE CACHE CHILD'),'19s grant expired too soon');await pause(2100);
-   render(gate());await pause();check(!fixture.textContent?.includes('PRIVATE CACHE CHILD'),'expired grant opened without server verification');check(fixture.textContent?.includes('Проверяем доступ'),'expired grant did not ask again');
+   render(gate());await pause();check(!fixture.textContent?.includes('PRIVATE CACHE CHILD'),'expired grant opened without server verification');check(fixture.textContent?.includes('Загружаем'),'expired grant did not ask again');
   }finally{forgetAccessYes(key);}
  }],
 ];

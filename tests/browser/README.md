@@ -1,5 +1,13 @@
 # Browser regression checks
 
+## Conversation picker and neutral loading 30 November
+
+With the ordinary local Vite server, open `/tests/browser/ui-loading-picker.html`. The fixture uses real components and 100 fictional conversation titles, no auth/API. Require **All 16 picker browser regressions PASS** and **All 6 loading browser regressions PASS** from their separate buttons. Picker tests cover scrollbar-like focus followed by Escape/Tab, nested wheel in pixel/line/page units and at boundaries, outside pointer, last choice, forms and main scrolling. Also press the native scrollbar arrow and wheel over the long list; DOM-synthetic events alone cannot establish native scrollbar behavior. Loading tests exercise three themes, error→retry, busy retry, a real eight-second slow state, and slow→retry→quiet waiting→slow with unchanged props and a double click. Narrow desktop viewports are not physical touch acceptance.
+
+The automated `node scripts/check-ui-loading-picker-browser.mjs` uses an isolated browser and only localhost fixtures. Set STAYSEE_PLAYWRIGHT_MODULE and STAYSEE_BROWSER_PATH if Playwright/Edge are not on the standard lookup path; STAYSEE_UI_FIXTURE_URL defaults to http://localhost:5186. It runs both suites at1280/390px, native scrollbar/wheel where available, then all25 recovery cases. External Google Fonts requests inherited from application CSS are deliberately blocked; every other non-fixture request fails the run. Screenshots go to output/ui-loading-picker. A browser with overlay scrollbars explicitly reports that native arrows are unavailable rather than claiming that check passed.
+
+The recovery fixture below now mounts ThemeProvider for isolated gates and expects neutral loading copy; private-content, expiry, callback/retry and timing assertions are unchanged.
+
 ## Conversation order and locked routes (21.11)
 
 `conversation-order.html` mounts the real ConversationListScreen with a controlled external RPC boundary. Click «Запустить регрессии» and wait for the explicit `All browser regressions PASS` (13 lines); an intermediate screen is not a pass. Covers measured44px targets, focus after DOM reorder, adjacent moves/edges, repeated moves, no optimistic network-failure success, rapid clicks, remount, stale entitlement-generation/unmounted completion, server expiry and plan refresh, revoked previews on failed reload, honest conflict failures, retry and free actions/locks. The driver is not evidence of a real database connection.
