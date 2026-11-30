@@ -43,6 +43,12 @@ services:
 
   auth:
     container_name: staysee-selfhost-auth
+    # As the gateway's: the usual 1024 open files ran out with hundreds of messages at once (load test of 01.12.2026,
+    # "Too many open files" and error 503).
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     image: public.ecr.aws/supabase/gotrue:v2.197.0
     restart: unless-stopped
     # The system journal: it stays when a service is made anew and is kept 90 days (29.11.2026).
@@ -72,6 +78,11 @@ services:
       # web server in front writes this header itself (only the visitor's real address), so it cannot be made up.
       GOTRUE_RATE_LIMIT_HEADER: X-Forwarded-For
       GOTRUE_PASSWORD_MIN_LENGTH: "8"
+
+      # Connections to the database are kept (01.12.2026). Unset, the service keeps none and opens a new one for nearly
+      # every question: about 40 ms of the database's processor for each, and only some 26 sign-in checks a second.
+      GOTRUE_DB_MAX_POOL_SIZE: "20"
+      GOTRUE_DB_MAX_IDLE_POOL_SIZE: "20"
 
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_AUD: authenticated
@@ -108,6 +119,12 @@ services:
 
   rest:
     container_name: staysee-selfhost-rest
+    # As the gateway's: the usual 1024 open files ran out with hundreds of messages at once (load test of 01.12.2026,
+    # "Too many open files" and error 503).
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     image: public.ecr.aws/supabase/postgrest:v14.18
     restart: unless-stopped
     # The system journal: it stays when a service is made anew and is kept 90 days (29.11.2026).
@@ -137,6 +154,12 @@ services:
 
   functions:
     container_name: staysee-selfhost-functions
+    # As the gateway's: the usual 1024 open files ran out with hundreds of messages at once (load test of 01.12.2026,
+    # "Too many open files" and error 503).
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     image: public.ecr.aws/supabase/edge-runtime:v1.77.9
     # The runtime itself keeps every function worker under 256 MB (same as the cloud).
     mem_limit: ${FUNCTIONS_MEMORY_LIMIT:-1g}
@@ -181,6 +204,12 @@ services:
 
   kong:
     container_name: staysee-selfhost-kong
+    # Many messages may wait in the reply queue at once, and each holds connections through the gateway; with the
+    # container's usual 1024 open files the gateway ran out of them in the load test of 01.12.2026.
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     image: kong/kong:3.9.3
     restart: unless-stopped
     # The system journal: it stays when a service is made anew and is kept 90 days (29.11.2026).
@@ -208,6 +237,8 @@ services:
       KONG_NGINX_WORKER_PROCESSES: ${KONG_WORKERS:-2}
       KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
       KONG_NGINX_PROXY_PROXY_BUFFERS: 64 160k
+      KONG_NGINX_EVENTS_WORKER_CONNECTIONS: "16384"
+      KONG_NGINX_MAIN_WORKER_RLIMIT_NOFILE: "32768"
       KONG_PROXY_ACCESS_LOG: /dev/stdout combined
       SUPABASE_ANON_KEY: ${ANON_KEY}
       SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
