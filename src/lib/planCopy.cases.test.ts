@@ -4,7 +4,8 @@
  */
 
 import { PLANS } from './plans.ts';
-import { betaDiscount, subscriptionConsent, SUBSCRIPTION_NOTE, LOCKED_LABEL, PACK_TITLE, PAYWALL_GO, PAYWALL_LATER, PAYMENT_STATUS_LINE, packPriceLine, packRows, priceLine, planRows, BETA_NOTE, VOICE_PACK_TITLE, voicePackPriceLine, voicePackRows } from './planCopy.ts';
+import { betaDiscount, subscriptionConsent, SUBSCRIPTION_NOTE, LOCKED_LABEL, PACK_TITLE, PAYWALL_GO, PAYWALL_LATER, PAYMENT_STATUS_LINE, packPriceLine, packRows, priceLine, BETA_NOTE, VOICE_PACK_TITLE, voicePackPriceLine, voicePackRows } from './planCopy.ts';
+import { planCard } from '../../supabase/functions/_shared/planCards.ts';
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -16,40 +17,44 @@ assert(PAYWALL_GO === 'Перейти к оплате', PAYWALL_GO);
 assert(PAYWALL_LATER === 'Позже', PAYWALL_LATER);
 
 assert(priceLine(PLANS.free) === '0 ₽', priceLine(PLANS.free));
-assert(priceLine(PLANS.basic) === '2 490 ₽ за 30 дней', priceLine(PLANS.basic));
-assert(priceLine(PLANS.premium).replace(/\s/g, ' ') === '4 900 ₽ за 30 дней', priceLine(PLANS.premium));
+assert(priceLine(PLANS.basic).replace(/\s/g, ' ') === '2 490 ₽ / 30 дней', priceLine(PLANS.basic));
+assert(priceLine(PLANS.premium).replace(/\s/g, ' ') === '4 900 ₽ / 30 дней', priceLine(PLANS.premium));
 // The beta discount (owner, 30.11.2026).
 const deal = (id: 'basic' | 'premium') => JSON.stringify(betaDiscount(PLANS[id])).replace(/\u00a0/g, ' ');
 assert(betaDiscount(PLANS.free) === null, 'no discount on the free plan');
 assert(deal('basic') === JSON.stringify({ badge: '−30% на время беты', oldPrice: '3 550 ₽', after: 'После беты: 3 550 ₽' }), deal('basic'));
 assert(deal('premium') === JSON.stringify({ badge: '−30% на время беты', oldPrice: '6 990 ₽', after: 'После беты: 6 990 ₽' }), deal('premium'));
 
-const text = (id: 'free' | 'basic' | 'premium') => planRows(PLANS[id]).map((row) => `${row.included ? '+' : '-'} ${row.text}`);
-
-// free: what it has is listed first, what it does not have is shown as locked, not hidden
-const free = text('free');
-assert(free[0] === '+ 30 сообщений, новые через 3 месяца после последнего', free[0]);
-assert(free.includes('+ 1 беседа'), 'free: one conversation');
-for (const locked of ['Сквозная память', 'Динамика бесед', 'Прикрепление файлов', 'Голосовой ввод']) {
-  assert(free.includes(`- ${locked}`), `free: ${locked} is shown as locked`);
+// The cards (the owner's texts of 30.11.2026); the plans are named as the cards everywhere.
+assert([PLANS.free.label, PLANS.basic.label, PLANS.premium.label].join() === 'Знакомство,Стэйси тебя помнит,Стэйси тебя знает', 'the names of the plans');
+const spaced = (list: string[]) => list.map((line) => line.replace(/\u00a0/g, ' '));
+const free = planCard('free');
+const basic = planCard('basic');
+const premium = planCard('premium');
+assert([free, basic, premium].map((card) => card.title).join() === 'Знакомство,Стэйси тебя помнит,Стэйси тебя знает', 'the names of the cards');
+assert([free, basic, premium].map((card) => card.value).join() === 'Для знакомства,Для поддержки,Для глубокого участия', 'what each is for');
+assert(spaced(free.features).join() === 'Память текущей беседы,30 сообщений,1 беседа', free.features.join());
+assert(free.excluded.join() === 'Память между беседами,Итоги недели и месяца,Изображения и документы,Диктовка и прослушивание,Приоритетный доступ', free.excluded.join());
+assert(free.button === 'Попробовать Стэйси' && free.volume.length === 0, 'free: the button, no volume');
+assert(free.footnote === 'Если покупок ещё не было, следующие 30 сообщений становятся доступны через 3 месяца после последнего сообщения.', String(free.footnote));
+assert(planCard('free', { freeRenewable: false }).footnote === null, 'no promise to a person who has bought something');
+assert(spaced(basic.volume).join() === '300 сообщений,3 беседы,30 изображений,10 документов,100 минут диктовки', basic.volume.join());
+assert(basic.excluded.join() === 'Итоги месяца,Прослушивание ответов', basic.excluded.join());
+assert(basic.button === 'Выбрать тариф' && premium.button === 'Выбрать Премиум', 'the buttons');
+assert(basic.features[0] === 'Больше памяти внутри беседы' && basic.features[basic.features.length - 1] === 'Приоритетный доступ при высокой нагрузке', basic.features.join());
+assert(spaced(premium.volume).join() === '700 сообщений,6 бесед,70 изображений,30 документов,240 минут на диктовку и прослушивание вместе', premium.volume.join());
+assert(premium.excluded.length === 0, 'premium has everything');
+for (const line of ['Максимум памяти внутри беседы', 'Помнит больше деталей продолжительного разговора', 'Итоги месяца: важные изменения и повторяющиеся темы', 'Можно слушать ответы Стэйси']) {
+  assert(premium.features.includes(line), `premium: ${line}`);
 }
-
-const basic = text('basic');
-assert(basic[0] === '+ 300 сообщений на 30 дней', basic[0]);
-assert(basic.includes('+ 3 беседы'), 'basic: three conversations');
-for (const has of ['Сквозная память', 'Динамика бесед', 'Прикрепление файлов', 'Голосовой ввод: 60 минут распознавания в месяц']) {
-  assert(basic.includes(`+ ${has}`), `basic: ${has}`);
-}
-
-const premium = text('premium');
-assert(premium[0] === '+ 700 сообщений на 30 дней', premium[0]);
-assert(premium.includes('+ 6 бесед'), 'premium: six conversations');
-// The month summary is the premium plan's; the other cards show it closed.
-assert(premium.includes('+ Итоги месяца') && basic.includes('- Итоги месяца') && free.includes('- Итоги месяца'), 'the month summary row');
-// The minutes of voice are named; listening belongs to premium.
-assert(premium.includes('+ Голосовой ввод и «Слушать»: 120 минут в месяц'), 'premium voice and listening');
-// No message length on the cards (owner, 30.11.2026).
-assert(![...free, ...text('basic'), ...text('premium')].some((row) => /знаков/.test(row)), 'no message length');
+// Only what is true: the minutes are one pool, a remembered fact can be looked at, removed or switched off (not edited),
+// and a paid plan is a subscription.
+const everything = [free, basic, premium].flatMap((card) => [...card.features, ...card.volume, ...card.excluded, card.footnote ?? '']).join(' ');
+assert(!/минут[а-я]* прослушивания|изменить|Разовая оплата|списаний нет|знаков/.test(everything), everything);
+assert(basic.footnote === SUBSCRIPTION_NOTE && premium.footnote === SUBSCRIPTION_NOTE, 'the subscription is said under both paid plans');
+// What a card says it has or lacks follows the plan.
+assert(!PLANS.basic.features.monthSummary && basic.excluded.includes('Итоги месяца') && PLANS.premium.features.monthSummary, 'the month summary is premium only');
+assert(!PLANS.free.features.crossMemory && !free.features.some((line) => /между беседами/.test(line)), 'free promises no memory between conversations');
 
 assert(/Оплата скоро/.test(PAYMENT_STATUS_LINE), PAYMENT_STATUS_LINE);
 
@@ -59,17 +64,17 @@ assert(packPriceLine() === '990 ₽ за 100 сообщений', packPriceLine(
 const pack = packRows();
 assert(pack.includes('Тратятся после сообщений вашего тарифа'), 'pack: spent after the plan');
 assert(pack.includes('Действуют 12 месяцев'), 'pack: twelve months');
-assert(pack.includes('Подходят к любому тарифу, и к бесплатному'), 'pack: any plan');
+assert(pack.includes('Подходят к любому тарифу, и к тарифу «Знакомство»'), 'pack: any plan');
 assert(![PACK_TITLE, packPriceLine(), ...pack].some((line) => /\$|потол|себестоим/i.test(line)), 'pack: nothing about the hidden money');
 
 assert(VOICE_PACK_TITLE === 'Докупить минуты голоса' && voicePackPriceLine() === '390 ₽ за 60 минут', voicePackPriceLine());
-assert(voicePackRows().join() === 'Тратятся после минут вашего тарифа,Действуют 12 месяцев,Для тарифов с голосовым вводом', voicePackRows().join());
+assert(voicePackRows().join() === 'Тратятся после минут вашего тарифа,Действуют 12 месяцев,Для тарифов с голосовым вводом,На тарифе «Стэйси тебя знает» тратятся и на диктовку, и на прослушивание ответов', voicePackRows().join());
 assert(/бета-тестирование/.test(BETA_NOTE) && /уже оплаченный период/.test(BETA_NOTE), BETA_NOTE);
 
 // A paid plan is a subscription (owner, 30.11.2026).
 assert(SUBSCRIPTION_NOTE === 'Подписка: списание каждые 30 дней, отключить можно в любой момент.', SUBSCRIPTION_NOTE);
 const consent = subscriptionConsent(PLANS.basic).replace(/\u00a0/g, ' ');
-assert(consent === 'Даю согласие на автоматические списания: 2 490 ₽ каждые 30 дней за тариф «Базовый» с банковской карты, которой плачу сейчас, пока не отключу подписку. Принимаю условия оферты.', consent);
+assert(consent === 'Даю согласие на автоматические списания: 2 490 ₽ каждые 30 дней за тариф «Стэйси тебя помнит» с банковской карты, которой плачу сейчас, пока не отключу подписку. Принимаю условия оферты.', consent);
 let freeRefused = false;
 try { subscriptionConsent(PLANS.free); } catch { freeRefused = true; }
 assert(freeRefused, 'nothing to subscribe to on the free plan');

@@ -20,7 +20,7 @@ export const ROOM_COPY = {
   // The free plan only: the memory is not shown there, so it can still be wiped unseen, apart from the account.
   deleteDataTitle: 'Удалить данные аккаунта',
   deleteDataHint:
-    'Беседы, записки и вся память, в том числе та, которую вы не видите на бесплатном тарифе, исчезнут навсегда. Сам аккаунт, тариф и счётчик сообщений останутся. Но вы можете скачать все беседы.',
+    'Беседы, записки и вся память, в том числе та, которую вы не видите на тарифе «Знакомство», исчезнут навсегда. Сам аккаунт, тариф и счётчик сообщений останутся. Но вы можете скачать все беседы.',
   deleteDataButton: 'Удалить данные',
   deleteDataDone: 'Данные удалены. Аккаунт остался, можно начать новую беседу.',
   // What the person is told when they press the button, before the final "yes": what goes and what stays.

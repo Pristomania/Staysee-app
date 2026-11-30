@@ -103,7 +103,7 @@ test("checkout is always test-only, signed for POST with a complete receipt and 
   assert.deepEqual(receipt, {
     sno: "usn_income",
     items: [{
-      name: "StaySee AI: Базовый, 30 дней",
+      name: "StaySee AI: Стэйси тебя помнит, 30 дней",
       quantity: 1,
       sum: 2490,
       payment_method: "full_prepayment",

@@ -1,4 +1,4 @@
-import { planFor } from './plans';
+import { PLANS, planFor } from './plans';
 
 /**
  * How many conversations a person may have at the same time: the number of their plan (src/lib/plans.ts: one on the
@@ -41,10 +41,10 @@ export function roomLimitNotice(tier: unknown, maxRooms?: number): string {
   }
   const count = ROOMS_IN_WORDS[plan.maxConversations] ?? `${plan.maxConversations} бесед`;
   if (plan.id === 'free') {
-    return `На бесплатном тарифе доступна ${count}. ${open} Больше бесед открывается с тарифом.`;
+    return `На тарифе «${plan.label}» доступна ${count}. ${open} Больше бесед открывается с платным тарифом.`;
   }
   if (plan.id === 'basic') {
-    return `На тарифе «${plan.label}» доступно ${count}. ${open} Шесть бесед открывается с тарифом «Премиум».`;
+    return `На тарифе «${plan.label}» доступно ${count}. ${open} Шесть бесед открывается с тарифом «${PLANS.premium.label}».`;
   }
   return `На тарифе «${plan.label}» доступно ${count}. ${open}`;
 }

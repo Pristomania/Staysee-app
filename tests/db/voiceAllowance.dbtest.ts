@@ -4,6 +4,7 @@ import { after, before, describe, it } from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { adminClient, createUser, deleteUser, must } from "./helpers.ts";
+import { PLANS } from "../../supabase/functions/_shared/plans.ts";
 
 // Migration 115: the minutes of voice (dictation and «Слушать» together) of a plan, counted from the seconds of audio
 // written with the costs, in the period of the plan; the quiet ceiling of money stops the voice too.
@@ -18,6 +19,8 @@ interface Allowance {
 }
 
 const DAY = 24 * 60 * 60 * 1000;
+
+const BASIC = PLANS.basic.voiceMinutes * 60;
 
 describe("voice allowance on the real database", () => {
   let admin: SupabaseClient;
@@ -59,11 +62,11 @@ describe("voice allowance on the real database", () => {
     return await must(admin.rpc("voice_allowance", { p_user_id: userId }), "voice_allowance") as Allowance;
   }
 
-  it("gives the basic plan 60 minutes and the premium one 120", async () => {
+  it("gives each paid plan the minutes of the tariff constructor (migration 150)", async () => {
     await plan("basic");
-    assert.deepEqual(await allowance(), { tier: "basic", unlimited: false, allowed: true, reason: null, limit_seconds: 3600, used_seconds: 0, pack_seconds_left: 0 });
+    assert.deepEqual(await allowance(), { tier: "basic", unlimited: false, allowed: true, reason: null, limit_seconds: BASIC, used_seconds: 0, pack_seconds_left: 0 });
     await plan("premium");
-    assert.equal((await allowance()).limit_seconds, 7200);
+    assert.equal((await allowance()).limit_seconds, PLANS.premium.voiceMinutes * 60);
   });
 
   it("gives the free plan no voice", async () => {
@@ -75,11 +78,11 @@ describe("voice allowance on the real database", () => {
 
   it("counts the seconds of the period and stops when they are out", async () => {
     await plan("basic");
-    await spend(3590.5);
+    await spend(BASIC - 9.5);
     await spend(500, { ago: 3 * DAY });
     let result = await allowance();
     assert.equal(result.allowed, true);
-    assert.equal(result.used_seconds, 3590.5, "an earlier period is not counted");
+    assert.equal(result.used_seconds, BASIC - 9.5, "an earlier period is not counted");
     await spend(10);
     result = await allowance();
     assert.equal(result.allowed, false);
@@ -88,7 +91,7 @@ describe("voice allowance on the real database", () => {
 
   it("starts a month plan again after thirty days", async () => {
     await plan("basic", { period_started_at: new Date(Date.now() - 31 * DAY).toISOString() });
-    await spend(3600, { ago: 2 * DAY });
+    await spend(BASIC, { ago: 2 * DAY });
     const result = await allowance();
     assert.equal(result.used_seconds, 0);
     assert.equal(result.allowed, true);

@@ -9,8 +9,7 @@ import {
   messageCounter,
   renewalLine,
 } from "../src/lib/messageCounter.ts";
-import { planRows } from "../src/lib/planCopy.ts";
-import { PLANS } from "../src/lib/plans.ts";
+import { planCard } from "../supabase/functions/_shared/planCards.ts";
 const uid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const serverNow = "2026-11-20T12:00:00Z", end = "2026-11-20T12:00:30Z";
 function snapshot(overrides: Record<string, unknown> = {}) {
@@ -148,11 +147,11 @@ test("remaining initial trial survives a pack but no future free50 is promised",
     "Сообщения закончились. Беседа сохранена.",
   );
   assert.doesNotMatch(
-    planRows(PLANS.free, { freeRenewable: false })[0].text,
+    planCard("free", { freeRenewable: false }).features[1],
     /новые|50|через 3/,
   );
   assert.equal(
-    planRows(PLANS.free, { freeRenewable: null })[0].text,
+    planCard("free", { freeRenewable: null }).features[1],
     "Проверяем доступные сообщения",
   );
 });
