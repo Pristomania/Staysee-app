@@ -49,16 +49,16 @@ it('uses the actual feature flags and renewal limits instead of promising disabl
 
 it('the offer says what the owner decided on 30.11.2026', () => {
   const offer = loadLegalDocs().offer.replace(/ /g, ' ');
-  assert.match(offer, /\*\*Редакция:\*\* 1\.6/);
-  assert.match(offer, /\| Премиум \| 700 \| 30 дней с подтверждения оплаты \| 6 бесед;/);
+  assert.match(offer, /\*\*Редакция:\*\* 1\.7/);
+  assert.match(offer, /\| Стэйси тебя знает \| 700 \| 30 дней с подтверждения оплаты \| 6 бесед;/);
   // Owner, 30.11.2026: no prices and no daily limits in the offer; the prices change with ten days' notice.
   assert.doesNotMatch(offer, /₽|Стоимость \||За 24 часа|за сутки не более/);
   assert.match(offer, /изменять тарифы с уведомлением за 10 дней/);
   assert.match(offer, /«Итоги месяца» по беседе, не чаще раза в 30 дней/);
-  assert.match(offer, /голосовой ввод и озвучивание ответов «Слушать»: 120 минут в месяц на то и другое/);
+  assert.match(offer, /голосовой ввод и озвучивание ответов «Слушать»: 240 минут в месяц на то и другое/);
   assert.match(offer, /оформить его повторно нельзя/);
   assert.match(offer, /Чтобы перейти на тариф дешевле, нужно отключить подписку/);
-  assert.match(offer, /С тарифа «Базовый» можно перейти на тариф «Премиум»/);
+  assert.match(offer, /С тарифа «Стэйси тебя помнит» можно перейти на тариф «Стэйси тебя знает»/);
   assert.match(offer, /использовано не более 3 \(трёх\) диалоговых пар/);
   assert.match(offer, /Диалоговая пара[^.]*одно сообщение Пользователя и ответ Сервиса на него/);
   assert.match(offer, /при использовании более 3 диалоговых пар/);
@@ -67,7 +67,7 @@ it('the offer says what the owner decided on 30.11.2026', () => {
   assert.match(offer, /\*\*112\*\* или \*\*103\*\*/);
   assert.doesNotMatch(offer, /2000-122/);
   // The free plan keeps saying that it has no dynamics: the report after the free messages stays a surprise.
-  assert.match(offer, /\| Бесплатный \|[^\n]*динамика: недоступна/);
+  assert.match(offer, /\| Знакомство \|[^\n]*динамика: недоступна/);
 });
 
 it('the paid plans are a subscription with automatic charges, the packs are bought once (owner, 30.11.2026)', () => {
@@ -83,7 +83,7 @@ it('the paid plans are a subscription with automatic charges, the packs are boug
   assert.match(offer, /Новая цена подписки применяется к списаниям после окончания этого срока/);
   assert.match(offer, /Подписка на платный тариф оплачивается только банковской картой/);
   assert.match(offer, /в том числе при каждом автоматическом списании/);
-  assert.match(offer, /списания за «Базовый» прекращаются/);
+  assert.match(offer, /списания за тариф «Стэйси тебя помнит» прекращаются/);
   assert.match(offer, /При удалении учётной записи подписка отключается/);
   // The consent and the policy name the data of the payments and the subscription; the card itself never reaches us.
   for (const doc of [docs.consent, docs.privacy]) {
@@ -91,5 +91,5 @@ it('the paid plans are a subscription with automatic charges, the packs are boug
     assert.match(doc, /банковской карты Оператор не получает/);
   }
   assert.match(docs.consent, /\*\*Редакция:\*\* 1\.7/);
-  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.9/);
+  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.10/);
 });

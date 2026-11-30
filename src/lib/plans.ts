@@ -71,7 +71,7 @@ export interface Plan {
 export const PLANS: Record<PlanId, Plan> = {
   free: {
     id: "free",
-    label: "Бесплатный",
+    label: "Знакомство",
     priceRub: 0,
     priceAfterBetaRub: null,
     periodDays: null,
@@ -91,7 +91,7 @@ export const PLANS: Record<PlanId, Plan> = {
   },
   basic: {
     id: "basic",
-    label: "Базовый",
+    label: "Стэйси тебя помнит",
     priceRub: 2490,
     priceAfterBetaRub: 3550,
     periodDays: 30,
@@ -101,7 +101,7 @@ export const PLANS: Record<PlanId, Plan> = {
     maxTokensOutput: 1600,
     typedCharsLimit: 2_000,
     historyChars: 11_500,
-    voiceMinutes: 60,
+    voiceMinutes: 100,
     picturesPerPeriod: 30,
     filesPerPeriod: 10,
     features: { crossMemory: true, conversationDynamics: true, fileAttachments: true, monthSummary: false },
@@ -109,7 +109,7 @@ export const PLANS: Record<PlanId, Plan> = {
   },
   premium: {
     id: "premium",
-    label: "Премиум",
+    label: "Стэйси тебя знает",
     priceRub: 4900,
     priceAfterBetaRub: 6990,
     periodDays: 30,
@@ -119,7 +119,7 @@ export const PLANS: Record<PlanId, Plan> = {
     maxTokensOutput: 2000,
     typedCharsLimit: 2_000,
     historyChars: 13_500,
-    voiceMinutes: 120,
+    voiceMinutes: 240,
     picturesPerPeriod: 70,
     filesPerPeriod: 30,
     features: { crossMemory: true, conversationDynamics: true, fileAttachments: true, monthSummary: true },

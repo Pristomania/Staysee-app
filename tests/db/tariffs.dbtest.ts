@@ -70,10 +70,11 @@ describe("the tariffs on the real database", () => {
   it("spends the plan's minutes first, then the bought ones, and stops when both are out", async () => {
     await plan("basic");
     await rpc("grant_voice_pack", { p_user_id: userId, p_payment_ref: `db-${randomUUID()}`, p_seconds: VOICE_PACK.seconds });
-    assert.equal((await say(3500)).pack_seconds, 0);
+    const planSeconds = PLANS.basic.voiceMinutes * 60;
+    assert.equal((await say(planSeconds - 100)).pack_seconds, 0);
     assert.equal((await say(200)).pack_seconds, 100);
     let left = await voice();
-    assert.equal(left.used_seconds, 3600);
+    assert.equal(left.used_seconds, planSeconds);
     assert.equal(left.pack_seconds_left, 3500);
     assert.equal(left.allowed, true, "the plan is out, the pack goes on");
     await say(3500);

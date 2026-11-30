@@ -54,7 +54,7 @@ describe("what each plan includes", () => {
     assert.equal(PLANS.premium.features.monthSummary, true, "the month summary is the premium plan's (28.11.2026)");
     assert.equal(basic.voiceInput, "ai", "dictation recognised on Cloud.ru, within the minutes");
     assert.deepEqual([basic.priceRub, basic.periodDays, basic.messages], [2490, 30, 300]);
-    assert.deepEqual([basic.typedCharsLimit, basic.historyChars, basic.voiceMinutes, basic.picturesPerPeriod, basic.filesPerPeriod], [2000, 11500, 60, 30, 10]);
+    assert.deepEqual([basic.typedCharsLimit, basic.historyChars, basic.voiceMinutes, basic.picturesPerPeriod, basic.filesPerPeriod], [2000, 11500, 100, 30, 10]);
   });
 
   it("premium: six conversations, 2000-token replies, everything of basic and the good voice input with AI", () => {
@@ -64,7 +64,7 @@ describe("what each plan includes", () => {
     assert.deepEqual(premium.features, { ...PLANS.basic.features, monthSummary: true });
     assert.equal(premium.voiceInput, "ai");
     assert.deepEqual([premium.priceRub, premium.periodDays, premium.messages], [4900, 30, 700]);
-    assert.deepEqual([premium.typedCharsLimit, premium.historyChars, premium.voiceMinutes, premium.picturesPerPeriod, premium.filesPerPeriod], [2000, 13500, 120, 70, 30]);
+    assert.deepEqual([premium.typedCharsLimit, premium.historyChars, premium.voiceMinutes, premium.picturesPerPeriod, premium.filesPerPeriod], [2000, 13500, 240, 70, 30]);
   });
 
   it("a higher plan never gives less than a lower one", () => {
@@ -197,10 +197,12 @@ describe("the database and the site say the same", () => {
     }
   });
 
-  it("the voice minutes are those of migration 115, the bought voice that of 117", () => {
-    const limits = sql("_115_voice_usage.sql");
-    assert.match(limits, /CASE tier WHEN 'basic' THEN 3600 WHEN 'premium' THEN 7200 ELSE 0 END/);
-    assert.deepEqual([PLANS.basic.voiceMinutes * 60, PLANS.premium.voiceMinutes * 60], [3600, 7200]);
+  it("the voice minutes are those of migration 150, the bought voice that of 117", () => {
+    // Migration 115 made the column; migration 150 set the minutes of 30.11.2026.
+    const limits = sql("_150_voice_minutes.sql");
+    const seconds = /CASE tier WHEN 'basic' THEN (\d+) WHEN 'premium' THEN (\d+) ELSE 0 END/.exec(limits);
+    assert.deepEqual([Number(seconds?.[1]), Number(seconds?.[2])], [PLANS.basic.voiceMinutes * 60, PLANS.premium.voiceMinutes * 60]);
+    assert.deepEqual([PLANS.basic.voiceMinutes, PLANS.premium.voiceMinutes], [100, 240]);
     const text = sql("_117_tariffs_2026_11.sql");
     assert.equal(Number(/p_seconds integer DEFAULT (\d+)/.exec(text)?.[1]), server.VOICE_PACK.seconds);
     assert.equal(Number(/interval '(\d+) months'/.exec(text.slice(text.indexOf("grant_voice_pack")))?.[1]), server.VOICE_PACK.validMonths);
