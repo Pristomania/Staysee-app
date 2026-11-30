@@ -8,20 +8,22 @@ import {
 } from '../lib/profileSettings';
 
 const COPY = {
-  title: 'Сквозная память',
+  title: 'Использовать факты обо мне во всех беседах',
   on: 'Используется во всех беседах и включается в новых.',
   off: 'Выключена для всех бесед. В отдельном чате её можно включить.',
-  aria: 'Сквозная память для всех бесед',
+  aria: 'Использовать факты обо мне во всех беседах',
 } as const;
 
 export function CrossMemoryToggle({
   cardClass,
   embedded = false,
+  plain = false,
   onChanged,
 }: {
   cardClass: string;
   /** Inline row without card chrome — for Memory screen header area */
   embedded?: boolean;
+  plain?: boolean;
   onChanged?: () => void;
 }) {
   const { profile, refreshProfile } = useAuth();
@@ -91,12 +93,12 @@ export function CrossMemoryToggle({
   }
 
   return (
-    <div className={`${cardClass} px-4 py-3.5`}>
+    <div className={plain ? "py-3" : `${cardClass} px-4 py-3.5`}>
       <div className="flex items-start justify-between gap-4">
-        <Link2
+        {!plain && <Link2
           className={`w-4 h-4 ${theme.textSecondary} shrink-0 mt-0.5 opacity-75`}
           strokeWidth={1.5}
-        />
+        />}
         <div className="min-w-0 flex-1">
           <p className={`${theme.textPrimary} text-sm font-light`}>{COPY.title}</p>
           <p className={`${theme.textMuted} text-xs font-light mt-1 leading-relaxed opacity-90`}>

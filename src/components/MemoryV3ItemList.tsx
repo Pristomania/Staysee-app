@@ -21,6 +21,8 @@ export function MemoryV3ItemList({
   cardBase,
   onDelete,
   readOnly = false,
+  plain = false,
+  grouped = true,
   emptyMessage,
   topicLabels,
 }: {
@@ -29,6 +31,8 @@ export function MemoryV3ItemList({
   cardBase: string;
   onDelete?: (item: MemoryV3ViewerItem) => void;
   readOnly?: boolean;
+  plain?: boolean;
+  grouped?: boolean;
   emptyMessage: string;
   topicLabels: Record<string, string>;
 }) {
@@ -37,13 +41,13 @@ export function MemoryV3ItemList({
 
   if (items.length === 0) {
     return (
-      <div className={`${cardBase} px-4 py-3.5`}>
+      <div className={plain ? "py-3" : `${cardBase} px-4 py-3.5`}>
         <p className={`${theme.textMuted} text-sm font-light leading-relaxed`}>{emptyMessage}</p>
       </div>
     );
   }
 
-  const groups = [
+  const groups = !grouped ? [{ key: 'all', label: '', groupItems: items }] : [
     ...Object.keys(topicLabels).map((topic) => ({
       key: topic,
       label: topicLabels[topic],
@@ -59,23 +63,23 @@ export function MemoryV3ItemList({
   ].filter((group) => group.groupItems.length > 0);
 
   return (
-    <div className="space-y-3">
+    <div className={plain ? "space-y-6" : "space-y-3"}>
       {groups.map(({ key, label, groupItems }) => {
         const isExpanded = expandedGroups.has(key);
         const visibleItems = isExpanded ? groupItems : groupItems.slice(0, VISIBLE_PER_GROUP);
         const hiddenCount = groupItems.length - visibleItems.length;
         return (
           <div key={key} className="space-y-1.5">
-            <p className={`${theme.textMuted} text-[11px] font-light px-1 opacity-80`}>
+            {grouped && <p className={plain ? `${theme.textPrimary} text-sm font-medium` : `${theme.textMuted} text-[11px] font-light px-1 opacity-80`}>
               {label}
-            </p>
-            <ul className="space-y-1.5">
+            </p>}
+            <ul className={plain ? "" : "space-y-1.5"}>
               {visibleItems.map((item) => {
                 const isSensitive = item.sensitivity === 'sensitive';
                 const isRevealed = revealed.has(item.memoryKey);
                 const timing = formatMemoryRecordedOrUpdated(item);
                 return (
-                  <li key={item.memoryKey} className={`${cardBase} px-4 py-3 flex items-center justify-between gap-2`}>
+                  <li key={item.memoryKey} className={`${plain ? `border-b last:border-b-0 ${theme.border} py-3` : `${cardBase} px-4 py-3`} flex items-center justify-between gap-2`}>
                     <div className="flex-1 min-w-0">
                       {isSensitive && !isRevealed ? (
                         <button

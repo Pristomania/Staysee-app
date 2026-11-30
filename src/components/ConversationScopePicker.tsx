@@ -11,6 +11,7 @@ interface ConversationScopePickerProps {
   emptyLabel?: string;
   /** Те же классы, что у карточек на экране (Memory и т.д.). */
   cardClass?: string;
+  plain?: boolean;
 }
 
 export function ConversationScopePicker({
@@ -19,6 +20,7 @@ export function ConversationScopePicker({
   onSelect,
   emptyLabel = 'Нет активных бесед',
   cardClass,
+  plain = false,
 }: ConversationScopePickerProps) {
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
@@ -35,6 +37,16 @@ export function ConversationScopePicker({
     );
   }
 
+  if (plain) return (
+    <label className={`flex items-center gap-2 rounded-lg border px-3 py-1 ${theme.border} ${theme.surface}`}>
+      <span className={`${theme.textSecondary} text-xs`}>Беседа:</span>
+      <select value={selectedId ?? ''} onChange={(event) => onSelect(event.target.value)}
+        className={`min-w-0 flex-1 py-2 pr-6 text-sm outline-offset-4 ${theme.surface} ${theme.textPrimary}`}>
+        {options.map((option) => <option key={option.id} value={option.id}>{option.title?.trim() || 'Без названия'}</option>)}
+      </select>
+    </label>
+  );
+
   return (
     <div className="relative">
       <button
@@ -50,7 +62,7 @@ export function ConversationScopePicker({
         />
         <div className="flex-1 min-w-0">
           <p className={`${theme.textMuted} text-[11px] font-light tracking-wide opacity-90`}>
-            Беседа
+            Выбери беседу
           </p>
           <p className={`${theme.textPrimary} text-sm font-light truncate mt-0.5`}>
             {selectedTitle}
