@@ -28,9 +28,20 @@ export async function beginTurn(client: RpcClient, userId: string, requestId: st
   return "untracked";
 }
 
-/** The one query asked here; naming the whole client type makes the type check endless. */
+/** The only shape of query asked here; naming the whole client type makes the type check endless. */
 interface ReadQuery {
   select(columns: string): { eq(column: string, value: string): { eq(column: string, value: string): PromiseLike<{ data: unknown; error: unknown }> } };
+}
+
+/** True when «стоп» was pressed while the message waited in the queue: it is not answered then. */
+export async function turnWasCancelled(client: { from(table: string): unknown }, userId: string, requestId: string): Promise<boolean> {
+  try {
+    const turns = client.from("chat_turns") as ReadQuery;
+    const { data, error } = await turns.select("state").eq("user_id", userId).eq("request_id", requestId);
+    return !error && Array.isArray(data) && (data[0] as { state?: string } | undefined)?.state === "cancelled";
+  } catch {
+    return false;
+  }
 }
 
 /** The saved pair of a turn that was answered; null when it is not there. */

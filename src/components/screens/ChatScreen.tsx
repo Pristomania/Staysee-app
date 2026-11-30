@@ -14,7 +14,7 @@ import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../lib/supabase';
 import { getImagesCapability, isAiRequestAborted, isAiSendSuccess, reportSpendLimit, cancelAiTurn, sendAiMessage } from '../../lib/ai/client';
-import { resolveTurnId, waitForSavedTurn, type PendingTurn } from '../../lib/chatTurn';
+import { QUEUE_NOTICE, resolveTurnId, standingOfTurn, waitForSavedTurn, watchQueue, type PendingTurn } from '../../lib/chatTurn';
 import { buildClientTimeGap } from '../../lib/timeGap';
 import { Send, Square, X, Brain, Feather, Activity, Search, ChevronUp, ChevronDown, Shield, Mic, Plus, Lock, Image as ImageIcon } from 'lucide-react';
 import { formatMessageTime } from '../../lib/formatMessageTime';
@@ -32,6 +32,7 @@ import {
   fetchMessagesBefore,
   fetchRecentMessages,
   fetchTurnMessages,
+  fetchWaitingTurn,
   insertChatMessage,
 } from '../../lib/chatMessages';
 import { contextBodyTextClass, LAYOUT_CONTAINER_CLASS } from '../layout';
@@ -267,6 +268,8 @@ export function ChatScreen() {
   const pendingKindRef = useRef(inputKind);
   /** Stable turn id for submit + retry until success or Stop. */
   const pendingTurnRef = useRef<PendingTurn | null>(null);
+  /** The sent message waits for its turn on the server. */
+  const [queued, setQueued] = useState(false);
   // Pictures: who may attach them, what is attached, what is on its way (to give back if sending is stopped).
   // Whether the server lets this person attach pictures (asked once per visit); until it answers, no button.
   const [imagesEnabled, setImagesEnabled] = useState(false);
@@ -594,6 +597,56 @@ export function ChatScreen() {
   useEffect(() => {
     chatScrollInitRef.current = null;
   }, [currentConversation?.id]);
+
+  // A message sent before the screen or the app was closed may still be waiting: the server goes on by itself.
+  useEffect(() => {
+    const convId = currentConversation?.id;
+    if (currentScreen !== 'chat' || !convId || !user) return;
+    let live = true;
+    let holding = false;
+    const release = () => {
+      if (!holding) return;
+      holding = false;
+      pendingTurnRef.current = null;
+      sendLockRef.current = false;
+      setQueued(false);
+      setSending(false);
+    };
+    void (async () => {
+      const waiting = await fetchWaitingTurn(convId);
+      if (!live || !waiting || sendLockRef.current) return;
+      const epoch = ++generationEpochRef.current;
+      const stillWanted = () => live && epoch === generationEpochRef.current;
+      holding = true;
+      sendLockRef.current = true;
+      pendingTurnRef.current = { turnId: waiting.requestId, content: '' };
+      setQueued(waiting.queued);
+      setSending(true);
+      const saved = await waitForSavedTurn(() => fetchTurnMessages(convId, waiting.requestId), {
+        stillWanted,
+        pending: standingOfTurn(() => fetchWaitingTurn(convId), waiting.requestId),
+        onQueued: (value) => { if (stillWanted()) setQueued(value); },
+      });
+      if (!stillWanted()) {
+        // «стоп» has released the screen itself.
+        holding = false;
+        return;
+      }
+      if (saved) {
+        const rows = saved.user ? [saved.user, saved.ai] : [saved.ai];
+        patchMessages((prev) => dedupeMessages([...prev.filter((m) => m.id !== 'greeting'), ...rows]));
+        scrollFollowRef.current = true;
+        void refreshPlan();
+      }
+      release();
+    })();
+    return () => {
+      live = false;
+      release();
+    };
+    // Looked at once for each conversation that is opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentScreen, currentConversation?.id, user?.id]);
 
   // Snap to bottom before paint when opening a conversation (no animated jump).
   useLayoutEffect(() => {
@@ -924,7 +977,9 @@ export function ChatScreen() {
         aiText = prepareAiDisplayText(persistedTurn.ai.content);
       } else {
         const timeGap = buildClientTimeGap(roomMessages);
+        const showQueued = (value: boolean) => { if (epoch === generationEpochRef.current) setQueued(value); };
 
+        const stopWatching = watchQueue({ pending: standingOfTurn(() => fetchWaitingTurn(convId), turnId), onQueued: showQueued });
         const aiResult = await sendAiMessage({
           message: content,
           conversationId: convId,
@@ -934,7 +989,7 @@ export function ChatScreen() {
           images: sentImages.map((image) => ({ mime: image.mime, data: image.data })),
           inputKind: sentKind,
           signal: abortController.signal,
-        });
+        }).finally(stopWatching);
 
         // Whatever the result (an answer, "the messages are used up", a failure), the counter is read again.
         void refreshPlan();
@@ -943,10 +998,13 @@ export function ChatScreen() {
 
         if (!isAiSendSuccess(aiResult)) {
           // The server keeps the reply even when it did not reach the app (migration 127): it is looked for first,
-          // for longer when the connection is what failed.
+          // for longer when the connection is what failed, and for as long as the server still works on the message.
           const lost = aiResult.status === 'network_error' || aiResult.status === 'http_error' || aiResult.status === 'empty_response';
           const saved = aiResult.status === 'limit_error' || aiResult.status === 'images_error' ? null
-            : await waitForSavedTurn(() => fetchTurnMessages(convId, turnId), { attempts: lost ? 5 : 1, stillWanted: () => epoch === generationEpochRef.current });
+            : await waitForSavedTurn(() => fetchTurnMessages(convId, turnId), {
+              attempts: lost ? 5 : 1, stillWanted: () => epoch === generationEpochRef.current,
+              pending: standingOfTurn(() => fetchWaitingTurn(convId), turnId), onQueued: showQueued,
+            });
           if (epoch !== generationEpochRef.current) return;
           if (!saved) {
             // A refusal because the messages are spent says the day they come back (the server's own text is the fallback).
@@ -1081,6 +1139,7 @@ export function ChatScreen() {
     } finally {
       lease?.signal.removeEventListener('abort',revoke);
       if (epoch === generationEpochRef.current) {
+        setQueued(false);
         setSending(false);
         sendLockRef.current = false;
         abortControllerRef.current = null;
@@ -1607,6 +1666,11 @@ ${built.message}` : built.message));
             <div className="pt-1">
               <TypingIndicator />
             </div>
+          )}
+          {isWaiting && queued && (
+            <p className={`text-xs font-light px-1 leading-relaxed ${theme.textSecondary}`} role="status">
+              {QUEUE_NOTICE}
+            </p>
           )}
 
           {/* The free messages are out: what Stacy has understood arrives here (migration 125). */}

@@ -20,7 +20,7 @@ import { askAgainWhenBusy, type ReplyPlace, replyPriority, resolveReplyPlaces, w
 import { noteQueueWaitSafely, noteReplyMessageSafely } from "../_shared/loadAlert.ts";
 import { startTrialReportIfDue } from "../_shared/trialStart.ts";
 import { giveBackTurn, type TakenTurn } from "../_shared/giveBackTurn.ts";
-import { beginTurn, readSavedReply, turnKey } from "../_shared/chatTurns.ts";
+import { beginTurn, readSavedReply, turnKey, turnWasCancelled } from "../_shared/chatTurns.ts";
 import { prepareAiDisplayText } from "../_shared/replyDisplayText.ts";
 import { fetchConversationCrossMemoryEnabled } from "../_shared/profilePrefs.ts";
 import {
@@ -961,8 +961,9 @@ Deno.serve(async (req: Request) => {
     const replyPlaces = resolveReplyPlaces(Deno.env.get("STAYSEE_REPLY_PLACES"));
     EdgeRuntime.waitUntil(noteReplyMessageSafely(makeServiceClient()));
     const queuedAt = Date.now();
-    const place = await waitForReplyPlace(makeServiceClient(), { userId, priority: replyPriority(userTier, unlimited), places: replyPlaces });
-    EdgeRuntime.waitUntil(noteQueueWaitSafely({ state: place.state, waitedMs: Date.now() - queuedAt, places: replyPlaces }));
+    const place = await waitForReplyPlace(makeServiceClient(), { userId, priority: replyPriority(userTier, unlimited), places: replyPlaces, requestId: openTurn?.requestId ?? null });
+    const waitedMs = Date.now() - queuedAt;
+    EdgeRuntime.waitUntil(noteQueueWaitSafely({ state: place.state, waitedMs, places: replyPlaces }));
     if (place.state === "busy") {
       console.warn(`[staysee-chat] reply queue full, tier=${userTier}`);
       return new Response(JSON.stringify({ content: CALM_ERRORS.queueFull }), {
@@ -971,6 +972,13 @@ Deno.serve(async (req: Request) => {
     }
     if (place.state === "taken") replyPlace = place;
     else if (place.state === "unavailable") console.error("[staysee-chat] reply queue unavailable");
+    // «стоп» pressed while the message waited: nothing has been taken yet, and nothing is asked of a model.
+    if (openTurn && waitedMs >= 2_000 && await turnWasCancelled(makeServiceClient(), userId, openTurn.requestId)) {
+      await failTurn();
+      return new Response(JSON.stringify({ content: "", cancelled: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // ── Photos and screenshots (imageAttachments.ts, imageDescriber.ts) ─────────────
     // Each picture is described once by a cheap vision model; the description lines are added to the message

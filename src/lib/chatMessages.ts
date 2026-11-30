@@ -72,6 +72,16 @@ export async function fetchTurnMessages(
   return { user, ai };
 }
 
+/** The message of this conversation the server still works on (migration 153); `undefined`: it could not be asked. */
+export async function fetchWaitingTurn(
+  conversationId: string,
+): Promise<{ requestId: string; queued: boolean } | null | undefined> {
+  const { data, error } = await supabase.rpc('my_waiting_turn', { p_conversation_id: conversationId });
+  if (error) return undefined;
+  const row = (Array.isArray(data) ? data[0] : null) as { request_id?: string; queued?: boolean } | null | undefined;
+  return row?.request_id ? { requestId: row.request_id, queued: row.queued === true } : null;
+}
+
 export interface InsertChatMessageOptions {
   userId?: string;
   clientMessageId?: string;
