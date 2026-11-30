@@ -131,7 +131,6 @@ import {
   isDuplicateRequest,
   makeRequestKey,
   checkRateLimit,
-  checkIpVelocity,
   reserveAiRequest,
   recordTokenUsage,
   estimateTokens,
@@ -142,6 +141,7 @@ import {
   type ProviderConfig,
 } from "../_shared/cost.ts";
 import { resolveVerifiedChatUser } from "../_shared/authUser.ts";
+import { checkSendingPace } from "../_shared/sendingPace.ts";
 import { mapQuotaDenyResponse } from "../_shared/quotaDenyResponse.ts";
 import { crossMemoryActive, isFeatureAvailable, messageCharsLimit, normalizeInputKind, planFor } from "../_shared/plans.ts";
 import { parseAndStripProtocolSignals } from "../_shared/protocolSignalParser.ts";
@@ -692,23 +692,6 @@ Deno.serve(async (req: Request) => {
     const providerKey: AiProvider = ACTIVE_PROVIDER;
     const config = PROVIDERS[providerKey];
 
-    // ── L7: IP velocity guard (spam / autoclicker) ─────────────────────────
-
-    const clientIp =
-      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      req.headers.get("x-real-ip") ??
-      "unknown";
-
-    // «стоп» follows its message at once; it asks nothing of a model and is limited in the database.
-    const ipCheck = isCancelTurn ? { allowed: true as const } : checkIpVelocity(clientIp);
-    if (!ipCheck.allowed) {
-      console.warn(`[staysee-chat] IP velocity blocked: ${clientIp} reason=${ipCheck.reason}`);
-      return new Response(
-        JSON.stringify({ content: CALM_ERRORS.rateLimit }),
-        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
     const authorizationHeader = req.headers.get("Authorization");
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -808,6 +791,17 @@ Deno.serve(async (req: Request) => {
       }
       const { data, error } = await makeServiceClient().rpc("cancel_chat_turn", { p_user_id: userId, p_request_id: key, p_conversation_id: conversationId });
       return error || typeof data !== "string" ? answer(503, "unavailable") : answer(200, data);
+    }
+
+    // ── L7: Pace of one account (spam / autoclicker) ────────────────────────
+    // Only a message counts: the questions above ask nothing of a model.
+
+    if (!checkSendingPace(userId).allowed) {
+      console.warn("[staysee-chat] sending too fast:", userId);
+      return new Response(
+        JSON.stringify({ content: CALM_ERRORS.tooFast }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     // ── L7: Duplicate prevention ────────────────────────────────────────────
