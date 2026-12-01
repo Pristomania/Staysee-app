@@ -1,6 +1,19 @@
 import {buildLiveCheckout,type LiveCheckoutConfig} from './robokassaLiveCheckout.ts';
 import {validLiveResultConfig} from './robokassaLiveResult.ts';
+import {resolveVerifiedChatUser} from './authUser.ts';
 export type BillingIdentity={id:string;email:string};
+/**
+ * The person behind a session. A sign-in service that does not answer (busy, restarting) is "unavailable": the error is thrown and the handler
+ * below answers 503; only a session the service itself refuses is "not signed in" (null → 401). Same rule as the chat (authUser.ts, 02.12.2026).
+ */
+export async function billingIdentity(authorization:string|null,
+ getUser:(token:string)=>Promise<{user:{id:string;email?:string|null}|null;error:unknown|null}>,sleep?:(ms:number)=>Promise<void>):Promise<BillingIdentity|null>{
+ let email='';
+ const verified=await resolveVerifiedChatUser({authorizationHeader:authorization,requestedUserId:undefined,sleep,
+  getUser:async token=>{const found=await getUser(token);email=found.user?.email??'';return {user:found.user?{id:found.user.id}:null,error:found.error};}});
+ if(!verified.ok){if(verified.status===503)throw Error('auth_unavailable');return null;}
+ return email?{id:verified.userId,email}:null;
+}
 export type BillingHttpDeps={config:LiveCheckoutConfig & {password2?:string;resultEnabled?:boolean};authenticate:(r:Request)=>Promise<BillingIdentity|null>;
  create:(userId:string,body:Record<string,unknown>,signal:AbortSignal)=>Promise<Record<string,unknown>>;
  manage:(request:Request,subscriptionId:string|null,signal:AbortSignal)=>Promise<unknown>;now?:()=>number};

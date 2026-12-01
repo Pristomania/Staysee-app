@@ -1,5 +1,5 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.107.0';
-import {createBillingHttp} from './robokassaBillingHttp.ts';
+import {billingIdentity,createBillingHttp} from './robokassaBillingHttp.ts';
 export function serveBillingHttp(route:'create'|'subscription'):void{
  const url=Deno.env.get('SUPABASE_URL')??'',key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'',anon=Deno.env.get('SUPABASE_ANON_KEY')??'';
  const config={enabled:Deno.env.get('ROBOKASSA_LIVE_CREATE_ENABLED')==='1'&&Deno.env.get('ROBOKASSA_MODE')==='live',
@@ -11,8 +11,7 @@ export function serveBillingHttp(route:'create'|'subscription'):void{
  const db=createClient(url,key,options);
  const safeError=(message:string)=>new Error(['live_creation_disabled','idempotency_conflict','monthly_order_pending','consent_mismatch','monthly_plan_not_purchasable','terms_not_effective','subscription_not_found','voice_pack_needs_plan','too_many_orders','renewal_not_resolved'].includes(message)?message:'billing_unavailable');
  Deno.serve(createBillingHttp({config,
-  authenticate:async req=>{const token=req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];if(!token)return null;
-   const {data,error}=await db.auth.getUser(token);return error||!data.user?.email?null:{id:data.user.id,email:data.user.email};},
+  authenticate:req=>billingIdentity(req.headers.get('authorization'),async token=>{const {data,error}=await db.auth.getUser(token);return {user:data?.user??null,error};}),
   create:async(userId,body,signal)=>{
    const {data,error}=await db.rpc('create_billing_checkout',{p_user_id:userId,p_product_id:body.productId,p_idempotency_key:body.idempotencyKey,
     p_merchant_login:config.merchantLogin,p_add_voice:body.addVoice,p_offer_hash:body.offerHash,p_recurring_text:body.recurringText,p_fiscal_text:body.fiscalText}).abortSignal(signal);

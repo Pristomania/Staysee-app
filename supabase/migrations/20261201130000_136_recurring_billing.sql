@@ -427,6 +427,9 @@ GRANT EXECUTE ON FUNCTION public.queue_billing_notices(),public.prepare_billing_
 -- Direct worker login is provisioned later by the operator, with membership ONLY in this non-login role.
 -- Never give the scheduler the application database owner or service_role membership.
 DO $$BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='staysee_billing_worker') THEN CREATE ROLE staysee_billing_worker NOLOGIN; END IF; END$$;
+-- The worker connects as the database's own user and switches to this role (SET ROLE). On the server (PostgreSQL 17) that user is not a
+-- superuser and a role it creates is not switchable by it until it is granted (checked 02.12.2026: "permission denied to set role").
+DO $$BEGIN IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='postgres') THEN GRANT staysee_billing_worker TO postgres; END IF; END$$;
 GRANT USAGE ON SCHEMA public,auth TO staysee_billing_worker;
 GRANT SELECT ON public.billing_subscriptions,public.billing_checkout_details,public.billing_live_orders,public.billing_notification_outbox,public.billing_product_prices,public.billing_price_notices TO staysee_billing_worker;
 GRANT SELECT(id,email) ON auth.users TO staysee_billing_worker;
