@@ -62,3 +62,7 @@ verify_jwt = true
 
 [functions.robokassa-subscription]
 verify_jwt = true
+
+# Scheduler authenticates its own strong BILLING_WORKER_SECRET, never the public anon key.
+[functions.robokassa-billing-worker]
+verify_jwt = false

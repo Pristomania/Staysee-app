@@ -12,6 +12,8 @@ const buy=(db,changes={})=>scalar(db,'select create_billing_checkout($1,$2,$3,$4
  [uid,changes.product??'basic',changes.key??KEY,'StaySee_AI',changes.voice??false,changes.hash??HASH,changes.text??TEXT,changes.fiscal??FISCAL]);
 const confirm=(db,o,amount=o.amount_kopecks)=>scalar(db,'select confirm_billing_live_order($1,$2) as value',[o.id,amount]);
 const row=(db,table,id=uid)=>scalar(db,`select to_jsonb(t) as value from ${table} t where ${table==='billing_subscriptions'?'user_id':'user_id'}=$1 order by ${table==='billing_subscriptions'?'created_at':'user_id'} desc limit 1`,[id]);
+const due=async db=>{await db.exec("UPDATE user_usage_tiers SET paid_access_until=clock_timestamp()-interval '1 second' WHERE access_source='purchase'; UPDATE billing_subscriptions SET paid_until=(SELECT paid_access_until FROM user_usage_tiers WHERE user_id=billing_subscriptions.user_id),next_charge_at=(SELECT paid_access_until FROM user_usage_tiers WHERE user_id=billing_subscriptions.user_id)");return row(db,'billing_subscriptions');};
+const prepare=(db,s)=>scalar(db,'select prepare_billing_renewal($1) as value',[s.id]);
 
 test('checkout stores immutable consent and two-line receipt without granting anything',async()=>{
  const db=await database();try{
@@ -74,5 +76,63 @@ test('packs are one-time, suspension/deletion stop subscriptions, guests cannot 
   assert.equal((await row(db,'billing_subscriptions')).auto_renew,false);
   await db.exec('SET ROLE anon');await assert.rejects(db.exec('SELECT get_my_subscription()'),/permission denied/);await db.exec('RESET ROLE');
   await db.exec('SET ROLE authenticated');await assert.rejects(db.exec('SELECT * FROM billing_subscriptions'),/permission denied/);await db.exec('RESET ROLE');
+ }finally{await db.close();}
+});
+test('one committed attempt per due period, first parent invoice and no bundled voice in renewal',async()=>{
+ const db=await database();try{
+  const first=await buy(db,{voice:true});await confirm(db,first);let s=await row(db,'billing_subscriptions');
+  assert.equal(await prepare(db,s),null);s=await due(db);const renewal=await prepare(db,s);
+  assert.equal(renewal.amount_kopecks,249000);assert.equal(renewal.parent_invoice_id,String(first.invoice_id));assert.equal(renewal.add_voice,false);assert.equal(renewal.phase,'renewal');
+  assert.equal(JSON.parse(renewal.receipt_json).items.length,1);assert.equal(await prepare(db,s),null);
+  await scalar(db,"select mark_billing_dispatch($1,'unknown') as value",[renewal.id]);assert.equal(await prepare(db,s),null);
+  assert.equal((await confirm(db,renewal)).status,'applied');assert.equal(await scalar(db,'select count(*)::int as value from voice_packs'),1);
+  assert.equal((await row(db,'billing_subscriptions')).parent_invoice_id,String(first.invoice_id));
+ }finally{await db.close();}
+});
+test('cancelled due subscription cannot dispatch and already initiated payment settles without resurrecting renewal',async()=>{
+ const db=await database();try{
+  const first=await buy(db);await confirm(db,first);const s=await due(db);const renewal=await prepare(db,s);
+  await rpc(db,'cancel_my_subscription',[s.id]);assert.equal(await prepare(db,s),null);
+  assert.equal((await confirm(db,renewal)).status,'applied');assert.equal((await row(db,'billing_subscriptions')).auto_renew,false);
+ }finally{await db.close();}
+});
+test('higher price requires real notice delivery and ten days, each notification channel is leased independently',async()=>{
+ const db=await database();try{
+  await confirm(db,await buy(db));const s=await due(db);await db.exec("UPDATE billing_product_prices SET amount_kopecks=259000 WHERE product_id='basic'");
+  assert.equal(await prepare(db,s),null);
+  const n=await scalar(db,"select claim_billing_notification() as value");assert.equal(n.channel,'customer_email');assert.equal(n.event,'price_change');
+  await scalar(db,'select finish_billing_notification($1,$2,true) as value',[n.id,n.lease_token]);assert.equal(await prepare(db,s),null);
+  await db.exec("UPDATE billing_price_notices SET delivered_at=clock_timestamp()-interval '10 days 1 second'");
+  const o=await prepare(db,s);assert.equal(o.amount_kopecks,259000);
+  await scalar(db,"select mark_billing_dispatch($1,'unknown') as value",[o.id]);
+  const a=await scalar(db,'select claim_billing_notification() as value'),b=await scalar(db,'select claim_billing_notification() as value');
+  assert.notEqual(a.channel,b.channel);await scalar(db,'select finish_billing_notification($1,$2,true) as value',[a.id,a.lease_token]);await scalar(db,'select finish_billing_notification($1,$2,false) as value',[b.id,b.lease_token]);
+  assert.equal(await scalar(db,"select count(*)::int as value from billing_notification_outbox where event='renewal_unknown' and delivered_at is not null"),1);
+ }finally{await db.close();}
+});
+test('deleted account cannot reopen a stored checkout, helpers remain closed to client roles',async()=>{
+ const db=await database();try{
+  await buy(db);await db.query('UPDATE profiles SET room_deletion_requested_at=clock_timestamp() WHERE id=$1',[uid]);
+  await assert.rejects(buy(db),/account_inactive/);
+  await db.exec('SET ROLE authenticated');await assert.rejects(db.exec("SELECT billing_confirm_legacy('11111111-1111-4111-8111-111111111111',249000)"),/permission denied/);await db.exec('RESET ROLE');
+ }finally{await db.close();}
+});
+test('unresolved renewal blocks another plan checkout, final failure permits a new explicit purchase',async()=>{
+ const db=await database();try{
+  await confirm(db,await buy(db));const s=await due(db);const renewal=await prepare(db,s);
+  await db.query("UPDATE billing_live_orders SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",[renewal.id]);
+  const second={key:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'};
+  await assert.rejects(buy(db,second),/renewal_not_resolved/);
+  await scalar(db,'select record_billing_provider_state($1,60) as value',[renewal.id]);
+  const o=await buy(db,second);assert.equal((await confirm(db,o)).status,'applied');
+  assert.equal((await confirm(db,renewal)).reason,'renewal_conflict');assert.equal((await row(db,'user_usage_tiers')).paid_access_until,(await row(db,'billing_subscriptions')).paid_until);
+ }finally{await db.close();}
+});
+test('support cancellation is service-only and preserves the paid period',async()=>{
+ const db=await database();try{
+  await confirm(db,await buy(db));const s=await row(db,'billing_subscriptions'),before=(await row(db,'user_usage_tiers')).paid_access_until;
+  await db.exec('SET ROLE authenticated');await assert.rejects(db.query('select admin_cancel_billing_subscription($1,$2)',[uid,s.id]),/permission denied|does not exist/);await db.exec('RESET ROLE');
+  await db.exec('SET ROLE service_role');const result=await scalar(db,'select admin_cancel_billing_subscription($1,$2) as value',[uid,s.id]);await db.exec('RESET ROLE');
+  assert.equal(result.autoRenew,false);assert.equal((await row(db,'user_usage_tiers')).paid_access_until,before);assert.equal((await row(db,'billing_subscriptions')).cancel_reason,'support');
  }finally{await db.close();}
 });

@@ -12,10 +12,11 @@ INSERT INTO public.billing_terms_versions VALUES ('1.8','29d9b30f3a8579adc85c540
 
 CREATE TABLE public.billing_product_prices (
  product_id text PRIMARY KEY CHECK(product_id IN ('basic','premium','pack100','voice60')),
- amount_kopecks integer NOT NULL CHECK(amount_kopecks>0 AND amount_kopecks<=1000000000),
+ revision bigint NOT NULL DEFAULT 1,
+ amount_kopecks integer NOT NULL CHECK(amount_kopecks>0 AND amount_kopecks<=1000000000 AND amount_kopecks%100=0),
  label text NOT NULL CHECK(length(label) BETWEEN 1 AND 70), item_name text NOT NULL CHECK(length(item_name) BETWEEN 1 AND 128)
 );
-INSERT INTO public.billing_product_prices VALUES
+INSERT INTO public.billing_product_prices(product_id,amount_kopecks,label,item_name) VALUES
  ('basic',249000,'Стэйси тебя помнит','StaySee AI: Стэйси тебя помнит, 30 дней'),
  ('premium',490000,'Стэйси тебя знает','StaySee AI: Стэйси тебя знает, 30 дней'),
  ('pack100',99000,'100 сообщений','StaySee AI: 100 сообщений'),
@@ -45,6 +46,7 @@ CREATE TABLE public.billing_checkout_details (
  accepted_at timestamptz NOT NULL, due_at timestamptz,
  dispatch_state text CHECK(dispatch_state IN ('attempted','accepted','unknown','failed')),
  dispatch_at timestamptz, provider_state integer,
+ reconcile_checked_at timestamptz,
  UNIQUE(subscription_id,due_at), CHECK((phase='initial' AND due_at IS NULL) OR (phase='renewal' AND due_at IS NOT NULL AND NOT add_voice))
 );
 CREATE TABLE public.billing_notification_outbox (
@@ -53,15 +55,15 @@ CREATE TABLE public.billing_notification_outbox (
  event text NOT NULL CHECK(event IN ('paid_unfulfilled','renewal_unknown','renewal_failed','price_change','renewal_reminder')),
  dedupe_key text NOT NULL, user_id uuid REFERENCES auth.users ON DELETE SET NULL,
  subscription_id uuid REFERENCES public.billing_subscriptions ON DELETE RESTRICT,
- order_id uuid REFERENCES public.billing_live_orders ON DELETE RESTRICT, amount_kopecks integer,
+ order_id uuid REFERENCES public.billing_live_orders ON DELETE RESTRICT, amount_kopecks integer, price_revision bigint,
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(), available_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  lease_token uuid, leased_until timestamptz, attempts integer NOT NULL DEFAULT 0,
  delivered_at timestamptz, UNIQUE(channel,event,dedupe_key)
 );
 CREATE TABLE public.billing_price_notices (
  subscription_id uuid REFERENCES public.billing_subscriptions ON DELETE RESTRICT,
- amount_kopecks integer NOT NULL CHECK(amount_kopecks>0), delivered_at timestamptz NOT NULL,
- PRIMARY KEY(subscription_id,amount_kopecks)
+ amount_kopecks integer NOT NULL CHECK(amount_kopecks>0), price_revision bigint NOT NULL, delivered_at timestamptz NOT NULL,
+ PRIMARY KEY(subscription_id,price_revision)
 );
 DO $$DECLARE t text; BEGIN
  FOREACH t IN ARRAY ARRAY['billing_terms_versions','billing_product_prices','billing_subscriptions','billing_checkout_details','billing_notification_outbox','billing_price_notices'] LOOP
@@ -96,7 +98,8 @@ BEGIN
  IF NOT coalesce((SELECT create_enabled FROM public.billing_live_settings WHERE singleton),false) THEN RAISE EXCEPTION 'live_creation_disabled'; END IF;
  IF p_merchant_login IS DISTINCT FROM 'StaySee_AI' OR p_idempotency_key IS NULL OR p_add_voice IS NULL
   OR p_product_id IS NULL OR (p_add_voice AND p_product_id NOT IN ('basic','premium')) THEN RAISE EXCEPTION 'invalid_order_input'; END IF;
- PERFORM 1 FROM public.user_usage_tiers WHERE user_id=p_user_id FOR UPDATE;
+ PERFORM 1 FROM public.user_usage_tiers WHERE user_id=p_user_id AND NOT is_suspended FOR UPDATE;
+ IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=p_user_id AND room_deletion_requested_at IS NULL) THEN RAISE EXCEPTION 'account_inactive'; END IF;
  SELECT * INTO o FROM public.billing_live_orders WHERE user_id=p_user_id AND merchant_login=p_merchant_login AND idempotency_key=p_idempotency_key;
  IF FOUND THEN
   SELECT * INTO d FROM public.billing_checkout_details WHERE order_id=o.id;
@@ -112,6 +115,9 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'unknown_product'; END IF;
  expected:=CASE WHEN p_product_id IN ('basic','premium') THEN public.billing_recurring_consent(p.amount_kopecks,p.label) ELSE '' END;
  IF expected IS DISTINCT FROM p_recurring_text OR t.fiscal_text IS DISTINCT FROM p_fiscal_text THEN RAISE EXCEPTION 'consent_mismatch'; END IF;
+ IF p_product_id IN ('basic','premium') AND EXISTS(SELECT 1 FROM public.billing_live_orders old_order
+  JOIN public.billing_checkout_details detail ON detail.order_id=old_order.id WHERE old_order.user_id=p_user_id
+  AND detail.phase='renewal' AND old_order.status='pending' AND detail.dispatch_state<>'failed') THEN RAISE EXCEPTION 'renewal_not_resolved'; END IF;
  -- Reuse the proven eligibility, serialization and rate limits. No external call can see the intermediate row.
  legacy:=public.create_billing_live_order(p_user_id,p_product_id,p_idempotency_key,p_merchant_login);
  SELECT * INTO o FROM public.billing_live_orders WHERE id=(legacy->>'id')::uuid;
@@ -141,7 +147,7 @@ BEGIN
  SELECT * INTO s FROM public.billing_subscriptions WHERE user_id=auth.uid() ORDER BY created_at DESC,id DESC LIMIT 1;
  IF NOT FOUND THEN RETURN NULL; END IF;
  RETURN jsonb_build_object('id',s.id,'planId',s.plan_id,'autoRenew',s.auto_renew,'accessUntil',s.paid_until,
-  'nextChargeAt',CASE WHEN s.auto_renew THEN s.next_charge_at ELSE NULL END,'nextAmountRub',s.accepted_amount_kopecks/100,'status',s.status);
+  'nextChargeAt',CASE WHEN s.auto_renew THEN s.next_charge_at ELSE NULL END,'nextAmountRub',(SELECT amount_kopecks/100 FROM public.billing_product_prices WHERE product_id=s.plan_id),'status',s.status);
 END$$;
 CREATE FUNCTION public.cancel_my_subscription(p_subscription_id uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
@@ -161,7 +167,8 @@ CREATE FUNCTION public.billing_owner_event(p_event text,p_order uuid) RETURNS vo
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  INSERT INTO public.billing_notification_outbox(channel,event,dedupe_key,order_id)
- SELECT c,p_event,p_order::text,p_order FROM unnest(ARRAY['owner_email','owner_telegram']) c ON CONFLICT DO NOTHING;
+ SELECT c,p_event,p_order::text,p_order FROM unnest(ARRAY['owner_email','owner_telegram']) c
+ ON CONFLICT(channel,event,dedupe_key) DO UPDATE SET available_at=least(billing_notification_outbox.available_at,excluded.available_at);
 END$$;
 
 ALTER FUNCTION public.confirm_billing_live_order(uuid,integer) RENAME TO billing_confirm_legacy;
@@ -257,3 +264,158 @@ REVOKE ALL ON FUNCTION public.billing_recurring_consent(integer,text),public.bil
  FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.create_billing_checkout(uuid,text,uuid,text,boolean,text,text,text),public.confirm_billing_live_order(uuid,integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_my_subscription(),public.cancel_my_subscription(uuid) TO authenticated;
+
+-- For a verified request to support. Never expose this service-only RPC in a browser.
+CREATE FUNCTION public.admin_cancel_billing_subscription(p_user_id uuid,p_subscription_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF p_user_id IS NULL THEN RAISE EXCEPTION 'user_required'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('billing-renew:'||p_user_id::text,0));
+ PERFORM 1 FROM public.user_usage_tiers WHERE user_id=p_user_id FOR UPDATE;
+ UPDATE public.billing_subscriptions SET auto_renew=false,status=CASE WHEN status='replaced' THEN status ELSE 'cancelled' END,
+  cancelled_at=coalesce(cancelled_at,clock_timestamp()),cancel_reason=coalesce(cancel_reason,'support'),next_charge_at=NULL
+ WHERE id=p_subscription_id AND user_id=p_user_id;
+ IF NOT FOUND THEN RAISE EXCEPTION 'subscription_not_found'; END IF;
+ RETURN jsonb_build_object('id',p_subscription_id,'autoRenew',false);
+END$$;
+REVOKE ALL ON FUNCTION public.admin_cancel_billing_subscription(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.admin_cancel_billing_subscription(uuid,uuid) TO service_role;
+
+CREATE FUNCTION public.billing_price_revision() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN NEW.revision:=OLD.revision+1; RETURN NEW; END$$;
+CREATE TRIGGER billing_price_changed BEFORE UPDATE ON public.billing_product_prices FOR EACH ROW EXECUTE FUNCTION public.billing_price_revision();
+
+CREATE FUNCTION public.queue_billing_notices() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ INSERT INTO public.billing_notification_outbox(channel,event,dedupe_key,user_id,subscription_id,amount_kopecks,price_revision)
+ SELECT 'customer_email','price_change',s.id::text||':'||p.revision::text,s.user_id,s.id,p.amount_kopecks,p.revision
+ FROM public.billing_subscriptions s JOIN public.billing_product_prices p ON p.product_id=s.plan_id
+ WHERE s.status='active' AND s.auto_renew AND s.user_id IS NOT NULL AND p.amount_kopecks<>s.accepted_amount_kopecks
+ ON CONFLICT DO NOTHING;
+ INSERT INTO public.billing_notification_outbox(channel,event,dedupe_key,user_id,subscription_id,amount_kopecks)
+ SELECT 'customer_email','renewal_reminder',s.id::text||':'||s.next_charge_at::text,s.user_id,s.id,p.amount_kopecks
+ FROM public.billing_subscriptions s JOIN public.billing_product_prices p ON p.product_id=s.plan_id
+ WHERE s.status='active' AND s.auto_renew AND s.user_id IS NOT NULL AND s.next_charge_at>clock_timestamp()
+ AND s.next_charge_at<=clock_timestamp()+interval '2 days' ON CONFLICT DO NOTHING;
+END$$;
+
+CREATE FUNCTION public.prepare_billing_renewal(p_subscription_id uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE s public.billing_subscriptions%ROWTYPE; u public.user_usage_tiers%ROWTYPE; p public.billing_product_prices%ROWTYPE;
+ o public.billing_live_orders%ROWTYPE; owner_id uuid; n timestamptz;
+BEGIN
+ IF NOT coalesce((SELECT create_enabled AND recurring_enabled FROM public.billing_live_settings WHERE singleton),false) THEN RETURN NULL; END IF;
+ SELECT user_id INTO owner_id FROM public.billing_subscriptions WHERE id=p_subscription_id;
+ IF owner_id IS NULL THEN RETURN NULL; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('billing-renew:'||owner_id::text,0));
+ SELECT * INTO u FROM public.user_usage_tiers WHERE user_id=owner_id FOR UPDATE;
+ SELECT * INTO s FROM public.billing_subscriptions WHERE id=p_subscription_id FOR UPDATE;
+ n:=clock_timestamp();
+ IF NOT s.auto_renew OR s.status<>'active' OR s.next_charge_at IS NULL OR s.next_charge_at>n THEN RETURN NULL; END IF;
+ IF u.user_id IS NULL OR u.is_suspended OR NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=owner_id AND room_deletion_requested_at IS NULL)
+  OR u.access_source<>'purchase' OR u.unlimited_usage OR u.paid_access_until IS DISTINCT FROM s.paid_until
+  OR (u.tier<>s.plan_id AND NOT(u.tier='free' AND u.paid_access_until<=n)) THEN
+  UPDATE public.billing_subscriptions SET auto_renew=false,status='cancelled',cancel_reason='account_inactive',next_charge_at=NULL WHERE id=s.id; RETURN NULL;
+ END IF;
+ IF EXISTS(SELECT 1 FROM public.billing_checkout_details WHERE subscription_id=s.id AND due_at=s.next_charge_at) THEN RETURN NULL; END IF;
+ SELECT * INTO STRICT p FROM public.billing_product_prices WHERE product_id=s.plan_id;
+ IF p.amount_kopecks<>s.accepted_amount_kopecks AND NOT EXISTS(SELECT 1 FROM public.billing_price_notices
+  WHERE subscription_id=s.id AND price_revision=p.revision AND amount_kopecks=p.amount_kopecks AND delivered_at<=n-interval '10 days') THEN
+  PERFORM public.queue_billing_notices(); RETURN NULL;
+ END IF;
+ INSERT INTO public.billing_live_orders(user_id,merchant_login,product_id,amount_kopecks,product_name,idempotency_key,created_at,expires_at,purchase_kind)
+ VALUES(owner_id,s.merchant_login,s.plan_id,p.amount_kopecks,p.item_name,gen_random_uuid(),n,n+interval '1 hour','new_period') RETURNING * INTO o;
+ INSERT INTO public.billing_checkout_details(order_id,subscription_id,phase,add_voice,base_amount_kopecks,voice_amount_kopecks,receipt_json,
+  offer_version,offer_hash,recurring_text,fiscal_text,accepted_at,due_at,dispatch_state,dispatch_at)
+ VALUES(o.id,s.id,'renewal',false,p.amount_kopecks,0,jsonb_build_object('sno','usn_income','items',jsonb_build_array(public.billing_receipt_item(p.item_name,p.amount_kopecks)))::text,
+  s.offer_version,s.offer_hash,s.recurring_text,s.fiscal_text,s.accepted_at,s.next_charge_at,'attempted',n);
+ -- If the process dies after commit, the uncertain attempt still has durable owner notifications.
+ INSERT INTO public.billing_notification_outbox(channel,event,dedupe_key,order_id,available_at)
+ SELECT c,'renewal_unknown',o.id::text,o.id,n+interval '10 minutes' FROM unnest(ARRAY['owner_email','owner_telegram']) c ON CONFLICT DO NOTHING;
+ RETURN public.billing_checkout_snapshot(o.id)||jsonb_build_object('parent_invoice_id',s.parent_invoice_id,'user_id',s.user_id);
+END$$;
+
+CREATE FUNCTION public.mark_billing_dispatch(p_order_id uuid,p_state text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE d public.billing_checkout_details%ROWTYPE; o public.billing_live_orders%ROWTYPE;
+BEGIN
+ IF p_state NOT IN ('accepted','unknown','failed') OR p_state IS NULL THEN RAISE EXCEPTION 'invalid_dispatch_state'; END IF;
+ SELECT * INTO o FROM public.billing_live_orders WHERE id=p_order_id FOR UPDATE;
+ SELECT * INTO d FROM public.billing_checkout_details WHERE order_id=p_order_id FOR UPDATE;
+ IF d.phase IS DISTINCT FROM 'renewal' OR o.status<>'pending' THEN RETURN; END IF;
+ IF d.dispatch_state='failed' THEN RETURN; END IF;
+ UPDATE public.billing_checkout_details SET dispatch_state=p_state WHERE order_id=p_order_id;
+ IF p_state='unknown' THEN PERFORM public.billing_owner_event('renewal_unknown',p_order_id); END IF;
+ IF p_state='failed' THEN
+  UPDATE public.billing_subscriptions SET auto_renew=false,status='failed',cancel_reason='renewal_failed',next_charge_at=NULL WHERE id=d.subscription_id AND last_order_id IS DISTINCT FROM p_order_id;
+  UPDATE public.billing_live_orders SET expires_at=least(expires_at,clock_timestamp()) WHERE id=p_order_id;
+  PERFORM public.billing_owner_event('renewal_failed',p_order_id);
+  INSERT INTO public.billing_notification_outbox(channel,event,dedupe_key,user_id,subscription_id,order_id)
+   VALUES('customer_email','renewal_failed',p_order_id::text,o.user_id,d.subscription_id,p_order_id) ON CONFLICT DO NOTHING;
+ END IF;
+END$$;
+
+CREATE FUNCTION public.record_billing_provider_state(p_order_id uuid,p_state integer) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF p_state IS NOT NULL AND p_state NOT IN (5,10,20,50,60,80,100) THEN RAISE EXCEPTION 'invalid_provider_state'; END IF;
+ PERFORM 1 FROM public.billing_live_orders WHERE id=p_order_id FOR UPDATE;
+ UPDATE public.billing_checkout_details SET provider_state=p_state,reconcile_checked_at=clock_timestamp() WHERE order_id=p_order_id AND phase='renewal';
+ IF p_state IN (10,60) THEN PERFORM public.mark_billing_dispatch(p_order_id,'failed');
+ ELSIF p_state=100 AND EXISTS(SELECT 1 FROM public.billing_live_orders WHERE id=p_order_id AND status='pending') THEN
+  -- XML OutSum is merchant net settlement, NOT trusted original order amount. Request signed callback replay.
+  PERFORM public.billing_owner_event('renewal_unknown',p_order_id);
+ END IF;
+END$$;
+
+CREATE FUNCTION public.claim_billing_notification() RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE n public.billing_notification_outbox%ROWTYPE;
+BEGIN
+ SELECT * INTO n FROM public.billing_notification_outbox b WHERE delivered_at IS NULL AND attempts<20 AND available_at<=clock_timestamp()
+ AND (leased_until IS NULL OR leased_until<clock_timestamp())
+ AND (event<>'renewal_unknown' OR EXISTS(SELECT 1 FROM public.billing_live_orders o WHERE o.id=b.order_id AND o.status='pending'))
+ AND (channel<>'customer_email' OR (user_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.profiles p WHERE p.id=b.user_id AND p.room_deletion_requested_at IS NULL)))
+ AND (event NOT IN ('price_change','renewal_reminder') OR EXISTS(SELECT 1 FROM public.billing_subscriptions s WHERE s.id=b.subscription_id AND s.auto_renew AND s.status='active'))
+ ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 1;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ UPDATE public.billing_notification_outbox SET lease_token=gen_random_uuid(),leased_until=clock_timestamp()+interval '1 minute',attempts=attempts+1 WHERE id=n.id RETURNING * INTO n;
+ RETURN to_jsonb(n);
+END$$;
+CREATE FUNCTION public.finish_billing_notification(p_id uuid,p_token uuid,p_delivered boolean) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE n public.billing_notification_outbox%ROWTYPE; delivered timestamptz:=clock_timestamp();
+BEGIN
+ SELECT * INTO n FROM public.billing_notification_outbox WHERE id=p_id AND lease_token=p_token AND delivered_at IS NULL AND leased_until>delivered FOR UPDATE;
+ IF NOT FOUND THEN RETURN; END IF;
+ IF p_delivered THEN
+  UPDATE public.billing_notification_outbox SET delivered_at=delivered,lease_token=NULL,leased_until=NULL WHERE id=n.id;
+  IF n.event='price_change' AND n.channel='customer_email' THEN
+   INSERT INTO public.billing_price_notices(subscription_id,amount_kopecks,price_revision,delivered_at)
+   VALUES(n.subscription_id,n.amount_kopecks,n.price_revision,delivered) ON CONFLICT DO NOTHING;
+  END IF;
+ ELSE
+  UPDATE public.billing_notification_outbox SET available_at=delivered+interval '5 minutes',lease_token=NULL,leased_until=NULL WHERE id=n.id;
+ END IF;
+END$$;
+
+REVOKE ALL ON FUNCTION public.billing_price_revision(),public.queue_billing_notices(),public.prepare_billing_renewal(uuid),
+ public.mark_billing_dispatch(uuid,text),public.record_billing_provider_state(uuid,integer),public.claim_billing_notification(),public.finish_billing_notification(uuid,uuid,boolean)
+ FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.queue_billing_notices(),public.prepare_billing_renewal(uuid),public.mark_billing_dispatch(uuid,text),
+ public.record_billing_provider_state(uuid,integer),public.claim_billing_notification(),public.finish_billing_notification(uuid,uuid,boolean) TO service_role;
+
+-- Direct worker login is provisioned later by the operator, with membership ONLY in this non-login role.
+-- Never give the scheduler the application database owner or service_role membership.
+DO $$BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='staysee_billing_worker') THEN CREATE ROLE staysee_billing_worker NOLOGIN; END IF; END$$;
+GRANT USAGE ON SCHEMA public,auth TO staysee_billing_worker;
+GRANT SELECT ON public.billing_subscriptions,public.billing_checkout_details,public.billing_live_orders,public.billing_notification_outbox,public.billing_product_prices,public.billing_price_notices TO staysee_billing_worker;
+GRANT SELECT(id,email) ON auth.users TO staysee_billing_worker;
+GRANT SELECT(user_id,is_suspended) ON public.user_usage_tiers TO staysee_billing_worker;
+GRANT SELECT(id,room_deletion_requested_at) ON public.profiles TO staysee_billing_worker;
+-- No direct worker table writes, no arbitrary grants or confirmation, no access to messages/memory.
+CREATE POLICY billing_worker_read_subscriptions ON public.billing_subscriptions FOR SELECT TO staysee_billing_worker USING(true);
+CREATE POLICY billing_worker_read_details ON public.billing_checkout_details FOR SELECT TO staysee_billing_worker USING(true);
+CREATE POLICY billing_worker_read_orders ON public.billing_live_orders FOR SELECT TO staysee_billing_worker USING(true);
+CREATE POLICY billing_worker_read_outbox ON public.billing_notification_outbox FOR SELECT TO staysee_billing_worker USING(true);
+CREATE POLICY billing_worker_read_prices ON public.billing_product_prices FOR SELECT TO staysee_billing_worker USING(true);
+CREATE POLICY billing_worker_read_price_notices ON public.billing_price_notices FOR SELECT TO staysee_billing_worker USING(true);
+CREATE POLICY billing_worker_read_profile ON public.profiles FOR SELECT TO staysee_billing_worker USING(true);
+CREATE POLICY billing_worker_read_usage ON public.user_usage_tiers FOR SELECT TO staysee_billing_worker USING(true);
+GRANT EXECUTE ON FUNCTION public.queue_billing_notices(),public.prepare_billing_renewal(uuid),public.mark_billing_dispatch(uuid,text),
+ public.record_billing_provider_state(uuid,integer),public.claim_billing_notification(),public.finish_billing_notification(uuid,uuid,boolean) TO staysee_billing_worker;

@@ -8,7 +8,7 @@ export function serveBillingHttp(route:'create'|'subscription'):void{
  if(!url||!key||!anon){Deno.serve(()=>new Response('unavailable',{status:503,headers:{'cache-control':'no-store'}}));return;}
  const options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:(input:RequestInfo|URL,init?:RequestInit)=>fetch(input,{...init,signal:init?.signal??AbortSignal.timeout(10000)})}};
  const db=createClient(url,key,options);
- const safeError=(message:string)=>new Error(['live_creation_disabled','idempotency_conflict','monthly_order_pending','consent_mismatch','monthly_plan_not_purchasable','terms_not_effective','subscription_not_found','voice_pack_needs_plan','too_many_orders'].includes(message)?message:'billing_unavailable');
+ const safeError=(message:string)=>new Error(['live_creation_disabled','idempotency_conflict','monthly_order_pending','consent_mismatch','monthly_plan_not_purchasable','terms_not_effective','subscription_not_found','voice_pack_needs_plan','too_many_orders','renewal_not_resolved'].includes(message)?message:'billing_unavailable');
  Deno.serve(createBillingHttp({config,
   authenticate:async req=>{const token=req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];if(!token)return null;
    const {data,error}=await db.auth.getUser(token);return error||!data.user?.email?null:{id:data.user.id,email:data.user.email};},

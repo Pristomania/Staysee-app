@@ -53,7 +53,7 @@ export function createBillingHttp(deps:BillingHttpDeps,route:'create'|'subscript
   }catch(error){
    if(error instanceof BadInput)return respond(error.status,{error:'invalid_request'});
    const reason=error instanceof Error?error.message:'';
-   if(['idempotency_conflict','monthly_order_pending','consent_mismatch','monthly_plan_not_purchasable','terms_not_effective','expired_order','subscription_not_found','voice_pack_needs_plan'].includes(reason))return respond(409,{error:reason});
+   if(['idempotency_conflict','monthly_order_pending','consent_mismatch','monthly_plan_not_purchasable','terms_not_effective','expired_order','subscription_not_found','voice_pack_needs_plan','renewal_not_resolved'].includes(reason))return respond(409,{error:reason});
    if(reason==='too_many_orders')return respond(429,{error:reason});
    return respond(503,{error:'temporarily_unavailable'});
   }finally{clearTimeout(timer);controller.abort();}
