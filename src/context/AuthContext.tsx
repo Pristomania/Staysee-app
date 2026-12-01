@@ -44,7 +44,7 @@ interface AuthContextType {
   /** User opened a password-reset link and must set a new password before using the app. */
   passwordRecoveryPending: boolean;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
-  signUp: (email: string, password: string, consents?: SignUpConsents) => Promise<SignUpResult>;
+  signUp: (email: string, password: string, consents?: SignUpConsents, captchaToken?: string) => Promise<SignUpResult>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   completePasswordRecovery: () => void;
@@ -337,7 +337,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   }
 
-  async function signUp(email: string, password: string, consents?: SignUpConsents): Promise<SignUpResult> {
+  async function signUp(email: string, password: string, consents?: SignUpConsents, captchaToken?: string): Promise<SignUpResult> {
     try {
       // The agreements go in the new account's metadata; the database records them with its own time.
       const metadata = consents
@@ -351,7 +351,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { ...(metadata ? { data: metadata } : {}), ...(emailRedirectTo ? { emailRedirectTo } : {}) },
+          options: { captchaToken, ...(metadata ? { data: metadata } : {}), ...(emailRedirectTo ? { emailRedirectTo } : {}) },
         }),
       );
       if (error) {
