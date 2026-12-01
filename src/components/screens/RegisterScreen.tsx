@@ -101,12 +101,19 @@ export function RegisterScreen() {
 
         <div className={`flex-1 flex flex-col justify-center pb-6 ${LAYOUT_FORM_INNER_CLASS}`}>
 
-        <div className="text-center mb-10 sm:mb-12">
+        <div className="text-center mb-6 sm:mb-8">
           <h1 className={`${theme.textPrimary} text-[19px] sm:text-xl font-light leading-[1.75] tracking-tight mb-2`}>
             Создаём <span className={ACCENT_TEXT_CLASS}>пространство</span>.
           </h1>
           <p className={`${theme.textSecondary} text-sm font-light leading-[1.75] opacity-90`}>
             Ваше личное место для беседы.
+          </p>
+          <p className={`mt-4 text-sm font-light ${theme.textMuted}`}>
+            {ROOM_COPY.alreadyHaveRoom}{' '}
+            <button type="button" onClick={() => navigateTo('login')}
+              className={`${theme.textSecondary} underline underline-offset-4 decoration-dotted hover:opacity-80`}>
+              Войти
+            </button>
           </p>
         </div>
 
@@ -261,19 +268,7 @@ export function RegisterScreen() {
           </button>
         </form>
 
-        {/* Divider */}
-        <div className={`my-9 h-px ${theme.divider} opacity-60`} />
 
-        {/* Login link */}
-        <div className="text-center space-y-2">
-          <p className={`${theme.textMuted} text-xs font-light`}>{ROOM_COPY.alreadyHaveRoom}</p>
-          <button
-            onClick={() => navigateTo('login')}
-            className={`${theme.textSecondary} text-sm font-light underline underline-offset-4 decoration-dotted transition-opacity duration-200 hover:opacity-80`}
-          >
-            Войти
-          </button>
-        </div>
 
         </div>
       </AppContainer>

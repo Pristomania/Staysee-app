@@ -274,9 +274,9 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
           <button
             onClick={() => navigateTo('profile')}
             aria-label="Контекст"
-            className={`${interfaceSize === 100 ? 'order-3 p-2' : 'order-2 p-2.5'} sm:order-3 sm:p-2.5 rounded-lg ${theme.surface} ${theme.surfaceHover} transition-colors duration-200`}
+            className={`${interfaceSize === 100 ? 'order-3 p-2 min-[380px]:p-2.5' : 'order-2 p-2.5'} sm:order-3 sm:p-2.5 rounded-lg ${theme.surface} ${theme.surfaceHover} transition-colors duration-200`}
           >
-            <User className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
+            <User className={`${interfaceSize === 100 ? 'w-5 h-5' : 'w-4 h-4'} ${theme.textSecondary}`} strokeWidth={1.5} />
           </button>
         </div>
 

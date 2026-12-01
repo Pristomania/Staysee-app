@@ -203,7 +203,7 @@ export function ProfileScreen() {
             userId={user.id}
             cardClass={card}
             onPassword={async () => {
-              await signOut();
+              await signOut({ resetAppCode: true });
               replaceNavigation('login');
             }}
           />

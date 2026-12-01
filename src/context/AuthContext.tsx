@@ -45,7 +45,7 @@ interface AuthContextType {
   passwordRecoveryPending: boolean;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, consents?: SignUpConsents, captchaToken?: string) => Promise<SignUpResult>;
-  signOut: () => Promise<void>;
+  signOut: (options?: { resetAppCode?: boolean }) => Promise<void>;
   refreshProfile: () => Promise<void>;
   completePasswordRecovery: () => void;
   /** Выйти со смены пароля без сохранения — сброс флага, URL и сессии recovery. */
@@ -375,10 +375,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  async function signOut() {
-    // The code belongs to this sign-in: the next one is by the password, and the person sets a code again if they wish.
+  async function signOut(options: { resetAppCode?: boolean } = {}) {
+    // Keep the device code on ordinary logout; only the explicit password fallback resets it.
     const leaving = identityRef.current.ownerId;
-    if (leaving) removeAppCode(window.localStorage, leaving);
+    if (options.resetAppCode && leaving) removeAppCode(window.localStorage, leaving);
     appLockSession.close();
     clearPasswordRecoveryPending();
     setPasswordRecoveryPending(false);
