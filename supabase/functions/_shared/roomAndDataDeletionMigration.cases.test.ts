@@ -68,6 +68,8 @@ const kept = [
   "chat_turns",
   "admin_users", "account_label_assignments",
   "robokassa_test_orders", "billing_live_orders",
+  // Billing136: financial consent/delivery journals, not conversation content. Auth purge nulls their owner FK.
+  "billing_subscriptions", "billing_notification_outbox",
 ];
 for (const table of kept) assert(!wiped.includes(table), `${table} is not wiped by the data deletion`);
 assert(contentTables[0] === "conversations", "conversations first: what hangs on them goes with them");
