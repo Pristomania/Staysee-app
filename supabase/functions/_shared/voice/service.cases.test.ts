@@ -67,6 +67,13 @@ describe("who gets the voice", () => {
     assert.match(preflight.headers.get("Access-Control-Allow-Headers") ?? "", /X-Conversation-Id/);
   });
 
+  it("says «unavailable» (503), not «sign in again» (401), when the sign-in service is busy (02.12.2026)", async () => {
+    const { deps } = setup({ authenticate: async () => "unavailable" });
+    const res = await handleVoice(call("status"), deps);
+    assert.equal(res.status, 503);
+    assert.deepEqual(await res.json(), { error: "unavailable" });
+  });
+
   it("tells a premium person that both work, five minutes at a time", async () => {
     const { deps } = setup();
     assert.deepEqual(await (await handleVoice(call("status"), deps)).json(), {

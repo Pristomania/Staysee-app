@@ -52,7 +52,8 @@ export function voiceSwitchedOn(setting: string | undefined, userId: string): bo
 }
 
 export interface VoiceDeps {
-  authenticate(authorization: string | null): Promise<{ userId: string; token: string } | null>;
+  /** null: not signed in (401). "unavailable": the sign-in service did not answer, which is not the person's fault (503). */
+  authenticate(authorization: string | null): Promise<{ userId: string; token: string } | "unavailable" | null>;
   switchedOn(userId: string): boolean;
   /** null when it could not be read: the voice is closed then. */
   allowance(userId: string): Promise<VoiceAllowance | null>;
@@ -231,6 +232,7 @@ export async function handleVoice(req: Request, deps: VoiceDeps): Promise<Respon
   const action = new URL(req.url).searchParams.get("action");
   if (action !== "status" && action !== "transcribe" && action !== "speak") return json(400, { error: "invalid_request" });
   const person = await deps.authenticate(req.headers.get("Authorization"));
+  if (person === "unavailable") return json(503, { error: "unavailable" });
   if (!person) return json(401, { error: "unauthorized" });
   const open = deps.switchedOn(person.userId);
   if (!open && action !== "status") return json(403, { error: "not_enabled" });
