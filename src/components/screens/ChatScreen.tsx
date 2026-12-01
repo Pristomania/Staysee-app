@@ -14,15 +14,17 @@ import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../lib/supabase';
 import { getImagesCapability, isAiRequestAborted, isAiSendSuccess, reportSpendLimit, cancelAiTurn, sendAiMessage } from '../../lib/ai/client';
-import { resolveTurnId, waitForSavedTurn, type PendingTurn } from '../../lib/chatTurn';
+import { QUEUE_NOTICE, resolveTurnId, standingOfTurn, waitForSavedTurn, watchQueue, type PendingTurn } from '../../lib/chatTurn';
 import { buildClientTimeGap } from '../../lib/timeGap';
 import { Send, Square, X, Brain, Feather, Activity, Search, ChevronUp, ChevronDown, Shield, Mic, Plus, Lock, Image as ImageIcon } from 'lucide-react';
 import { formatMessageTime } from '../../lib/formatMessageTime';
 import { findMatchingMessageIds } from '../../lib/chatInDialogSearch';
 import { REFLECTION_COPY } from '../../lib/reflectionCopy';
 import { DYNAMICS_COPY } from '../../lib/dynamicsCopy';
-import { DynamicsReadyBell } from '../DynamicsReadyBell';
+import { DynamicsReadyIndicator } from '../DynamicsReadyBell';
+import { useDynamicsReady } from '../../hooks/useDynamicsReady';
 import { EmergencyHelpButton } from '../EmergencyHelpButton';
+import { MobileChatActions } from '../chat/MobileChatActions';
 import type { Message } from '../../types';
 import { dedupeMessages, mergeFetchedWithPending } from '../../lib/messages';
 import {
@@ -30,6 +32,7 @@ import {
   fetchMessagesBefore,
   fetchRecentMessages,
   fetchTurnMessages,
+  fetchWaitingTurn,
   insertChatMessage,
 } from '../../lib/chatMessages';
 import { contextBodyTextClass, LAYOUT_CONTAINER_CLASS } from '../layout';
@@ -178,7 +181,7 @@ export function ChatScreen() {
     setMessages,
     setNotesCaptureLaunch,
   } = useApp();
-  const { theme } = useTheme();
+  const { theme, interfaceSize } = useTheme();
   const { has, tier, counter, refresh: refreshPlan } = usePlan();
   const { openPaywall } = usePaywall();
   const lease=useConversationLease();
@@ -265,6 +268,8 @@ export function ChatScreen() {
   const pendingKindRef = useRef(inputKind);
   /** Stable turn id for submit + retry until success or Stop. */
   const pendingTurnRef = useRef<PendingTurn | null>(null);
+  /** The sent message waits for its turn on the server. */
+  const [queued, setQueued] = useState(false);
   // Pictures: who may attach them, what is attached, what is on its way (to give back if sending is stopped).
   // Whether the server lets this person attach pictures (asked once per visit); until it answers, no button.
   const [imagesEnabled, setImagesEnabled] = useState(false);
@@ -592,6 +597,56 @@ export function ChatScreen() {
   useEffect(() => {
     chatScrollInitRef.current = null;
   }, [currentConversation?.id]);
+
+  // A message sent before the screen or the app was closed may still be waiting: the server goes on by itself.
+  useEffect(() => {
+    const convId = currentConversation?.id;
+    if (currentScreen !== 'chat' || !convId || !user) return;
+    let live = true;
+    let holding = false;
+    const release = () => {
+      if (!holding) return;
+      holding = false;
+      pendingTurnRef.current = null;
+      sendLockRef.current = false;
+      setQueued(false);
+      setSending(false);
+    };
+    void (async () => {
+      const waiting = await fetchWaitingTurn(convId);
+      if (!live || !waiting || sendLockRef.current) return;
+      const epoch = ++generationEpochRef.current;
+      const stillWanted = () => live && epoch === generationEpochRef.current;
+      holding = true;
+      sendLockRef.current = true;
+      pendingTurnRef.current = { turnId: waiting.requestId, content: '' };
+      setQueued(waiting.queued);
+      setSending(true);
+      const saved = await waitForSavedTurn(() => fetchTurnMessages(convId, waiting.requestId), {
+        stillWanted,
+        pending: standingOfTurn(() => fetchWaitingTurn(convId), waiting.requestId),
+        onQueued: (value) => { if (stillWanted()) setQueued(value); },
+      });
+      if (!stillWanted()) {
+        // «стоп» has released the screen itself.
+        holding = false;
+        return;
+      }
+      if (saved) {
+        const rows = saved.user ? [saved.user, saved.ai] : [saved.ai];
+        patchMessages((prev) => dedupeMessages([...prev.filter((m) => m.id !== 'greeting'), ...rows]));
+        scrollFollowRef.current = true;
+        void refreshPlan();
+      }
+      release();
+    })();
+    return () => {
+      live = false;
+      release();
+    };
+    // Looked at once for each conversation that is opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentScreen, currentConversation?.id, user?.id]);
 
   // Snap to bottom before paint when opening a conversation (no animated jump).
   useLayoutEffect(() => {
@@ -922,7 +977,9 @@ export function ChatScreen() {
         aiText = prepareAiDisplayText(persistedTurn.ai.content);
       } else {
         const timeGap = buildClientTimeGap(roomMessages);
+        const showQueued = (value: boolean) => { if (epoch === generationEpochRef.current) setQueued(value); };
 
+        const stopWatching = watchQueue({ pending: standingOfTurn(() => fetchWaitingTurn(convId), turnId), onQueued: showQueued });
         const aiResult = await sendAiMessage({
           message: content,
           conversationId: convId,
@@ -932,7 +989,7 @@ export function ChatScreen() {
           images: sentImages.map((image) => ({ mime: image.mime, data: image.data })),
           inputKind: sentKind,
           signal: abortController.signal,
-        });
+        }).finally(stopWatching);
 
         // Whatever the result (an answer, "the messages are used up", a failure), the counter is read again.
         void refreshPlan();
@@ -941,10 +998,13 @@ export function ChatScreen() {
 
         if (!isAiSendSuccess(aiResult)) {
           // The server keeps the reply even when it did not reach the app (migration 127): it is looked for first,
-          // for longer when the connection is what failed.
+          // for longer when the connection is what failed, and for as long as the server still works on the message.
           const lost = aiResult.status === 'network_error' || aiResult.status === 'http_error' || aiResult.status === 'empty_response';
           const saved = aiResult.status === 'limit_error' || aiResult.status === 'images_error' ? null
-            : await waitForSavedTurn(() => fetchTurnMessages(convId, turnId), { attempts: lost ? 5 : 1, stillWanted: () => epoch === generationEpochRef.current });
+            : await waitForSavedTurn(() => fetchTurnMessages(convId, turnId), {
+              attempts: lost ? 5 : 1, stillWanted: () => epoch === generationEpochRef.current,
+              pending: standingOfTurn(() => fetchWaitingTurn(convId), turnId), onQueued: showQueued,
+            });
           if (epoch !== generationEpochRef.current) return;
           if (!saved) {
             // A refusal because the messages are spent says the day they come back (the server's own text is the fallback).
@@ -1079,6 +1139,7 @@ export function ChatScreen() {
     } finally {
       lease?.signal.removeEventListener('abort',revoke);
       if (epoch === generationEpochRef.current) {
+        setQueued(false);
         setSending(false);
         sendLockRef.current = false;
         abortControllerRef.current = null;
@@ -1234,7 +1295,10 @@ ${built.message}` : built.message));
   const voiceComposer = voiceComposerMode(voice.snapshot.phase);
   useLayoutEffect(() => {
     resizeChatComposer(inputRef.current, undefined, voiceComposer === 'recording');
-  }, [inputValue, voiceActive, voiceComposer, loading]);
+    // ThemeProvider updates the root font size in its layout effect after this child.
+    const frame = requestAnimationFrame(() => resizeChatComposer(inputRef.current, undefined, voiceComposer === 'recording'));
+    return () => cancelAnimationFrame(frame);
+  }, [inputValue, voiceActive, voiceComposer, loading, interfaceSize]);
   // The cap follows what is visible: the keyboard opening or closing, a turned phone.
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -1356,16 +1420,42 @@ ${built.message}` : built.message));
     setActiveMatchIndex((i) => (i + 1) % matchCount);
   }, [matchCount]);
 
+  const dynamicsReady = useDynamicsReady(currentConversation?.id);
+
+  useLayoutEffect(() => {
+    // The conversation owns scrolling; the page behind its composer must not.
+    const root = document.documentElement;
+    const viewport = window.visualViewport;
+    const fit = () => {
+      root.style.setProperty('--chat-viewport-height', `${viewport?.height ?? window.innerHeight}px`);
+      root.style.setProperty('--chat-viewport-top', `${viewport?.offsetTop ?? 0}px`);
+    };
+    root.classList.add('chat-viewport');
+    window.scrollTo(0, 0);
+    fit();
+    viewport?.addEventListener('resize', fit);
+    viewport?.addEventListener('scroll', fit);
+    window.addEventListener('resize', fit);
+    return () => {
+      viewport?.removeEventListener('resize', fit);
+      viewport?.removeEventListener('scroll', fit);
+      window.removeEventListener('resize', fit);
+      root.classList.remove('chat-viewport');
+      root.style.removeProperty('--chat-viewport-height');
+      root.style.removeProperty('--chat-viewport-top');
+    };
+  }, []);
+
   if (loading && roomMessages.length === 0) {
     return (
-      <div className={`h-[100dvh] ${theme.bg} flex items-center justify-center`}>
+      <div className={`chat-screen h-[100dvh] ${theme.bg} flex items-center justify-center`}>
         <div className={`w-5 h-5 border-2 ${theme.spinnerBorder} ${theme.spinnerTop} rounded-full animate-spin`} />
       </div>
     );
   }
 
   return (
-    <div className={`h-[100dvh] flex flex-col overflow-hidden ${theme.bg}`}>
+    <div className={`chat-screen h-[100dvh] flex flex-col overflow-hidden ${theme.bg}`}>
 
       {/* ── Top nav ───────────────────────────────────────────────────────────── */}
       <div
@@ -1373,20 +1463,30 @@ ${built.message}` : built.message));
         style={{ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }}
       >
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 pointer-events-none"
           style={{ background: `linear-gradient(to bottom, ${theme.bgHex}fa, ${theme.bgHex}b8)` }}
         />
-        <div className={`relative pt-6 pb-3 flex flex-wrap items-center gap-2 sm:gap-3 ${LAYOUT_CONTAINER_CLASS}`}>
+        <div className={`relative pt-6 pb-3 flex flex-nowrap sm:flex-wrap items-center gap-1 sm:gap-3 ${LAYOUT_CONTAINER_CLASS}`}>
           <button
             onClick={() => navigateBack()}
-            className={`${theme.textSecondary} transition-opacity duration-200 opacity-80 hover:opacity-100 text-xl leading-none w-8 h-8 flex items-center justify-center shrink-0`}
+            aria-label="Назад"
+            className={`${theme.textSecondary} transition-opacity duration-200 opacity-80 hover:opacity-100 text-xl leading-none w-[32px] h-[32px] sm:w-8 sm:h-8 flex items-center justify-center shrink-0`}
           >
             ←
           </button>
-          <span className={`${theme.textSecondary} text-xs font-light tracking-[0.12em] truncate opacity-85 flex-1 min-w-[6rem]`}>
+          <span title={roomTitle} className={`${theme.textSecondary} text-xs font-light tracking-[0.12em] truncate opacity-85 flex-1 min-w-0 sm:min-w-[6rem]`}>
             {roomTitle}
           </span>
-          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
+          <MobileChatActions conversationId={currentConversation?.id} ready={dynamicsReady} searchOpen={searchOpen}
+            onSearch={() => (searchOpen ? closeSearch() : openSearch())}
+            onMemory={() => leaveChatFor('memory')}
+            onDynamics={() => leaveChatFor('conversation-dynamics')}
+            onNotes={() => {
+              if (captureNudge?.kind === 'notes') { openNotesFromNudge(captureNudge.snippet); return; }
+              leaveChatFor('conversation-notes');
+            }}
+            memorySaved={captureNudge?.kind === 'memory_saved'} notesNudge={captureNudge?.kind === 'notes'} />
+          <div className="ml-auto hidden sm:flex shrink-0 items-center gap-1 sm:gap-3">
           <button
             type="button"
             onClick={() => (searchOpen ? closeSearch() : openSearch())}
@@ -1421,7 +1521,7 @@ ${built.message}` : built.message));
             title={DYNAMICS_COPY.title}
           >
             <Activity className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
-            {currentConversation?.id && <DynamicsReadyBell conversationId={currentConversation.id} quiet
+            {currentConversation?.id && dynamicsReady && <DynamicsReadyIndicator quiet
               className={`absolute -right-0.5 -top-0.5 rounded-sm p-0.5 ${theme.bg}`} />}
           </button>
           <button
@@ -1566,6 +1666,11 @@ ${built.message}` : built.message));
             <div className="pt-1">
               <TypingIndicator />
             </div>
+          )}
+          {isWaiting && queued && (
+            <p className={`text-xs font-light px-1 leading-relaxed ${theme.textSecondary}`} role="status">
+              {QUEUE_NOTICE}
+            </p>
           )}
 
           {/* The free messages are out: what Stacy has understood arrives here (migration 125). */}
@@ -2025,7 +2130,7 @@ function MessageRow({
         className={`flex flex-col items-end ${enterClass} ${highlightClass}`}
         style={animateEnter ? { animationDelay: `${delay}ms` } : undefined}
       >
-        <div className={`${photos.length > 0 ? 'max-w-[92%] sm:max-w-[70%]' : 'max-w-[70%]'} px-5 py-3 rounded-2xl rounded-tr-sm ${theme.msgUserBg}`}>
+        <div className={`chat-user-bubble ${photos.length > 0 ? 'max-w-[92%] sm:max-w-[70%]' : 'max-w-[70%]'} px-5 py-3 rounded-2xl rounded-tr-sm ${theme.msgUserBg}`}>
           {text && (
             <p className={`${theme.msgUserText} font-light text-[15px] leading-[1.8] whitespace-pre-wrap break-words`}>
               {searchQuery && isSearchMatch ? highlightSearchInText(text, searchQuery) : text}

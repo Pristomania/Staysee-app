@@ -3,7 +3,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { ROOM_COPY } from '../../lib/roomCopy';
 import { AppContainer, LAYOUT_FORM_INNER_CLASS } from '../layout';
 import { PublicLegalLinks } from '../legal/PublicLegalLinks';
-import stayseeMark from '../../assets/staysee-mark-muted.png';
+import stayseeMark from '../../assets/staysee-mark-muted.webp';
 import { ThemePicker } from '../ThemePicker';
 
 export function WelcomeScreen() {
@@ -16,7 +16,7 @@ export function WelcomeScreen() {
       <AppContainer className="flex-1 flex flex-col items-center justify-center py-12 sm:py-16">
         <div className={LAYOUT_FORM_INNER_CLASS}>
           <div className="text-center mb-10 sm:mb-12">
-            <img src={stayseeMark} alt="" width={860} height={1195}
+            <img src={stayseeMark} alt="" width={461} height={640}
               className="mx-auto mb-3 h-32 sm:h-40 w-auto" />
             <h1 data-theme={theme.name} className={`${theme.textPrimary} staysee-wordmark text-2xl font-light tracking-wide mb-2`}>
               StaySee AI
@@ -26,12 +26,11 @@ export function WelcomeScreen() {
             </p>
           </div>
 
-          <div className="text-center mb-10 sm:mb-12">
-            <p className={`${theme.textPrimary} text-[19px] sm:text-xl font-light leading-[1.75] tracking-tight`}>
-              Иногда внутри слишком много всего,
-            </p>
-            <p className={`${theme.textPrimary} text-[19px] sm:text-xl font-light leading-[1.75] tracking-tight`}>
-              чтобы держать это в себе.
+          <div className="text-center mb-10 sm:mb-12" style={{ containerType: 'inline-size' }}>
+            <p className={`${theme.textPrimary} font-light leading-[1.75] tracking-tight`} style={{ fontSize: 'min(1.1875rem, 6.6cqw)' }}>
+              <span className="block whitespace-nowrap">Иногда внутри</span>
+              <span className="block whitespace-nowrap">слишком много всего,</span>
+              <span className="block whitespace-nowrap">чтобы держать это в себе.</span>
             </p>
           </div>
 

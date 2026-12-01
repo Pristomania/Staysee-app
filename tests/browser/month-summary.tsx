@@ -48,7 +48,7 @@ const deps: MonthSummaryDeps = {
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider>
     <div className="p-4">
-      <MonthSummarySection userId="u" conversationId="c" cardClass="w-full rounded-xl border border-white/10 bg-white/5" deps={deps} />
+      <MonthSummarySection userId="u" conversationId="c" deps={deps} />
     </div>
   </ThemeProvider>,
 );
@@ -56,7 +56,7 @@ createRoot(document.getElementById('root')!).render(
 const pause = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms));
 const section = () => document.querySelector<HTMLElement>('[data-month-summary]')!;
 const words = () => section().textContent ?? '';
-const makeButton = () => [...section().querySelectorAll('button')].find((b) => /итоги месяца|Готовлю/i.test(b.textContent ?? ''))!;
+const makeButton = () => [...section().querySelectorAll('button')].find((b) => /динамику месяца|Динамика месяца|Готовлю/i.test(b.textContent ?? ''))!;
 const check = (yes: unknown, message: string) => { if (!yes) throw Error(message); };
 const until = async (done: () => unknown, message: string) => {
   for (let i = 0; i < 200; i += 1) {
@@ -78,7 +78,8 @@ async function run() {
     check(started === 1, 'запрошено не один раз');
     passed.push('пока готовится, кнопка выключена и есть пояснение');
     await until(() => section().querySelector('[data-month-entry]'), 'итоги не появились (после неудачного опроса тоже)');
-    await until(() => words().includes('Следующие итоги можно сделать с 30 декабря'), 'нет даты следующих');
+    await until(() => makeButton().textContent?.includes('доступна 30 декабря'), 'нет даты следующих');
+    check(section().querySelector('[data-month-entry] button')?.textContent === 'Обзор от 30 ноября 2026 г.', 'у вкладки нет даты');
     check(words().includes('Коротко о месяце') && !words().includes('##') && !words().includes('**'), 'значки разметки видны');
     check(section().querySelector('strong')?.textContent === 'плотным', 'выделение не показано');
     check(makeButton().disabled, 'кнопка включена в течение 30 дней');

@@ -155,6 +155,8 @@ const withoutConfirmed = buildWeeklyReflectionPrompt({
   linkedPairs: [],
 });
 assert(withoutConfirmed.includes("Подтверждённых фактов пока нет"), "should show the empty-state line when there is nothing confirmed yet");
+// The owner, 29.11 and 01.12.2026: no dates in the dynamics.
+assert(withoutConfirmed.includes("Дат в тексте не пиши: ни чисел, ни названий месяцев."), "should ask for no dates in the text");
 
 console.log("All buildWeeklyReflectionPrompt confirmed-memory cases passed.");
 

@@ -6,8 +6,8 @@ import { CodePad } from './CodePad';
 import { NewCode } from './NewCode';
 
 /**
- * Covers the app while it waits for the person's code: when the page is opened, after five minutes away from it and
- * after five minutes without a touch. The app underneath stays as it was and cannot be reached. To a person who has no
+ * Covers the app while it waits for the person's code: when the app is opened, after five minutes away from it and after
+ * five minutes without a touch (a page loaded anew within those five minutes does not ask, appLockSession.ts). The app underneath stays as it was and cannot be reached. To a person who has no
  * code on this device and has not said no, it first offers to set one (right after registration, owner's request).
  */
 export function AppLockGate(props: {
@@ -54,12 +54,14 @@ export function AppLockGate(props: {
       if (hasAppCode(window.localStorage, userId)) appLockSession.close();
     };
     const touched = () => {
+      appLockSession.seen();
       window.clearTimeout(idle);
       idle = window.setTimeout(lockIfCoded, AWAY_LOCK_MS);
     };
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
         leftAt = Date.now();
+        appLockSession.seen({ leaving: true });
         return;
       }
       // Timers sleep with the page, so the absence is measured by the clock.

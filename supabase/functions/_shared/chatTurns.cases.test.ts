@@ -10,7 +10,7 @@ import { dirname, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { beginTurn, readSavedReply, turnKey } from "./chatTurns.ts";
+import { beginTurn, readSavedReply, turnKey, turnWasCancelled } from "./chatTurns.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (path: string) => readFileSync(resolve(here, path), "utf8").replace(/\r\n/g, "\n");
@@ -37,6 +37,22 @@ describe("beginning a turn", () => {
   it("a database that cannot be asked lets the message through the old way", async () => {
     assert.equal(await beginTurn(db({ data: null, error: { code: "X" } }), "u", "request-1", "c"), "untracked");
     assert.equal(await beginTurn(db("throws"), "u", "request-1", "c"), "untracked");
+  });
+});
+
+describe("a message stopped while it waited", () => {
+  const rows = (answer: { data: unknown; error: unknown } | "throws") => ({
+    from: () => ({ select: () => ({ eq: () => ({ eq: () => (answer === "throws" ? Promise.reject(new Error("network")) : Promise.resolve(answer)) }) }) }),
+  });
+
+  it("is known by its turn", async () => {
+    assert.equal(await turnWasCancelled(rows({ data: [{ state: "cancelled" }], error: null }), "u", "request-1"), true);
+    assert.equal(await turnWasCancelled(rows({ data: [{ state: "answering" }], error: null }), "u", "request-1"), false);
+  });
+
+  it("a database that cannot be asked stops nothing", async () => {
+    assert.equal(await turnWasCancelled(rows({ data: null, error: { code: "X" } }), "u", "request-1"), false);
+    assert.equal(await turnWasCancelled(rows("throws"), "u", "request-1"), false);
   });
 });
 

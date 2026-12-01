@@ -78,10 +78,21 @@ describe("the report at the end of the free messages", () => {
     // It is waited for on the screen, so the model answers without long thinking; the month summary keeps the trial's way.
     assert.equal(TRIAL_REPORT.thinking, false);
     assert.equal(MONTH_LOOK_BACK.thinking, true);
-    assert.match(MONTH_LOOK_BACK.system, /рядом дата в виде ДД\.ММ/);
     assert.ok(TRIAL_REPORT.minMessages <= 5);
     const text = await makeMonthSummary(MESSAGES, async () => body("«выдумано» и «Ёлку ставить не хочу»"), () => 0, TRIAL_REPORT);
     assert.match(text, /выдумано и «Ёлку ставить не хочу»/);
+  });
+});
+
+describe("no dates in what the person reads (the owner, 29.11 and 01.12.2026)", () => {
+  it("neither the month nor the report after the free messages asks for them", () => {
+    for (const about of [MONTH_LOOK_BACK, TRIAL_REPORT]) {
+      assert.match(about.system, /Дата перед сообщением нужна только тебе, чтобы видеть порядок\. Дат в тексте не пиши: ни чисел, ни названий месяцев\./);
+      assert.doesNotMatch(about.system, /с датами|ДД\.ММ|суть, дата|по датам|дата в виде/);
+    }
+    assert.match(MONTH_LOOK_BACK.system, /## Что было важным\nДо 5 пунктов: суть и дословная цитата\./);
+    assert.match(MONTH_LOOK_BACK.system, /## Что менялось\nТолько то изменение, которое видно по порядку сообщений/);
+    assert.match(MONTH_LOOK_BACK.system, /## Что повторялось\nТемы, к которым человек возвращался\.\n/);
   });
 });
 
