@@ -19,7 +19,7 @@ export function ThemePicker({ compact = false, inline = false, dense = false }: 
   if (compact) {
     return (
       <div className={`flex ${dense ? 'flex-nowrap gap-x-1 sm:gap-x-2' : 'flex-wrap gap-x-2'} items-center justify-center gap-y-1`}>
-      <div role="group" aria-label="Оформление" className={`inline-flex shrink-0 items-center ${inline ? 'gap-0' : 'gap-1'} ${dense ? `rounded-lg border px-1 ${theme.surface} ${theme.border}` : ''}`} style={{ '--theme-control-accent': THEME_PREVIEW[themeName].accent } as CSSProperties}>
+      <div role="group" aria-label="Оформление" className={`inline-flex shrink-0 items-center ${inline ? 'gap-0' : 'gap-1'} ${dense ? 'px-1' : ''}`} style={{ '--theme-control-accent': THEME_PREVIEW[themeName].accent } as CSSProperties}>
         {!inline && <span className={`mr-1 text-xs font-light ${theme.textSecondary}`}>Темы</span>}
         <Palette className={`${dense ? 'hidden min-[360px]:block' : ''} mr-1 h-[18px] w-[18px] ${theme.textSecondary}`} strokeWidth={1.5} aria-hidden />
         {ORDER.map((name) => (
