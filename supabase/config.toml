@@ -55,3 +55,14 @@ verify_jwt = false
 
 [functions.robokassa-live-result]
 verify_jwt = false
+
+# Prepared only; sales remain disabled. Cancellation requires the person's verified session, even while sales are off.
+[functions.robokassa-live-create]
+verify_jwt = true
+
+[functions.robokassa-subscription]
+verify_jwt = true
+
+# Scheduler authenticates its own strong BILLING_WORKER_SECRET, never the public anon key.
+[functions.robokassa-billing-worker]
+verify_jwt = false

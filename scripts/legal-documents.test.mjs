@@ -49,7 +49,7 @@ it('uses the actual feature flags and renewal limits instead of promising disabl
 
 it('the offer says what the owner decided on 30.11.2026', () => {
   const offer = loadLegalDocs().offer.replace(/ /g, ' ');
-  assert.match(offer, /\*\*Редакция:\*\* 1\.7/);
+  assert.match(offer, /\*\*Редакция:\*\* 1\.8/);
   assert.match(offer, /\| Стэйси тебя знает \| 700 \| 30 дней с подтверждения оплаты \| 6 бесед;/);
   // Owner, 30.11.2026: no prices and no daily limits in the offer; the prices change with ten days' notice.
   assert.doesNotMatch(offer, /₽|Стоимость \||За 24 часа|за сутки не более/);
@@ -82,7 +82,7 @@ it('the paid plans are a subscription with automatic charges, the packs are boug
   assert.match(offer, /Дополнительные пакеты сообщений и минут голоса покупаются разово/);
   assert.match(offer, /Новая цена подписки применяется к списаниям после окончания этого срока/);
   assert.match(offer, /Подписка на платный тариф оплачивается только банковской картой/);
-  assert.match(offer, /в том числе при каждом автоматическом списании/);
+  assert.match(offer, /включая каждое автоматическое списание за новый период подписки/);
   assert.match(offer, /списания за тариф «Стэйси тебя помнит» прекращаются/);
   assert.match(offer, /При удалении учётной записи подписка отключается/);
   // The consent and the policy name the data of the payments and the subscription; the card itself never reaches us.
