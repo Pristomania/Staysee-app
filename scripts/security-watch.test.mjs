@@ -45,6 +45,9 @@ describe('reading the journals', () => {
 
   it('tells when there is no fresh copy of the database', () => {
     assert.deepEqual(codes({ backupFresh: false }), ['backup:1']);
+    // The copy outside the server (Yandex, 01.12.2026): told only when it is set up and did not leave.
+    assert.deepEqual(codes({ offsiteFresh: false }), ['offsite_backup:1']);
+    assert.deepEqual(codes({ offsiteFresh: true }), []);
   });
 
   it('tells about a flood, a strange sign-in to the server, changed keys and big spending', () => {

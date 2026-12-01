@@ -38,6 +38,9 @@ describe("the letter", () => {
   });
 
   it("speaks of the missing copy by itself, not as a break-in", () => {
+    const away = composeSecurityNotice([{ code: "offsite_backup", count: 1 }], at);
+    assert.ok(away.startsWith("⚠️ StaySee: копия базы не ушла в Яндекс") && away.includes("Что сделать:"));
+    assert.ok(composeSecurityNotice([{ code: "offsite_backup", count: 1 }, { code: "flood", count: 400 }], at).includes("не отправлена в Яндекс"));
     const text = composeSecurityNotice([{ code: "backup", count: 1 }], at);
     assert.ok(text.startsWith("⚠️ StaySee: не сделана копия базы") && text.includes("Что сделать:"));
     assert.ok(composeSecurityNotice([{ code: "backup", count: 1 }, { code: "flood", count: 400 }], at).includes("копия базы"));

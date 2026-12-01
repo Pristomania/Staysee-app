@@ -13,6 +13,7 @@ const LINES = {
   keys_changed: (n: number) => `изменился список ключей, которыми входят на сервер (${n})`,
   spend: (n: number) => `у некоторых аккаунтов расход за сутки больше 300 ₽: ${n}`,
   backup: () => "ежедневная копия базы не сделана или повреждена",
+  offsite_backup: () => "ночная копия базы не отправлена в Яндекс",
 } as const;
 
 export type SecurityFinding = { code: keyof typeof LINES; count: number };
@@ -48,6 +49,15 @@ export function composeSecurityNotice(findings: SecurityFinding[], at: Date): st
       effect: "Если сейчас что-то сломается, пропадёт всё, что появилось после последней целой копии.",
       action: "Перешлите это сообщение разработчику.",
       marks: "разбор журналов, код backup",
+    }, at);
+  }
+  if (findings.every((finding) => finding.code === "offsite_backup")) {
+    return composeOwnerAlert({
+      title: "копия базы не ушла в Яндекс",
+      happened: "Ночная копия на самом сервере есть, а вторая, вне сервера, не отправилась.",
+      effect: "Если пропадёт сам сервер, пропадёт всё, что появилось после последней отправленной копии.",
+      action: "Перешлите это сообщение разработчику.",
+      marks: "разбор журналов, код offsite_backup",
     }, at);
   }
   return composeOwnerAlert({
