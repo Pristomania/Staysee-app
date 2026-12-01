@@ -92,7 +92,7 @@ assert(route.model === APPROVED_MODEL_KIMI_K26 && route.source === "request", "a
 console.log("\n=== the cost ===\n");
 assert(Math.abs(calculateCostFromTokens(APPROVED_MODEL_DEEPSEEK_V4_PRO, 1_000_000, 0) - 0.9) < 1e-6, "DeepSeek V4 Pro on OpenRouter: 0.90 dollar per million of input");
 assert(Math.abs(calculateCostFromTokens(APPROVED_MODEL_KIMI_K26, 0, 1_000_000) - 3.41) < 1e-6, "Kimi K2.6 on OpenRouter: 3.41 dollars per million of output");
-assert(Math.abs(calculateCostFromTokens(APPROVED_MODEL_DEEPSEEK_V4_PRO_CLOUDRU, 1_000_000, 0) - 2.033) < 1e-6, "DeepSeek V4 Pro on Cloud.ru: 183 roubles per million at 90 roubles per dollar");
+assert(Math.abs(calculateCostFromTokens(APPROVED_MODEL_DEEPSEEK_V4_PRO_CLOUDRU, 1_000_000, 0, new Date(Date.UTC(2026, 11, 2, 11))) - 2.033) < 1e-6, "DeepSeek V4 Pro on Cloud.ru: 183 roubles per million at 90 roubles per dollar");
 assert(Math.abs(calculateCostFromTokens(APPROVED_MODEL_KIMI_K26_CLOUDRU, 0, 1_000_000) - 8.066) < 1e-6, "Kimi K2.6 on Cloud.ru: 725.9 roubles per million of output");
 
 console.log("\n=== the alert in Telegram ===\n");

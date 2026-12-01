@@ -194,4 +194,65 @@ const TOKEN = "test-access-token";
   console.log("✓ mismatched requestedUserId → user_id_mismatch, no userId leak");
 }
 
+// ── 8. The sign-in service does not answer: «temporarily unavailable», not «invalid token» (02.12.2026) ──────────
+
+{
+  const sleeps: number[] = [];
+  const asked = { count: 0 };
+  const answers: Array<FakeGetUserResult | "throws"> = [
+    { user: null, error: { message: "timeout", status: 504 } as never },
+    { user: null, error: { message: "timeout", status: 504 } as never },
+  ];
+  const result = await resolveVerifiedChatUser({
+    authorizationHeader: `Bearer ${TOKEN}`,
+    requestedUserId: undefined,
+    getUser: async () => {
+      asked.count += 1;
+      return answers[Math.min(asked.count - 1, answers.length - 1)] as FakeGetUserResult;
+    },
+    sleep: async (ms) => { sleeps.push(ms); },
+  });
+  assert(result.ok === false && result.status === 503 && result.reason === "auth_unavailable", "8.overload: 503 auth_unavailable");
+  assert(asked.count === 2 && sleeps.length === 1, "8.overload: asked once more after a short pause");
+  console.log("✓ a 5xx answer of the sign-in service twice → 503 auth_unavailable");
+}
+
+{
+  let asked = 0;
+  const result = await resolveVerifiedChatUser({
+    authorizationHeader: `Bearer ${TOKEN}`,
+    requestedUserId: undefined,
+    getUser: async () => {
+      asked += 1;
+      if (asked === 1) throw new Error("connection reset");
+      return { user: { id: VERIFIED_ID }, error: null };
+    },
+    sleep: async () => {},
+  });
+  assert(result.ok === true && result.userId === VERIFIED_ID && asked === 2, "8.blip: a thrown error is tried once more and then passes");
+  const dead = await resolveVerifiedChatUser({
+    authorizationHeader: `Bearer ${TOKEN}`,
+    requestedUserId: undefined,
+    getUser: async () => { throw new Error("connection refused"); },
+    sleep: async () => {},
+  });
+  assert(dead.ok === false && dead.status === 503 && dead.reason === "auth_unavailable", "8.dead: a service that cannot be reached is 503");
+  console.log("✓ a broken connection: tried again, then 503; a blip passes");
+}
+
+{
+  let asked = 0;
+  const refused = await resolveVerifiedChatUser({
+    authorizationHeader: `Bearer ${TOKEN}`,
+    requestedUserId: undefined,
+    getUser: async () => {
+      asked += 1;
+      return { user: null, error: { message: "bad jwt", status: 401 } as never };
+    },
+    sleep: async () => { throw new Error("must not wait for a refused token"); },
+  });
+  assert(refused.ok === false && refused.status === 401 && refused.reason === "invalid_token" && asked === 1, "8.refused: a refused token is 401, asked once");
+  console.log("✓ a refused token stays 401, asked once");
+}
+
 console.log("=== authUser.cases.test.ts OK ===");
