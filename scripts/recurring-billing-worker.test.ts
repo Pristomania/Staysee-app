@@ -41,3 +41,18 @@ test('notification crash retries only the undelivered channel, never acknowledge
   const again:string[]=[];await drainBillingNotifications(db,async row=>{again.push(String(row.channel));return true;});assert.deepEqual(again,['owner_telegram']);
  }finally{await db.close();}
 });
+test('manual entitlement committed after reservation is a known no-send, not a forever unknown payment',async()=>{
+ const {db,subscriptionId}=await setup();let changed=false,sent=0;
+ try{
+  const session={query:async(sql:string,args:unknown[]=[])=>{const result=await db.query(sql,args);if(sql.includes('prepare_billing_renewal')&&!changed){changed=true;await db.query("update user_usage_tiers set tier='premium',unlimited_usage=true,access_source='manual',paid_access_until=null where user_id=$1",[uid]);}return result;}};
+  assert.equal(await dispatchBillingRenewal(session,subscriptionId,config,async()=>{sent++;return new Response('OK');}),'not_sent');assert.equal(sent,0);
+  assert.equal(await scalar(db,"select dispatch_state as value from billing_checkout_details where phase='renewal'"),'not_sent');
+ }finally{await db.close();}
+});
+test('preparation SQL failure is observable and never pretends that a charge was attempted',async()=>{
+ const {db,subscriptionId}=await setup();try{
+  const session={query:async(sql:string,args:unknown[]=[])=>{if(sql.includes('prepare_billing_renewal'))throw Error('fixture SQL rollback');return db.query(sql,args);}};
+  await assert.rejects(dispatchBillingRenewal(session,subscriptionId,config,async()=>{throw Error('must not send');}),/billing_prepare_failed/);
+  assert.equal(await scalar(db,'select count(*)::int as value from billing_live_orders'),1);
+ }finally{await db.close();}
+});

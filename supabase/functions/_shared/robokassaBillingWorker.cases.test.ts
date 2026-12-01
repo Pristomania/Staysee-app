@@ -14,10 +14,13 @@ test('server state query signs invoice with password2; XML cannot itself grant a
  assert.equal(code,100);
 });
 test('unknown, contradictory, oversize or external-entity XML is never treated as success/failure',async()=>{
- for(const xml of ['<Result><Code>3</Code></Result>','<Result><Code>0</Code></Result><State><Code>999</Code></State>',
+ for(const xml of ['<Result><Code>1000</Code></Result>','<Result><Code>0</Code></Result><State><Code>999</Code></State>',
   '<Result><Code>0</Code></Result><State><Code>100</Code><Code>60</Code></State>','<!DOCTYPE x [<!ENTITY file SYSTEM "file:///private">]><Result><Code>0</Code></Result><State><Code>60</Code></State>','x'.repeat(17000)]){
  assert.equal(await providerOperationState('2000000000000',{merchantLogin:'StaySee_AI',password2:'fixture-two'},async()=>new Response(xml)),null);
  }
+});
+test('authoritative invoice absence is distinct from transport uncertainty',async()=>{
+ assert.equal(await providerOperationState('2000000000000',{merchantLogin:'StaySee_AI',password2:'fixture-two'},async()=>new Response('<OperationStateResponse><Result><Code>3</Code></Result></OperationStateResponse>')),-3);
 });
 test('response body that never finishes is cancelled by the real provider deadline',{timeout:20000},async()=>{
  let cancelled=false;const code=await providerOperationState('2000000000000',{merchantLogin:'StaySee_AI',password2:'fixture-two'},async()=>new Response(new ReadableStream({cancel(){cancelled=true;}})));

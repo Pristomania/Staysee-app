@@ -1,6 +1,7 @@
 import {buildLiveCheckout,type LiveCheckoutConfig} from './robokassaLiveCheckout.ts';
+import {validLiveResultConfig} from './robokassaLiveResult.ts';
 export type BillingIdentity={id:string;email:string};
-export type BillingHttpDeps={config:LiveCheckoutConfig;authenticate:(r:Request)=>Promise<BillingIdentity|null>;
+export type BillingHttpDeps={config:LiveCheckoutConfig & {password2?:string;resultEnabled?:boolean};authenticate:(r:Request)=>Promise<BillingIdentity|null>;
  create:(userId:string,body:Record<string,unknown>,signal:AbortSignal)=>Promise<Record<string,unknown>>;
  manage:(request:Request,subscriptionId:string|null,signal:AbortSignal)=>Promise<unknown>;now?:()=>number};
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -29,7 +30,9 @@ export function createBillingHttp(deps:BillingHttpDeps,route:'create'|'subscript
   if(origin&&!allowed.includes(origin))return respond(403,{error:'origin_not_allowed'});
   if(req.method==='OPTIONS')return respond(204,null);
   if(new URL(req.url).search)return respond(400,{error:'invalid_request'});
-  if(route==='create'&&!deps.config.enabled)return respond(503,{error:'payments_disabled'});
+  const c=deps.config;
+  if(route==='create'&&(!c.enabled||c.merchantLogin!=='StaySee_AI'||!c.password1?.trim()||c.password1.length>256||/[\r\n:]/.test(c.password1)
+   ||(c.testPasswords??[]).includes(c.password1)||c.password1===c.password2||!validLiveResultConfig({enabled:c.resultEnabled===true,merchantLogin:c.merchantLogin,password2:c.password2??'',testPasswords:c.testPasswords})))return respond(503,{error:'payments_disabled'});
   if(req.method!=='POST'&&!(route==='subscription'&&req.method==='GET'))return respond(405,{error:'method_not_allowed'});
   const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;
   try{

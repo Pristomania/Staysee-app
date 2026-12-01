@@ -8,7 +8,7 @@ import {sendPostboxMail} from './postboxMail.ts';
 function notificationText(row:Record<string,unknown>):string{
  const reference=row.order_id?` Номер заказа: ${row.order_id}.`:'';
  if(row.event==='paid_unfulfilled')return `StaySee: оплата получена, но доступ не выдан.${reference}\nПроверьте заказ и организуйте выдачу или возврат. Повторно списывать оплату нельзя.`;
- if(row.event==='renewal_unknown')return `StaySee: результат продления пока не подтверждён.${reference}\nНовая попытка списания заблокирована. Нужна сверка с Робокассой; при состоянии100 — повтор подписанного ResultURL.`;
+ if(row.event==='renewal_unknown')return `StaySee: результат оплаты пока не подтверждён.${reference}\nНовая попытка списания заблокирована. Нужна сверка с Робокассой; при состоянии100 — повтор подписанного ResultURL.`;
  if(row.event==='renewal_failed')return 'StaySee: продление подписки не удалось. Новый период не включён, повторного автосписания за этот период не будет. Оплаченный ранее доступ сохранён до конца своего срока.\nПроверить подписку и при желании оформить её заново: https://app.stayseeai.online';
  const price=typeof row.amount_kopecks==='number'?(row.amount_kopecks/100).toFixed(2):'';
  if(row.event==='price_change')return `StaySee: новая цена вашей подписки — ${price} ₽ за 30 дней. По новой цене автоматическое списание возможно не ранее чем через 10 дней после этого уведомления. Отключить автопродление можно в кабинете, оплаченный период сохранится.\nhttps://app.stayseeai.online`;
@@ -46,12 +46,18 @@ export function serveBillingWorker():void{
    // Private connection, never a transaction-pooler address: session advisory locks are required.
    await conn.unsafe("SET ROLE staysee_billing_worker; SET statement_timeout='5s'; SET lock_timeout='3s'");
    const session:BillingSession={query:async(sql,args=[])=>({rows:await conn.unsafe(sql,args as never[]) as unknown as Record<string,unknown>[]})};
-   await session.query('SELECT public.queue_billing_notices()');
-   // Closing new sales stops charges, not the reconciliation/notification queue for existing money.
-   if(config.enabled&&credentialsValid)for(const id of await listBillingRenewals(session))await dispatchBillingRenewal(session,id,config);
-   const unresolved=await session.query("SELECT o.id,o.invoice_id FROM public.billing_live_orders o JOIN public.billing_checkout_details d ON d.order_id=o.id WHERE d.phase='renewal' AND o.status='pending' AND d.dispatch_state<>'failed' AND d.dispatch_at<clock_timestamp()-interval '10 minutes' AND (d.reconcile_checked_at IS NULL OR d.reconcile_checked_at<clock_timestamp()-interval '30 minutes') ORDER BY d.dispatch_at LIMIT 2");
-   if(credentialsValid)for(const o of unresolved.rows){const state=await providerOperationState(String(o.invoice_id),{merchantLogin:config.merchantLogin,password2});await session.query('SELECT public.record_billing_provider_state($1,$2)',[o.id,state]);}
+   let cycleFailed=config.enabled&&!credentialsValid;
+   try{
+    await session.query('SELECT public.queue_billing_notices()');
+    // An expired initial checkout may have money in flight too. Only authoritative absence after its cutoff closes it.
+    const unresolved=await session.query("SELECT o.id,o.invoice_id FROM public.billing_live_orders o JOIN public.billing_checkout_details d ON d.order_id=o.id WHERE o.status='pending' AND ((d.phase='renewal' AND d.dispatch_state NOT IN ('failed','not_sent') AND d.dispatch_at<clock_timestamp()-interval '10 minutes') OR (d.phase='initial' AND d.dispatch_state IS DISTINCT FROM 'failed' AND o.expires_at<clock_timestamp()-interval '15 minutes')) AND (d.reconcile_checked_at IS NULL OR d.reconcile_checked_at<clock_timestamp()-interval '30 minutes') ORDER BY coalesce(d.dispatch_at,o.expires_at) LIMIT 2");
+    if(credentialsValid)for(const o of unresolved.rows){const state=await providerOperationState(String(o.invoice_id),{merchantLogin:config.merchantLogin,password2});await session.query('SELECT public.record_billing_provider_state($1,$2)',[o.id,state]);}
+    // Closing new sales stops charges, not the reconciliation/notification queue for existing money.
+    if(config.enabled&&credentialsValid)for(const id of await listBillingRenewals(session))await dispatchBillingRenewal(session,id,config);
+   }catch{cycleFailed=true;}
+   // A rolled-back preparation must not starve already committed payment alerts.
    await drainBillingNotifications(session,row=>deliver(row,session));
+   if(cycleFailed){console.error('[billing] cycle_incomplete');return respond(503,'billing_cycle_incomplete');}
    return respond(200,'billing_cycle_complete');
   }catch{console.error('[billing] cycle_incomplete');return respond(503,'billing_cycle_incomplete');}
   finally{try{await reserved?.release();}finally{await pool.end({timeout:1});}}

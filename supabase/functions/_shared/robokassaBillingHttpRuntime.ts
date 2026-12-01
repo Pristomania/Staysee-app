@@ -4,6 +4,7 @@ export function serveBillingHttp(route:'create'|'subscription'):void{
  const url=Deno.env.get('SUPABASE_URL')??'',key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'',anon=Deno.env.get('SUPABASE_ANON_KEY')??'';
  const config={enabled:Deno.env.get('ROBOKASSA_LIVE_CREATE_ENABLED')==='1'&&Deno.env.get('ROBOKASSA_MODE')==='live',
   merchantLogin:Deno.env.get('ROBOKASSA_LIVE_MERCHANT_LOGIN')??'',password1:Deno.env.get('ROBOKASSA_LIVE_PASSWORD_1')??'',
+  password2:Deno.env.get('ROBOKASSA_LIVE_PASSWORD_2')??'',resultEnabled:Deno.env.get('ROBOKASSA_LIVE_RESULT_ENABLED')==='1',
   testPasswords:['ROBOKASSA_TEST_PASSWORD_1','ROBOKASSA_TEST_PASSWORD_2'].map(n=>Deno.env.get(n)??'').filter(Boolean)};
  if(!url||!key||!anon){Deno.serve(()=>new Response('unavailable',{status:503,headers:{'cache-control':'no-store'}}));return;}
  const options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:(input:RequestInfo|URL,init?:RequestInit)=>fetch(input,{...init,signal:init?.signal??AbortSignal.timeout(10000)})}};

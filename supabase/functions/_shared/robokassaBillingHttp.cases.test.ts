@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import test from 'node:test';
 import {createBillingHttp} from './robokassaBillingHttp.ts';
-const config={enabled:false,merchantLogin:'StaySee_AI',password1:'fixture-one'};
+const config={enabled:false,merchantLogin:'StaySee_AI',password1:'fixture-one',password2:'fixture-two',resultEnabled:true};
 const uid='11111111-1111-4111-8111-111111111111',sid='22222222-2222-4222-8222-222222222222';
 const request=(body:unknown,origin='https://app.stayseeai.online')=>new Request('https://api.example.invalid/function',{method:'POST',headers:{origin,authorization:'Bearer fixture-session','content-type':'application/json'},body:typeof body==='string'?body:JSON.stringify(body)});
 test('cancellation remains usable while creating payments is disabled; identity comes from session only',async()=>{
@@ -20,4 +20,11 @@ test('guest, foreign origin, malformed/oversize/duplicate bodies cannot reach bi
 test('unknown database errors never disclose secrets and safe conflicts are actionable',async()=>{
  const deps={config,authenticate:async()=>({id:uid,email:'person@example.invalid'}),create:async()=>({}),manage:async()=>{throw Error('postgres://PASSWORD@private.server');}};
  const res=await createBillingHttp(deps,'subscription')(request({subscriptionId:sid}));assert.equal(res.status,503);assert.equal((await res.text()).includes('PASSWORD'),false);
+});
+test('checkout cannot touch SQL unless both signatures and ResultURL are usable',async()=>{
+ let storage=0;const deps={authenticate:async()=>({id:uid,email:'person@example.invalid'}),create:async()=>{storage++;return {};},manage:async()=>({autoRenew:false})};
+ for(const change of [{resultEnabled:false},{password2:''},{password2:'fixture-one'},{password1:''},{merchantLogin:'StaySeeAI'},{testPasswords:['fixture-two']}]){
+  const res=await createBillingHttp({...deps,config:{...config,enabled:true,...change}},'create')(request({}));assert.equal(res.status,503);
+ }
+ assert.equal(storage,0);
 });

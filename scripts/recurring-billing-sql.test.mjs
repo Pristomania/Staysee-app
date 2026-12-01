@@ -136,3 +136,59 @@ test('support cancellation is service-only and preserves the paid period',async(
   assert.equal(result.autoRenew,false);assert.equal((await row(db,'user_usage_tiers')).paid_access_until,before);assert.equal((await row(db,'billing_subscriptions')).cancel_reason,'support');
  }finally{await db.close();}
 });
+const premiumText='Даю согласие на автоматические списания: 4 900 ₽ каждые 30 дней за тариф «Стэйси тебя знает» с банковской карты, которой плачу сейчас, пока не отключу подписку. Принимаю условия оферты.';
+const key2='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+test('cabinet keeps the active chain visible and cancellation revokes pending upgrade too',async()=>{
+ const db=await database();try{
+  await confirm(db,await buy(db));const current=await row(db,'billing_subscriptions');
+  await buy(db,{product:'premium',text:premiumText,key:key2});
+  const view=await rpc(db,'get_my_subscription');assert.equal(view.id,current.id);assert.equal(view.pendingSubscriptions.length,1);
+  await rpc(db,'cancel_my_subscription',[current.id]);assert.equal(await scalar(db,"select count(*)::int as value from billing_subscriptions where auto_renew"),0);
+ }finally{await db.close();}
+});
+test('a pending upgrade blocks renewal until expired checkout is authoritatively absent',async()=>{
+ const db=await database();try{
+  await confirm(db,await buy(db));const current=await row(db,'billing_subscriptions');
+  const upgrade=await buy(db,{product:'premium',text:premiumText,key:key2});await due(db);
+  assert.equal(await prepare(db,current),null);
+  await db.query("update billing_live_orders set expires_at=clock_timestamp()-interval '16 minutes' where id=$1",[upgrade.id]);
+  await scalar(db,'select record_billing_provider_state($1,-3) as value',[upgrade.id]);
+  assert.ok(await prepare(db,current));
+  assert.equal((await confirm(db,upgrade)).status,'paid_unfulfilled','a closed obsolete initial invoice cannot replace a current chain');
+ }finally{await db.close();}
+});
+test('price returning to original amount still needs notice after a cheaper paid period',async()=>{
+ const db=await database();try{
+  await confirm(db,await buy(db));let s=await due(db);await db.exec("update billing_product_prices set amount_kopecks=199000 where product_id='basic'");
+  assert.equal(await prepare(db,s),null);const notice=await scalar(db,'select claim_billing_notification() as value');await scalar(db,'select finish_billing_notification($1,$2,true) as value',[notice.id,notice.lease_token]);
+  await db.exec("update billing_price_notices set delivered_at=clock_timestamp()-interval '11 days'");await confirm(db,await prepare(db,s));
+  s=await due(db);await db.exec("update billing_product_prices set amount_kopecks=249000 where product_id='basic'");assert.equal(await prepare(db,s),null);
+  assert.equal((await row(db,'billing_subscriptions')).accepted_amount_kopecks,249000);
+ }finally{await db.close();}
+});
+test('failed payments and obsolete period/revision notifications are never leased',async()=>{
+ const db=await database();try{
+  await confirm(db,await buy(db));await db.exec("update billing_subscriptions set next_charge_at=clock_timestamp()+interval '1 day'; select queue_billing_notices(); update billing_subscriptions set next_charge_at=clock_timestamp()+interval '30 days'");
+  assert.equal(await scalar(db,'select claim_billing_notification() as value'),null);
+  await db.exec("update billing_product_prices set amount_kopecks=259000 where product_id='basic'; select queue_billing_notices(); update billing_product_prices set amount_kopecks=269000 where product_id='basic'");
+  assert.equal(await scalar(db,'select claim_billing_notification() as value'),null);
+  const s=await due(db);await db.exec("update billing_product_prices set amount_kopecks=249000 where product_id='basic'");const renewal=await prepare(db,s);
+  await scalar(db,'select record_billing_provider_state($1,60) as value',[renewal.id]);await db.exec("update billing_notification_outbox set available_at=clock_timestamp()-interval '1 second'");
+  const events=[];for(let i=0;i<5;i++){const n=await scalar(db,'select claim_billing_notification() as value');if(!n)break;events.push(n.event);}
+  assert.equal(events.includes('renewal_unknown'),false);assert.equal(events.filter(x=>x==='renewal_failed').length,3);
+ }finally{await db.close();}
+});
+test('late replaced initial premium cannot upgrade or replace a newer basic chain',async()=>{
+ const db=await database();try{
+  const old=await buy(db,{product:'premium',text:premiumText});await db.query("update billing_live_orders set expires_at=clock_timestamp()-interval '1 second' where id=$1",[old.id]);
+  const fresh=await buy(db,{key:key2});await confirm(db,fresh);const end=(await row(db,'user_usage_tiers')).paid_access_until;
+  assert.equal((await confirm(db,old)).status,'paid_unfulfilled');assert.equal((await row(db,'user_usage_tiers')).tier,'basic');assert.equal((await row(db,'user_usage_tiers')).paid_access_until,end);
+  assert.equal(await scalar(db,"select count(*)::int as value from billing_subscriptions where auto_renew and status='active'"),1);
+ }finally{await db.close();}
+});
+test('new checkout needs latest effective terms, existing accepted key replays unchanged',async()=>{
+ const db=await database();try{
+  const o=await buy(db);await db.query("insert into billing_terms_versions values('1.9',$1,clock_timestamp()-interval '1 second',$2)",['a'.repeat(64),FISCAL]);
+  assert.equal((await buy(db)).id,o.id);await assert.rejects(buy(db,{product:'pack100',text:'',key:key2}),/terms_not_effective/);
+ }finally{await db.close();}
+});
