@@ -2,16 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
-import { supabase } from '../../lib/supabase';
-import { mapResetPasswordError } from '../../lib/authErrors';
-import { ROOM_COPY, roomDeletedLoginText } from '../../lib/roomCopy';
+import { roomDeletedLoginText } from '../../lib/roomCopy';
 import { AUTH_NOTICE_COPY, forgetAuthCallbackNotice, peekAuthCallbackNotice } from '../../lib/authCallbackNotice';
 import { forgetRoomDeletedNotice, peekRoomDeletedNotice } from '../../lib/roomDeletedNotice';
 import { APP_CODE_EXHAUSTED_COPY, forgetAppCodeNotice, peekAppCodeNotice } from '../../lib/appLockSession';
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import { ACCENT_TEXT_CLASS, AppContainer, LAYOUT_FORM_INNER_CLASS } from '../layout';
 import { PublicLegalLinks } from '../legal/PublicLegalLinks';
-import { SmartCaptcha } from '../auth/SmartCaptcha';
+import { PasswordRecoveryScreen } from './PasswordRecoveryScreen';
 
 export function LoginScreen() {
   const { signIn } = useAuth();
@@ -38,10 +36,7 @@ export function LoginScreen() {
     forgetAppCodeNotice();
   }, []);
   const [loading, setLoading] = useState(false);
-  const [resetBusy, setResetBusy] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
-  const [captchaToken, setCaptchaToken] = useState('');
-  const [captchaReset, setCaptchaReset] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,6 +58,8 @@ export function LoginScreen() {
       setLoading(false);
     }
   };
+
+  if (showRecovery) return <PasswordRecoveryScreen initialEmail={email} onBack={() => setShowRecovery(false)} />;
 
   return (
     <div className={`min-h-screen ${theme.bg} flex flex-col`}>
@@ -137,36 +134,9 @@ export function LoginScreen() {
               <p className={`${theme.textSecondary} text-xs font-light pt-0.5 text-center`}>{info}</p>
             )}
 
-            {showRecovery && <div className={theme.textSecondary}>
-              <p className="text-xs mb-2">Чтобы отправить письмо для восстановления пароля, пройдите проверку.</p>
-              <SmartCaptcha onToken={setCaptchaToken} resetKey={captchaReset} />
-            </div>}
-            <button
-              type="button"
-              disabled={resetBusy || !email.trim() || (showRecovery && !captchaToken)}
-              onClick={async () => {
-                setError(null);
-                setInfo(null);
-                if (!showRecovery) { setShowRecovery(true); return; }
-                if (!captchaToken) return;
-                setResetBusy(true);
-                try {
-                const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
-                  email.trim(),
-                  { redirectTo: window.location.origin, captchaToken },
-                );
-                if (resetErr) {
-                  setError(mapResetPasswordError(resetErr.message));
-                } else {
-                  setInfo(ROOM_COPY.resetEmailHint);
-                  setShowRecovery(false);
-                }
-                } catch { setError('Не удалось отправить письмо. Попробуйте ещё раз.'); }
-                finally { setResetBusy(false); setCaptchaToken(''); setCaptchaReset(n => n + 1); }
-              }}
-              className={`w-full text-center ${theme.textMuted} text-xs font-light underline underline-offset-2 decoration-dotted`}
-            >
-              {resetBusy ? 'Отправляю…' : showRecovery ? 'Отправить письмо' : 'Забыли пароль?'}
+            <button type="button" disabled={loading} onClick={() => setShowRecovery(true)}
+              className={`w-full text-center ${theme.textMuted} text-xs font-light underline underline-offset-2 decoration-dotted`}>
+              Забыли пароль?
             </button>
 
             <button

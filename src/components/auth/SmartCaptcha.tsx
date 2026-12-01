@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTheme } from '../../context/ThemeContext';
 
 type CaptchaApi = {
-  render: (container: HTMLElement, options: { sitekey: string; hl: 'ru'; callback: (token: string) => void }) => number;
+  render: (container: HTMLElement, options: { sitekey: string; hl: 'ru'; theme: 'dark' | 'light'; callback: (token: string) => void }) => number;
   destroy: (id: number) => void;
   subscribe: (id: number, event: string, callback: () => void) => () => void;
 };
@@ -32,6 +33,8 @@ function loadCaptcha(): Promise<CaptchaApi> {
 }
 
 export function SmartCaptcha({ onToken, resetKey = 0 }: { onToken: (token: string) => void; resetKey?: number }) {
+  const { theme } = useTheme();
+  const captchaTheme = theme.name === 'light' ? 'light' : 'dark';
   const container = useRef<HTMLDivElement>(null);
   const callback = useRef(onToken);
   callback.current = onToken;
@@ -44,7 +47,7 @@ export function SmartCaptcha({ onToken, resetKey = 0 }: { onToken: (token: strin
     callback.current(''); setFailed(false); setReady(false);
     loadCaptcha().then(api => {
       if (!active || !container.current) return;
-      const id = api.render(container.current, { sitekey: SITE_KEY, hl: 'ru', callback: token => {
+      const id = api.render(container.current, { sitekey: SITE_KEY, hl: 'ru', theme: captchaTheme, callback: token => {
         if (active) { callback.current(token); setFailed(false); }
       } });
       const subscriptions = [
@@ -57,10 +60,10 @@ export function SmartCaptcha({ onToken, resetKey = 0 }: { onToken: (token: strin
       setReady(true);
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; cleanup(); };
-  }, [resetKey, attempt]);
+  }, [resetKey, attempt, captchaTheme]);
   return (
     <div className="w-full min-w-0 space-y-2">
-      <div ref={container} style={{ minHeight: 100 }} />
+      <div ref={container} style={{ minHeight: 100, height: 100 }} />
       {!ready && !failed && <p className="text-xs opacity-70" role="status">Загружаем проверку «Я не робот»…</p>}
       {failed && <div className="text-xs" role="alert">
         <p>Не удалось загрузить проверку. Проверьте интернет и попробуйте ещё раз.</p>
