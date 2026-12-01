@@ -14,7 +14,7 @@ function jsonResponse(body, status = 200) {
 }
 
 /** One recorder with a fake database write and a fake provider; `inserts` collects what would be written. */
-function setup({ provider, insertStatus = 201, loadPricing } = {}) {
+function setup({ provider, insertStatus = 201, loadPricing, now } = {}) {
   const inserts = [];
   const warnings = [];
   const dbFetch = async (url, init) => {
@@ -29,6 +29,7 @@ function setup({ provider, insertStatus = 201, loadPricing } = {}) {
     warn: (message) => warnings.push(message),
     retries: 1,
     ...(loadPricing ? { loadPricing } : {}),
+    ...(now ? { now } : {}),
   });
   const wrapped = recorder.wrapFetch(provider ?? (async () => jsonResponse({})));
   return { recorder, wrapped, inserts, warnings };
@@ -133,11 +134,20 @@ describe("a chat call made through the wrapped fetch", () => {
 
   it("without a reported cost it is counted from the app's table of prices", async () => {
     const answer = { model: "deepseek-ai/DeepSeek-V4-Pro", usage: { prompt_tokens: 1000, completion_tokens: 500 }, choices: [{ finish_reason: "stop" }] };
-    const { wrapped, inserts } = setup({ provider: async () => jsonResponse(answer) });
+    const day = () => new Date(Date.UTC(2026, 11, 2, 11));
+    const { wrapped, inserts } = setup({ provider: async () => jsonResponse(answer), now: day });
     await wrapped("https://foundation-models.api.cloud.ru/v1/chat/completions", post({ model: "deepseek-ai/DeepSeek-V4-Pro" }));
     // 1000 * 2.033 + 500 * 8.133 per million tokens
     assert.equal(inserts[0].row.cost, 0.0060995);
     assert.equal(inserts[0].row.error_code, null);
+  });
+
+  it("at night, 22:00-07:00 Moscow time, it is counted at Cloud.ru's night price", async () => {
+    const answer = { model: "deepseek-ai/DeepSeek-V4-Pro", usage: { prompt_tokens: 1000, completion_tokens: 500 }, choices: [{ finish_reason: "stop" }] };
+    const { wrapped, inserts } = setup({ provider: async () => jsonResponse(answer), now: () => new Date(Date.UTC(2026, 11, 2, 20)) });
+    await wrapped("https://foundation-models.api.cloud.ru/v1/chat/completions", post({ model: "deepseek-ai/DeepSeek-V4-Pro" }));
+    // 1000 * 1.3556 + 500 * 3.2533 per million tokens
+    assert.equal(inserts[0].row.cost, 0.00298225);
   });
 
   it("when the prices cannot be loaded, the cost is 0 and marked, loudly", async () => {

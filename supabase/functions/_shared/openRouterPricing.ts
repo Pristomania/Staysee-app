@@ -57,6 +57,21 @@ export const OPENROUTER_MODEL_PRICING: Record<string, ModelPricing> = {
   "deepseek/deepseek-v4.1-flash": { inputPer1M: 0.05, outputPer1M: 0.199 },
 };
 
+/**
+ * Cloud.ru's night tariff (its answer of 30.11.2026): from 22:00 to 07:00 Moscow time it switches on by itself. Roubles with VAT per 1M tokens
+ * counted at 90 roubles a dollar: V4 Pro 122 / 292.80 (the day 183 / 732), Qwen3.5-397B 48.80 / 317.20. Other models have no night price here.
+ */
+export const NIGHT_PRICING: Record<string, ModelPricing> = {
+  "deepseek-ai/DeepSeek-V4-Pro": { inputPer1M: 1.3556, outputPer1M: 3.2533 },
+  "Qwen/Qwen3.5-397B-A17B": { inputPer1M: 0.5422, outputPer1M: 3.5244 },
+};
+
+/** True from 22:00 to 07:00 Moscow time, which is three hours ahead of UTC all year round. */
+export function isCloudruNight(at: Date): boolean {
+  const hour = (at.getUTCHours() + 3) % 24;
+  return hour >= 22 || hour < 7;
+}
+
 const DEFAULT_PRICING: ModelPricing = { inputPer1M: 1.0, outputPer1M: 3.0 };
 
 export function getModelPricing(model: string): ModelPricing {
@@ -72,9 +87,10 @@ export function getModelPricing(model: string): ModelPricing {
 export function calculateCostFromTokens(
   model: string,
   promptTokens: number,
-  completionTokens: number
+  completionTokens: number,
+  at: Date = new Date()
 ): number {
-  const p = getModelPricing(model);
+  const p = (isCloudruNight(at) ? NIGHT_PRICING[model.trim()] : undefined) ?? getModelPricing(model);
   const cost =
     (promptTokens * p.inputPer1M + completionTokens * p.outputPer1M) / 1_000_000;
   return Math.round(cost * 1e8) / 1e8;
@@ -92,10 +108,11 @@ export function resolveRequestCost(
   model: string,
   usage: OpenRouterUsagePayload,
   promptTokens: number,
-  completionTokens: number
+  completionTokens: number,
+  at: Date = new Date()
 ): number {
   if (typeof usage.cost === "number" && Number.isFinite(usage.cost) && usage.cost >= 0) {
     return Math.round(usage.cost * 1e8) / 1e8;
   }
-  return calculateCostFromTokens(model, promptTokens, completionTokens);
+  return calculateCostFromTokens(model, promptTokens, completionTokens, at);
 }

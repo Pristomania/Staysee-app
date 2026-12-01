@@ -12,6 +12,7 @@ import { CONSENT_META } from '../../content/legal/consent';
 import { AGE_18_META } from '../../lib/consents';
 import { ACCENT_TEXT_CLASS, AppContainer, LAYOUT_FORM_INNER_CLASS } from '../layout';
 import { PASSWORD_MIN_LENGTH, PASSWORD_TOO_SHORT } from '../../lib/passwordRules';
+import { SmartCaptcha } from '../auth/SmartCaptcha';
 
 export function RegisterScreen() {
   const { signUp } = useAuth();
@@ -27,11 +28,13 @@ export function RegisterScreen() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [confirmedAge18, setConfirmedAge18] = useState(draft?.confirmedAge18 ?? false);
   const [acceptedTerms, setAcceptedTerms] = useState(draft?.acceptedTerms ?? false);
   const [acceptedPd, setAcceptedPd] = useState(draft?.acceptedPd ?? false);
 
-  const canSubmit = confirmedAge18 && acceptedTerms && acceptedPd && !loading;
+  const canSubmit = confirmedAge18 && acceptedTerms && acceptedPd && !!captchaToken && !loading;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,6 +54,7 @@ export function RegisterScreen() {
     }
     if (password !== confirmPassword) { setError('Пароли не совпадают'); return; }
     if (password.length < PASSWORD_MIN_LENGTH) { setError(PASSWORD_TOO_SHORT); return; }
+    if (!captchaToken) { setError('Пройдите проверку «Я не робот».'); return; }
     setLoading(true);
     try {
       // What the person agreed to: the version and the hash of the exact texts the app shows.
@@ -59,7 +63,7 @@ export function RegisterScreen() {
         pd_processing: { version: CONSENT_META.version, sha256: CONSENT_META.sha256 },
         // The tick that the person is 18 or older (it is checked above): recorded like the other two.
         age_18: AGE_18_META,
-      });
+      }, captchaToken);
       if (result.error) {
         setError(mapSignUpError(result.error.message));
         return;
@@ -79,6 +83,8 @@ export function RegisterScreen() {
       setError(mapSignUpError('auth_timeout'));
     } finally {
       setLoading(false);
+      setCaptchaToken('');
+      setCaptchaReset(n => n + 1);
     }
   };
 
@@ -95,12 +101,19 @@ export function RegisterScreen() {
 
         <div className={`flex-1 flex flex-col justify-center pb-6 ${LAYOUT_FORM_INNER_CLASS}`}>
 
-        <div className="text-center mb-10 sm:mb-12">
+        <div className="text-center mb-6 sm:mb-8">
           <h1 className={`${theme.textPrimary} text-[19px] sm:text-xl font-light leading-[1.75] tracking-tight mb-2`}>
             Создаём <span className={ACCENT_TEXT_CLASS}>пространство</span>.
           </h1>
           <p className={`${theme.textSecondary} text-sm font-light leading-[1.75] opacity-90`}>
             Ваше личное место для беседы.
+          </p>
+          <p className={`mt-4 text-sm font-light ${theme.textMuted}`}>
+            {ROOM_COPY.alreadyHaveRoom}{' '}
+            <button type="button" onClick={() => navigateTo('login')}
+              className={`${theme.textSecondary} underline underline-offset-4 decoration-dotted hover:opacity-80`}>
+              Войти
+            </button>
           </p>
         </div>
 
@@ -239,6 +252,7 @@ export function RegisterScreen() {
             <p className={`${theme.textSecondary} text-xs font-light pt-0.5 leading-relaxed`}>{info}</p>
           )}
 
+          <div className={theme.textSecondary}><SmartCaptcha onToken={setCaptchaToken} resetKey={captchaReset} /></div>
           {/* Submit */}
           <button
             type="submit"
@@ -254,19 +268,7 @@ export function RegisterScreen() {
           </button>
         </form>
 
-        {/* Divider */}
-        <div className={`my-9 h-px ${theme.divider} opacity-60`} />
 
-        {/* Login link */}
-        <div className="text-center space-y-2">
-          <p className={`${theme.textMuted} text-xs font-light`}>{ROOM_COPY.alreadyHaveRoom}</p>
-          <button
-            onClick={() => navigateTo('login')}
-            className={`${theme.textSecondary} text-sm font-light underline underline-offset-4 decoration-dotted transition-opacity duration-200 hover:opacity-80`}
-          >
-            Войти
-          </button>
-        </div>
 
         </div>
       </AppContainer>

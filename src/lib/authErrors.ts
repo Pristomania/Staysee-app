@@ -44,7 +44,7 @@ export function mapSignUpError(message: string): string {
     return 'Регистрация временно отключена на стороне сервера.';
   }
   if (m.includes('captcha')) {
-    return 'В Supabase включена captcha, но в приложении она не настроена.';
+    return 'Не удалось подтвердить проверку «Я не робот». Пройдите её ещё раз.';
   }
 
   return 'Не получилось создать комнату. Попробуйте другой email или войдите, если уже регистрировались.';
@@ -72,7 +72,7 @@ export function mapResetPasswordError(message: string): string {
     return 'Некорректный email. Проверьте опечатки.';
   }
   if (m.includes('captcha')) {
-    return 'В Supabase включена captcha для Auth, но в приложении она не настроена. Отключите captcha в Dashboard или настройте Turnstile/hCaptcha.';
+    return 'Не удалось подтвердить проверку «Я не робот». Пройдите её ещё раз.';
   }
 
   return `Не удалось отправить письмо: ${message}`;

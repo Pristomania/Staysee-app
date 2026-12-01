@@ -2,15 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
-import { supabase } from '../../lib/supabase';
-import { mapResetPasswordError } from '../../lib/authErrors';
-import { ROOM_COPY, roomDeletedLoginText } from '../../lib/roomCopy';
+import { roomDeletedLoginText } from '../../lib/roomCopy';
 import { AUTH_NOTICE_COPY, forgetAuthCallbackNotice, peekAuthCallbackNotice } from '../../lib/authCallbackNotice';
 import { forgetRoomDeletedNotice, peekRoomDeletedNotice } from '../../lib/roomDeletedNotice';
 import { APP_CODE_EXHAUSTED_COPY, forgetAppCodeNotice, peekAppCodeNotice } from '../../lib/appLockSession';
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import { ACCENT_TEXT_CLASS, AppContainer, LAYOUT_FORM_INNER_CLASS } from '../layout';
 import { PublicLegalLinks } from '../legal/PublicLegalLinks';
+import { PasswordRecoveryScreen } from './PasswordRecoveryScreen';
 
 export function LoginScreen() {
   const { signIn } = useAuth();
@@ -37,7 +36,7 @@ export function LoginScreen() {
     forgetAppCodeNotice();
   }, []);
   const [loading, setLoading] = useState(false);
-  const [resetBusy, setResetBusy] = useState(false);
+  const [showRecovery, setShowRecovery] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,6 +58,8 @@ export function LoginScreen() {
       setLoading(false);
     }
   };
+
+  if (showRecovery) return <PasswordRecoveryScreen initialEmail={email} onBack={() => setShowRecovery(false)} />;
 
   return (
     <div className={`min-h-screen ${theme.bg} flex flex-col`}>
@@ -133,28 +134,9 @@ export function LoginScreen() {
               <p className={`${theme.textSecondary} text-xs font-light pt-0.5 text-center`}>{info}</p>
             )}
 
-            <button
-              type="button"
-              disabled={resetBusy || !email.trim()}
-              onClick={async () => {
-                setError(null);
-                setInfo(null);
-                setResetBusy(true);
-                const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
-                  email.trim(),
-                  { redirectTo: window.location.origin },
-                );
-                setResetBusy(false);
-                if (resetErr) {
-                  console.error('[resetPassword]', resetErr);
-                  setError(mapResetPasswordError(resetErr.message));
-                } else {
-                  setInfo(ROOM_COPY.resetEmailHint);
-                }
-              }}
-              className={`w-full text-center ${theme.textMuted} text-xs font-light underline underline-offset-2 decoration-dotted`}
-            >
-              {resetBusy ? 'Отправляю…' : 'Забыли пароль?'}
+            <button type="button" disabled={loading} onClick={() => setShowRecovery(true)}
+              className={`w-full text-center ${theme.textMuted} text-xs font-light underline underline-offset-2 decoration-dotted`}>
+              Забыли пароль?
             </button>
 
             <button

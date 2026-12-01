@@ -9,6 +9,7 @@ import {supabase} from '../../src/lib/supabase';
 import {ConversationAccessGate} from '../../src/components/ConversationAccessGate';
 import {accessGateKey,rememberAccessYes,forgetAccessYes} from '../../src/lib/accessGate';
 import {forgetRoomDeletedNotice,peekRoomDeletedNotice} from '../../src/lib/roomDeletedNotice';
+import {saveAppCode,hasAppCode,checkAppCode,removeAppCode,shouldOfferAppCode} from '../../src/lib/appLock';
 import '../../src/index.css';
 
 const fixture=document.querySelector('#fixture')!;
@@ -17,7 +18,7 @@ const pause=(ms=35)=>new Promise<void>(done=>setTimeout(done,ms));
 const check=(condition:unknown,message:string)=>{if(!condition)throw Error(message);};
 let root:Root|null=null;
 const render=(node:React.ReactNode)=>{root?.unmount();root=createRoot(fixture);root.render(<ThemeProvider>{node}</ThemeProvider>);};
-function Probe(){const a=useAuth();return <><output id="auth-state" data-user={a.user?.id??'none'} data-profile={a.profile?.id??'none'} data-loading={String(a.loading)} data-recovery={String(a.passwordRecoveryPending)}>User:{a.user?.id??'none'}; profile:{a.profile?.id??'none'}; recovery:{String(a.passwordRecoveryPending)}</output><button id="refresh-profile" onClick={()=>void a.refreshProfile()}>Refresh profile</button><button id="explicit-sign-in" onClick={()=>void a.signIn('alpha@example.invalid','fictional-test-only')}>Explicit sign-in</button></>;}
+function Probe(){const a=useAuth();return <><output id="auth-state" data-user={a.user?.id??'none'} data-profile={a.profile?.id??'none'} data-loading={String(a.loading)} data-recovery={String(a.passwordRecoveryPending)}>User:{a.user?.id??'none'}; profile:{a.profile?.id??'none'}; recovery:{String(a.passwordRecoveryPending)}</output><button id="refresh-profile" onClick={()=>void a.refreshProfile()}>Refresh profile</button><button id="explicit-sign-in" onClick={()=>void a.signIn('alpha@example.invalid','fictional-test-only')}>Explicit sign-in</button><button id="ordinary-sign-out" onClick={()=>void a.signOut()}>Sign out</button><button id="forgot-code-sign-out" onClick={()=>void a.signOut({resetAppCode:true})}>Forgot code</button></>;}
 const state=(attribute:string)=>fixture.querySelector('#auth-state')?.getAttribute(attribute);
 const user=(id:string)=>({id,email:`${id}@example.invalid`,app_metadata:{},user_metadata:{},aud:'authenticated',created_at:'2026-01-01T00:00:00Z'});
 const session=(id:string)=>({user:user(id),expires_at:Math.floor(Date.now()/1000)+3600,access_token:'fictional-test-only',refresh_token:'fictional-test-only',token_type:'bearer',expires_in:3600});
@@ -51,6 +52,20 @@ async function withAuthBoundary(run:(boundary:{emit:(event:string,id:string|null
 }
 
 const tests:[string,()=>Promise<void>][]=[
+ ['ordinary sign-out preserves the device code; explicit forgotten-code recovery clears only that owner',()=>withAuthBoundary(async b=>{
+  try {
+   await saveAppCode(localStorage,'alpha','1234');await saveAppCode(localStorage,'beta','5678');
+   b.restore('alpha');await pause();fixture.querySelector<HTMLButtonElement>('#ordinary-sign-out')!.click();await pause();
+   check(hasAppCode(localStorage,'alpha'),'ordinary sign-out erased the code');
+   check(!shouldOfferAppCode(localStorage,'alpha'),'existing code offered for setup again');
+   check((await checkAppCode(localStorage,'alpha','1234')).state==='right','saved code no longer works');
+   fixture.querySelector<HTMLButtonElement>('#explicit-sign-in')!.click();await pause();
+   check(hasAppCode(localStorage,'alpha'),'sign-in erased saved code');
+   fixture.querySelector<HTMLButtonElement>('#forgot-code-sign-out')!.click();await pause();
+   check(!hasAppCode(localStorage,'alpha'),'forgotten code not reset');
+   check(hasAppCode(localStorage,'beta'),'another owner code erased');
+  } finally {removeAppCode(localStorage,'alpha');removeAppCode(localStorage,'beta');}
+ })],
  ['the complete app revisits auth navigation after callback popstate settles without reload',()=>withAuthBoundary(async b=>{
    window.dispatchEvent(new PopStateEvent('popstate',{state:null}));b.emit('SIGNED_IN','alpha');b.restore(null);await pause(1250);
    check(!!fixture.querySelector('[aria-label="Контекст"]'),'authenticated app stayed on welcome after history settled');

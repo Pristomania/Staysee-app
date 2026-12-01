@@ -206,7 +206,7 @@ function CodedApp({ children }: { children: React.ReactNode }) {
       userId={user?.id ?? null}
       offer={!passwordRecoveryPending && currentScreen !== 'reset-password'}
       onPassword={async () => {
-        await signOut();
+        await signOut({ resetAppCode: true });
         replaceNavigation('login');
       }}
     >
