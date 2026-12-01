@@ -51,7 +51,8 @@ const deps: VoiceDeps = {
         return { user: data.user, error };
       },
     });
-    return verified.ok ? { userId: verified.userId, token: verified.authToken } : null;
+    if (verified.ok) return { userId: verified.userId, token: verified.authToken };
+    return verified.status === 503 ? "unavailable" : null;
   },
   switchedOn: (userId) => voiceSwitchedOn(Deno.env.get("STAYSEE_VOICE_ACCOUNTS"), userId),
   async allowance(userId) {
