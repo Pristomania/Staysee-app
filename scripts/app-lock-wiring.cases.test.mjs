@@ -12,10 +12,11 @@ describe('the code on the app', () => {
     assert.match(app, /<CodedApp>\n\s+<PaywallProvider>\n\s+<AppContent \/>\n\s+<\/PaywallProvider>\n\s+<\/CodedApp>/);
   });
 
-  it('is forgotten with the sign-in, and the password asks no code on top', () => {
+  it('keeps the device code on ordinary sign-out; only explicit recovery resets it', () => {
     const auth = read('src/context/AuthContext.tsx');
-    const signOut = auth.slice(auth.indexOf('async function signOut()'), auth.indexOf('function completePasswordRecovery'));
-    assert.ok(signOut.indexOf('removeAppCode(window.localStorage, leaving)') < signOut.indexOf('supabase.auth.signOut()'));
+    const signOut = auth.slice(auth.indexOf('async function signOut('), auth.indexOf('function completePasswordRecovery'));
+    assert.match(signOut, /options\.resetAppCode && leaving/);
+    for (const file of ['src/App.tsx','src/components/screens/ProfileScreen.tsx']) assert.match(read(file), /await signOut\(\{ resetAppCode: true \}\)/);
     const signIn = auth.slice(auth.indexOf('async function signIn('), auth.indexOf('async function signUp('));
     assert.match(signIn, /appLockSession\.open\(signedIn\.id\)/);
   });

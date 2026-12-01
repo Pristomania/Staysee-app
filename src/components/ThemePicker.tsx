@@ -19,14 +19,14 @@ export function ThemePicker({ compact = false, inline = false, dense = false }: 
   if (compact) {
     return (
       <div className={`flex ${dense ? 'flex-nowrap gap-x-1 sm:gap-x-2' : 'flex-wrap gap-x-2'} items-center justify-center gap-y-1`}>
-      <div role="group" aria-label="Оформление" className={`inline-flex shrink-0 items-center ${inline ? 'gap-0' : 'gap-1'}`} style={{ '--theme-control-accent': THEME_PREVIEW[themeName].accent } as CSSProperties}>
+      <div role="group" aria-label="Оформление" className={`inline-flex shrink-0 items-center ${inline ? 'gap-0' : 'gap-1'} ${dense ? `rounded-lg border px-1 ${theme.surface} ${theme.border}` : ''}`} style={{ '--theme-control-accent': THEME_PREVIEW[themeName].accent } as CSSProperties}>
         {!inline && <span className={`mr-1 text-xs font-light ${theme.textSecondary}`}>Темы</span>}
-        <Palette className={`${dense ? 'hidden sm:block' : ''} mr-1 h-[18px] w-[18px] ${theme.textSecondary}`} strokeWidth={1.5} aria-hidden />
+        <Palette className={`${dense ? 'hidden min-[360px]:block' : ''} mr-1 h-[18px] w-[18px] ${theme.textSecondary}`} strokeWidth={1.5} aria-hidden />
         {ORDER.map((name) => (
           <button key={name} type="button" onClick={() => setTheme(name)}
             aria-label={allThemes[name].label} title={allThemes[name].label}
             aria-pressed={themeName === name}
-            className={`${dense ? 'h-6 w-5 sm:w-6' : inline ? 'h-6 w-6' : 'h-8 w-8'} flex shrink-0 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-control-accent)]`}>
+            className={`${dense ? 'h-8 w-6 min-[380px]:w-7' : inline ? 'h-6 w-6' : 'h-8 w-8'} flex shrink-0 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-control-accent)]`}>
             <span aria-hidden className={`h-3.5 w-3.5 rounded-full ${themeName === name ? 'ring-1 ring-[var(--theme-control-accent)] ring-offset-2' : ''}`}
               style={{ background: THEME_PREVIEW[name].bg, border: `1px solid ${THEME_PREVIEW[name].border}`, '--tw-ring-offset-color': THEME_PREVIEW[themeName].bg } as CSSProperties} />
           </button>
