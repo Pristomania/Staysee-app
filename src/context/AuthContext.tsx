@@ -43,7 +43,8 @@ interface AuthContextType {
   loading: boolean;
   /** User opened a password-reset link and must set a new password before using the app. */
   passwordRecoveryPending: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
+  /** `captchaToken`: the proof of the "I am not a robot" check, asked by the gateway after 3 wrong passwords (src/lib/signInGuard.ts). */
+  signIn: (email: string, password: string, captchaToken?: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, consents?: SignUpConsents, captchaToken?: string) => Promise<SignUpResult>;
   signOut: (options?: { resetAppCode?: boolean }) => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -303,9 +304,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [clearAuthView, rejectDeletedOwner]);
 
-  async function signIn(email: string, password: string) {
+  async function signIn(email: string, password: string, captchaToken?: string) {
     const recoveryRevision = recoveryRevisionRef.current;
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password, ...(captchaToken ? { options: { captchaToken } } : {}) });
     if (error) return { error };
 
     const identity = identityRef.current;

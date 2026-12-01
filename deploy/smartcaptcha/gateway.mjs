@@ -5,6 +5,37 @@ const HOSTS = new Set(['staysee.ru', 'www.staysee.ru', 'app.stayseeai.online']);
 const GUARDED = new Set(['/signup', '/recover', '/resend', '/otp', '/magiclink']);
 const MAX_BODY = 64 * 1024;
 
+// Guessing passwords (02.12.2026, the owner's rule): after 3 wrong passwords for one e-mail the next try needs the check
+// "I am not a robot"; after 5 the e-mail is closed for 15 minutes; a right password forgets the count. Kept in memory: a restart of the
+// gateway forgets it, which is fine for a rule of fifteen minutes. nginx adds its own brake per address (ten tries a minute).
+const CHECK_AFTER = 3;
+const CLOSE_AFTER = 5;
+const FORGET_AFTER_MS = 15 * 60_000;
+
+export function createAttemptGuard({ now = () => Date.now(), max = 20000 } = {}) {
+  const people = new Map();
+  const keyOf = email => String(email).trim().toLowerCase();
+  const fresh = (entry, at) => entry && at - entry.lastAt < FORGET_AFTER_MS;
+  return {
+    check(email) {
+      const key = keyOf(email); const at = now(); const entry = people.get(key);
+      if (!fresh(entry, at)) { people.delete(key); return { state: 'open' }; }
+      if (entry.fails >= CLOSE_AFTER) return { state: 'blocked', retryAfterSec: Math.max(1, Math.ceil((entry.lastAt + FORGET_AFTER_MS - at) / 1000)) };
+      if (entry.fails >= CHECK_AFTER) return { state: 'captcha' };
+      return { state: 'open' };
+    },
+    failure(email) {
+      const key = keyOf(email); const at = now(); const entry = people.get(key);
+      const fails = (fresh(entry, at) ? entry.fails : 0) + 1;
+      people.delete(key); // re-inserted last, so the oldest are the first to go when the memory is full
+      people.set(key, { fails, lastAt: at });
+      while (people.size > max) people.delete(people.keys().next().value);
+    },
+    success(email) { people.delete(keyOf(email)); },
+    size: () => people.size,
+  };
+}
+
 async function validateWithYandex({ secret, token, ip }) {
   const response = await fetch('https://smartcaptcha.cloud.yandex.ru/validate', {
     method: 'POST', body: new URLSearchParams({ secret, token, ...(ip ? { ip } : {}) }),
@@ -14,8 +45,9 @@ async function validateWithYandex({ secret, token, ip }) {
   return response.json();
 }
 
-export function createGateway({ upstream = 'http://auth:9999', secret, validate = validateWithYandex } = {}) {
+export function createGateway({ upstream = 'http://auth:9999', secret, validate = validateWithYandex, now = () => Date.now() } = {}) {
   const target = new URL(upstream);
+  const attempts = createAttemptGuard({ now });
   if (target.protocol !== 'http:') throw new Error('Private HTTP upstream required');
   const agent = new http.Agent({ keepAlive: true, maxSockets: 256 });
   const server = http.createServer(async (req, res) => {
@@ -31,8 +63,14 @@ export function createGateway({ upstream = 'http://auth:9999', secret, validate 
     }
     const path = rawPath.replace(/\/+$/, '') || '/';
     let body;
-    if (req.method === 'POST' && GUARDED.has(path)) {
-      if (!secret) { reject(503, 'captcha_unavailable'); return; }
+    // Signing in with a password: not every try, only the ones after wrong passwords (see createAttemptGuard).
+    const passwordGrant = req.method === 'POST' && path === '/token' && new URL(req.url, 'http://gateway').searchParams.get('grant_type') === 'password';
+    const guarded = req.method === 'POST' && GUARDED.has(path);
+    let guessedEmail = null;
+    let checkNeeded = guarded;
+    if (guarded || passwordGrant) {
+      if (guarded && !secret) { reject(503, 'captcha_unavailable'); return; }
+      let json = true;
       try {
         const chunks = []; let size = 0;
         for await (const chunk of req) {
@@ -40,23 +78,43 @@ export function createGateway({ upstream = 'http://auth:9999', secret, validate 
           if (size > MAX_BODY) { reject(413, 'request_too_large'); return; }
           chunks.push(chunk);
         }
-        body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-        if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error();
-      } catch { reject(400, 'invalid_json'); return; }
-      const token = body.gotrue_meta_security?.captcha_token;
-      if (typeof token !== 'string' || !token.trim() || token.length > 16000) {
-        reject(400, 'captcha_required'); return;
-      }
-      try {
-        // X-Real-IP is overwritten by nginx, not trusted from the public caller.
-        const ip = typeof req.headers['x-real-ip'] === 'string' ? req.headers['x-real-ip'] : '';
-        const result = await validate({ secret, token, ip });
-        if (result?.status !== 'ok' || !HOSTS.has(result.host)) {
-          reject(400, 'captcha_failed'); return;
+        const raw = Buffer.concat(chunks);
+        try {
+          body = JSON.parse(raw.toString('utf8'));
+          if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error();
+        } catch {
+          if (guarded) { reject(400, 'invalid_json'); return; }
+          json = false; body = raw; // not a sign-in this gateway can read: the service answers it as before
         }
-      } catch { reject(503, 'captcha_unavailable'); return; }
-      delete body.gotrue_meta_security;
-      body = Buffer.from(JSON.stringify(body));
+      } catch { reject(400, 'invalid_json'); return; }
+      if (passwordGrant && json && typeof body.email === 'string' && body.email.trim()) {
+        guessedEmail = body.email;
+        const standing = attempts.check(guessedEmail);
+        if (standing.state === 'blocked') {
+          res.setHeader('retry-after', String(standing.retryAfterSec));
+          reject(429, 'too_many_attempts'); return;
+        }
+        checkNeeded = standing.state === 'captcha';
+        if (checkNeeded && !secret) { reject(503, 'captcha_unavailable'); return; }
+      }
+      if (checkNeeded) {
+        const token = body.gotrue_meta_security?.captcha_token;
+        if (typeof token !== 'string' || !token.trim() || token.length > 16000) {
+          reject(400, 'captcha_required'); return;
+        }
+        try {
+          // X-Real-IP is overwritten by nginx, not trusted from the public caller.
+          const ip = typeof req.headers['x-real-ip'] === 'string' ? req.headers['x-real-ip'] : '';
+          const result = await validate({ secret, token, ip });
+          if (result?.status !== 'ok' || !HOSTS.has(result.host)) {
+            reject(400, 'captcha_failed'); return;
+          }
+        } catch { reject(503, 'captcha_unavailable'); return; }
+      }
+      if (json) {
+        delete body.gotrue_meta_security;
+        body = Buffer.from(JSON.stringify(body));
+      }
     }
     const headers = { ...req.headers, host: target.host };
     delete headers.connection;
@@ -66,6 +124,11 @@ export function createGateway({ upstream = 'http://auth:9999', secret, validate 
     }
     const proxy = http.request({ hostname: target.hostname, port: target.port, method: req.method,
       path: req.url, headers, agent }, upstreamResponse => {
+      // The answer of the service decides what counts: a wrong password (400) adds to the count, a right one (200) clears it.
+      if (guessedEmail !== null) {
+        if (upstreamResponse.statusCode === 400) attempts.failure(guessedEmail);
+        else if (upstreamResponse.statusCode === 200) attempts.success(guessedEmail);
+      }
       res.writeHead(upstreamResponse.statusCode || 502, upstreamResponse.headers);
       upstreamResponse.pipe(res);
       upstreamResponse.on('error', () => res.destroy());
