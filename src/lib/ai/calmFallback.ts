@@ -3,20 +3,50 @@
  * Mirrors supabase/functions/_shared/cost.ts CALM_ERRORS (exact strings; do not edit here alone).
  */
 
+/**
+ * «The model does not answer» (Cloud.ru down or restarting): says what is going on and when to come back (02.12.2026).
+ * The message is returned to the input and not spent for every plan (PR #273). Mirrors CALM_ERRORS.unavailable in cost.ts.
+ */
+export const UNAVAILABLE_REPLY =
+  'Сейчас у меня технические работы — я ненадолго пропала. Обычно это занимает несколько минут. Твоё сообщение не потрачено и осталось в поле ввода: загляни через 10–15 минут и отправь его ещё раз. Если я не отвечу больше часа, напиши в поддержку.';
+
+/** The app's own server is being updated (the gateway answers 502/503/504 for a moment). */
+export const UPDATING_REPLY =
+  'Идёт короткое обновление приложения — обычно оно занимает 2–3 минуты. Твоё сообщение не потрачено и осталось в поле ввода: отправь его ещё раз чуть позже.';
+
+/** The phone or computer cannot reach the app. */
+export const NO_CONNECTION_REPLY =
+  'Не получается связаться с приложением — возможно, пропал интернет. Проверь соединение и отправь сообщение ещё раз: оно осталось в поле ввода и не потрачено.';
+
+/** The general calm texts for a failure with no known cause. */
+const GENERAL_FALLBACK_TEXTS: readonly string[] = [
+  'Сейчас не могу ответить. Попробуй чуть позже.',
+  'Что-то пошло не так. Я здесь, но попробуй ещё раз через момент.',
+];
+
+/** The text for a failed request that came back with an error code: an update takes a few minutes, anything else stays general. */
+export function replyForHttpFailure(status: number): string {
+  if (status === 502 || status === 503 || status === 504) return UPDATING_REPLY;
+  return GENERAL_FALLBACK_TEXTS[Math.floor(Math.random() * GENERAL_FALLBACK_TEXTS.length)];
+}
+
 /** Edge CALM_ERRORS — exact match only. */
 export const SERVER_CALM_ERROR_TEXTS: readonly string[] = [
-  'Сейчас не могу ответить. Попробуй немного позже.',
+  UNAVAILABLE_REPLY,
   'Ты уже много работаешь со мной сегодня. Дай себе немного пространства — завтра я снова здесь.',
   'Доступ временно ограничен. Если это ошибка, напиши нам.',
   'Похоже, запрос уже отправляется. Подожди секунду.',
   // No reply came together: the message is given back (migration 126), so it is shown as a failure, not saved as a reply.
   'Сейчас ответ не собрался достаточно надёжно. Давай попробуем ещё раз с этого места.',
+  // The text before 02.12.2026: an old server (or an app opened before the change) still sends it, and it must not be saved as a reply.
+  'Сейчас не могу ответить. Попробуй немного позже.',
 ];
 
 /** Client-side fetch fallbacks (UI only). */
 export const CLIENT_CALM_FALLBACK_TEXTS: readonly string[] = [
-  'Сейчас не могу ответить. Попробуй чуть позже.',
-  'Что-то пошло не так. Я здесь, но попробуй ещё раз через момент.',
+  ...GENERAL_FALLBACK_TEXTS,
+  UPDATING_REPLY,
+  NO_CONNECTION_REPLY,
 ];
 
 const CALM_EXACT = new Set<string>([

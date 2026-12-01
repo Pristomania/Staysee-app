@@ -9,7 +9,11 @@
 import {
   classifyHttp200Content,
   isServerCalmFallback,
+  NO_CONNECTION_REPLY,
+  replyForHttpFailure,
   SERVER_CALM_ERROR_TEXTS,
+  UNAVAILABLE_REPLY,
+  UPDATING_REPLY,
 } from './calmFallback';
 import { isAiSendSuccess, type AiSendResult } from './sendResult';
 import { sendAuthorizedChatRequest } from './clientTransport.ts';
@@ -46,6 +50,22 @@ assert(
   }),
   'server_fallback is not success',
 );
+
+// ── «Temporarily unavailable» says why and when to come back (02.12.2026) ────────
+
+assert(unavailable === UNAVAILABLE_REPLY, 'the first server calm text is the unavailable one');
+for (const [name, text] of [['unavailable', UNAVAILABLE_REPLY], ['updating', UPDATING_REPLY], ['no connection', NO_CONNECTION_REPLY]] as const) {
+  assert(isServerCalmFallback(text), `${name} text is a known calm fallback, never saved as a reply`);
+  assert(/не потрачено/.test(text), `${name} text says the message was not spent`);
+  assert(/поле ввода/.test(text), `${name} text says the message stays in the input`);
+}
+assert(/10–15 минут/.test(UNAVAILABLE_REPLY) && /поддержк/.test(UNAVAILABLE_REPLY), 'unavailable text says when to come back and where to write');
+assert(/2–3 минуты/.test(UPDATING_REPLY), 'updating text says how long it takes');
+// A build of the app opened before this change still knows the old server text, and a new app must still know it from an old server.
+assert(isServerCalmFallback('Сейчас не могу ответить. Попробуй немного позже.'), 'the old unavailable text is still known');
+assert(classifyHttp200Content('Сейчас не могу ответить. Попробуй немного позже.').status === 'server_fallback', 'old unavailable text is still not a reply');
+assert(replyForHttpFailure(502) === UPDATING_REPLY && replyForHttpFailure(503) === UPDATING_REPLY && replyForHttpFailure(504) === UPDATING_REPLY, 'a gateway/restart answer means «updating»');
+assert(isServerCalmFallback(replyForHttpFailure(500)) && replyForHttpFailure(500) !== UPDATING_REPLY, 'other failures keep the general calm text');
 
 // ── HTTP 429 duplicate (handled in client as server_duplicate) ───────────────
 

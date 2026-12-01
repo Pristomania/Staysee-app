@@ -10,6 +10,7 @@ import type { MessageInputKind } from '../plans';
 export type { AiSendResult, AiSendStatus } from './sendResult';
 export { isAiSendSuccess } from './sendResult';
 export { isServerCalmFallback, classifyHttp200Content } from './calmFallback';
+import { NO_CONNECTION_REPLY, replyForHttpFailure } from './calmFallback';
 
 // ── Calm fallback replies (UI only — never persisted as AI messages) ───────────
 
@@ -198,7 +199,7 @@ export async function sendAiMessage(
     } catch {
       return {
         status: 'network_error',
-        userMessage: fallbackReply(),
+        userMessage: NO_CONNECTION_REPLY,
       };
     }
 
@@ -233,7 +234,7 @@ export async function sendAiMessage(
     if (!response.ok) {
       return {
         status: 'http_error',
-        userMessage: fallbackReply(),
+        userMessage: replyForHttpFailure(response.status),
       };
     }
 
@@ -266,7 +267,7 @@ export async function sendAiMessage(
     if (isAiRequestAborted(err) || signal?.aborted) throw new AiRequestAborted();
     return {
       status: 'network_error',
-      userMessage: fallbackReply(),
+      userMessage: NO_CONNECTION_REPLY,
     };
   } finally {
     if (clientKey) inFlight.delete(clientKey);
