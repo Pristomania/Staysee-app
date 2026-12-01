@@ -1,6 +1,6 @@
 services:
   captcha-gateway:
-    image: node:22-alpine
+    image: node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
     container_name: staysee-smartcaptcha
     restart: unless-stopped
     user: node
