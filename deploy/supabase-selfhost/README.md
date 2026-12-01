@@ -70,3 +70,13 @@ bash rehearsal.sh reset    # остановить и УДАЛИТЬ данные
 ## Миграции в будущем
 
 `rehearsal.sh migrate` применяет файлы из `supabase/migrations/`, которых ещё нет в `supabase_migrations.schema_migrations` (как это делает Supabase CLI), и записывает их туда. После переноса настоящей базы историю нужно перенести тоже (или пометить `rehearsal.sh mark`), иначе применятся все 95 заново.
+
+## Проверка «я не робот» (Yandex SmartCaptcha), с 01.12.2026
+
+Все пути входа (`/auth/v1/...`) в `kong.yml` идут не прямо в сервис входа, а через небольшой шлюз `captcha-gateway` (`smartcaptcha/gateway.mjs`, контейнер `staysee-smartcaptcha`, описан в `docker-compose.override.yml`). Шлюз проверяет ответ капчи у Яндекса для регистрации, входа, восстановления доступа и повторной отправки письма, остальное пропускает без изменений. Ключ сервера капчи (`SMARTCAPTCHA_SERVER_KEY`) лежит только в `.env` на сервере и в репозиторий не попадает.
+
+Что важно помнить:
+
+- `docker-compose.override.yml` Docker подхватывает сам, если команду запускать без `-f`. Если указан `-f docker-compose.yml`, шлюза в запуске не будет. Для команд, которые трогают только функции (`up -d --force-recreate functions`), это безопасно; для всего остального пишите без `-f` или указывайте оба файла: `-f docker-compose.yml -f docker-compose.override.yml`.
+- Если пересобрать стек из репозитория со старым `kong.yml`, вход начнёт ходить мимо капчи. Поэтому актуальный `kong.yml` лежит здесь же, и перед выкладкой его надо сравнивать с серверным.
+- Состояние шлюза: `docker ps --filter name=staysee-smartcaptcha`, журнал: `journalctl CONTAINER_NAME=staysee-smartcaptcha`.

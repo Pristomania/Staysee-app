@@ -1,0 +1,23 @@
+services:
+  captcha-gateway:
+    image: node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+    container_name: staysee-smartcaptcha
+    restart: unless-stopped
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 64
+    volumes:
+      - ./smartcaptcha/gateway.mjs:/app/gateway.mjs:ro
+    environment:
+      SMARTCAPTCHA_SERVER_KEY: ${SMARTCAPTCHA_SERVER_KEY:?set server key first}
+    command: [node, /app/gateway.mjs]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:9998/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+    logging:
+      driver: journald

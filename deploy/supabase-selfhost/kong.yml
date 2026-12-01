@@ -33,8 +33,8 @@ acls:
 services:
   ## Open Auth routes
   - name: auth-v1-open
-    _comment: 'Auth: /auth/v1/verify* -> http://auth:9999/verify*'
-    url: http://auth:9999/verify
+    _comment: 'Auth: /auth/v1/verify* -> http://captcha-gateway:9998/verify*'
+    url: http://captcha-gateway:9998/verify
     routes:
       - name: auth-v1-open
         strip_path: true
@@ -43,8 +43,8 @@ services:
     plugins:
       - name: cors
   - name: auth-v1-open-callback
-    _comment: 'Auth: /auth/v1/callback* -> http://auth:9999/callback*'
-    url: http://auth:9999/callback
+    _comment: 'Auth: /auth/v1/callback* -> http://captcha-gateway:9998/callback*'
+    url: http://captcha-gateway:9998/callback
     routes:
       - name: auth-v1-open-callback
         strip_path: true
@@ -53,8 +53,8 @@ services:
     plugins:
       - name: cors
   - name: auth-v1-open-authorize
-    _comment: 'Auth: /auth/v1/authorize* -> http://auth:9999/authorize*'
-    url: http://auth:9999/authorize
+    _comment: 'Auth: /auth/v1/authorize* -> http://captcha-gateway:9998/authorize*'
+    url: http://captcha-gateway:9998/authorize
     routes:
       - name: auth-v1-open-authorize
         strip_path: true
@@ -63,8 +63,8 @@ services:
     plugins:
       - name: cors
   - name: auth-v1-open-jwks
-    _comment: 'Auth: /auth/v1/.well-known/jwks.json -> http://auth:9999/.well-known/jwks.json'
-    url: http://auth:9999/.well-known/jwks.json
+    _comment: 'Auth: /auth/v1/.well-known/jwks.json -> http://captcha-gateway:9998/.well-known/jwks.json'
+    url: http://captcha-gateway:9998/.well-known/jwks.json
     routes:
       - name: auth-v1-open-jwks
         strip_path: true
@@ -73,8 +73,8 @@ services:
     plugins:
       - name: cors
   - name: auth-v1-open-well-known-oauth
-    _comment: 'Auth: /auth/v1/.well-known/oauth-authorization-server -> http://auth:9999/.well-known/oauth-authorization-server'
-    url: http://auth:9999/.well-known/oauth-authorization-server
+    _comment: 'Auth: /auth/v1/.well-known/oauth-authorization-server -> http://captcha-gateway:9998/.well-known/oauth-authorization-server'
+    url: http://captcha-gateway:9998/.well-known/oauth-authorization-server
     routes:
       - name: auth-v1-open-well-known-oauth
         strip_path: true
@@ -83,8 +83,8 @@ services:
     plugins:
       - name: cors
   - name: auth-v1-open-well-known-openid
-    _comment: 'Auth: /auth/v1/.well-known/openid-configuration -> http://auth:9999/.well-known/openid-configuration'
-    url: http://auth:9999/.well-known/openid-configuration
+    _comment: 'Auth: /auth/v1/.well-known/openid-configuration -> http://captcha-gateway:9998/.well-known/openid-configuration'
+    url: http://captcha-gateway:9998/.well-known/openid-configuration
     routes:
       - name: auth-v1-open-well-known-openid
         strip_path: true
@@ -94,7 +94,7 @@ services:
       - name: cors
 
   - name: auth-v1-open-sso-acs
-    url: "http://auth:9999/sso/saml/acs"
+    url: "http://captcha-gateway:9998/sso/saml/acs"
     routes:
       - name: auth-v1-open-sso-acs
         strip_path: true
@@ -104,7 +104,7 @@ services:
       - name: cors
 
   - name: auth-v1-open-sso-metadata
-    url: "http://auth:9999/sso/saml/metadata"
+    url: "http://captcha-gateway:9998/sso/saml/metadata"
     routes:
       - name: auth-v1-open-sso-metadata
         strip_path: true
@@ -117,8 +117,8 @@ services:
   ## API key. The consent endpoints (/oauth/authorizations/...) stay on the
   ## secure auth-v1 route.
   - name: auth-v1-open-oauth
-    _comment: 'Auth: /auth/v1/oauth/{authorize,clients/register,token,userinfo} -> http://auth:9999/oauth/*'
-    url: http://auth:9999/
+    _comment: 'Auth: /auth/v1/oauth/{authorize,clients/register,token,userinfo} -> http://captcha-gateway:9998/oauth/*'
+    url: http://captcha-gateway:9998/
     routes:
       - name: auth-v1-open-oauth
         strip_path: false
@@ -133,8 +133,8 @@ services:
 
   ## Secure Auth routes
   - name: auth-v1
-    _comment: 'Auth: /auth/v1/* -> http://auth:9999/*'
-    url: http://auth:9999/
+    _comment: 'Auth: /auth/v1/* -> http://captcha-gateway:9998/*'
+    url: http://captcha-gateway:9998/
     routes:
       - name: auth-v1-all
         strip_path: true
@@ -284,8 +284,8 @@ services:
 
   ## OAuth 2.0 Authorization Server Metadata (RFC 8414)
   - name: well-known-oauth
-    _comment: 'Auth: /.well-known/oauth-authorization-server/auth/v1 -> http://auth:9999/.well-known/oauth-authorization-server'
-    url: http://auth:9999/.well-known/oauth-authorization-server
+    _comment: 'Auth: /.well-known/oauth-authorization-server/auth/v1 -> http://captcha-gateway:9998/.well-known/oauth-authorization-server'
+    url: http://captcha-gateway:9998/.well-known/oauth-authorization-server
     routes:
       - name: well-known-oauth
         strip_path: true
