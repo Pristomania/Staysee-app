@@ -36,7 +36,9 @@ for (const profile of [null, { room_deletion_requested_at: null, room_purge_afte
   const [mail] = buildAuthEmails(event, profile, options);
   assert.match(mail.html, /token=test-token/);
   assert.match(mail.html, /type=recovery/);
-  assert.match(mail.html, /bgcolor="#ffffff"/);
+  assert.equal(mail.subject, 'Восстановление пароля StaySee');
+  assert.doesNotMatch(mail.html, /<table|bgcolor|Здесь можно побыть собой|<h1/);
+  assert.match(mail.html, /Восстановить пароль/);
   assert.match(mail.html, /redirect_to=https%3A%2F%2Fstaysee.ru%2F/);
 }
 const hostile = { ...event, email_data: { ...event.email_data, redirect_to: 'https://attacker.invalid/' } };

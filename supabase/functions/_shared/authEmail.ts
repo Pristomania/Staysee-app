@@ -92,9 +92,21 @@ export function buildAuthEmails(event: AuthEmailEvent, profile: DeletionProfile 
     if (!event.email_data.token || !/^\d{6,10}$/.test(event.email_data.token)) throw new Error('invalid_otp');
     return [mail(to, 'Код подтверждения — StaySee AI', [`Код для подтверждения действия: ${event.email_data.token}`, 'Никому не сообщай этот код. Если это был не ты, ничего не подтверждай.'])];
   }
+  if (action === 'recovery') {
+    // A transactional security message: no promotional card, slogan or decorative button.
+    // Inbox category is still decided by the recipient's mail provider.
+    const url = link(event.email_data.token_hash);
+    const intro = 'Вы запросили восстановление пароля в StaySee.';
+    const footer = 'Если вы не запрашивали восстановление, просто проигнорируйте это письмо. Ваш пароль не изменится.';
+    return [{
+      to,
+      subject: 'Восстановление пароля StaySee',
+      text: `${intro}\n\nВосстановить пароль: ${url}\n\nСсылка одноразовая и действует ограниченное время.\n\n${footer}`,
+      html: `<!doctype html><html lang="ru"><body style="font:16px/1.5 Arial,sans-serif"><p>${intro}</p><p><a href="${escapeHtml(url)}">Восстановить пароль</a></p><p>Ссылка одноразовая и действует ограниченное время.</p><p>${footer}</p></body></html>`,
+    }];
+  }
   const copy: Record<string, [string, string, string]> = {
     signup: ['Подтверди почту для твоей комнаты — StaySee AI', 'Подтверди адрес почты, чтобы открыть свою комнату StaySee AI.', 'Подтвердить почту'],
-    recovery: ['Новый пароль для твоей комнаты — StaySee AI', 'Ты запросил новый пароль для своей комнаты StaySee AI. По ссылке можно задать его заново.', 'Задать новый пароль'],
     magiclink: ['Вход в твою комнату — StaySee AI', 'Ты запросил ссылку для входа в свою комнату StaySee AI.', 'Войти в комнату'],
     invite: ['Приглашение в StaySee AI', 'Тебя пригласили открыть комнату StaySee AI.', 'Принять приглашение'],
   };
