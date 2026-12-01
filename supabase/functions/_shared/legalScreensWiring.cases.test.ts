@@ -49,7 +49,7 @@ describe("the policy and the consent are screens of the app, shown from the publ
 describe("registration asks for the consent separately from the offer", () => {
   it("has a second checkbox for the processing of personal data, linked to the consent and the policy", () => {
     assert.match(register, /const \[acceptedPd, setAcceptedPd\] = useState\(draft\?\.acceptedPd \?\? false\);/);
-    assert.match(register, /const canSubmit = confirmedAge18 && acceptedTerms && acceptedPd && !loading;/);
+    assert.match(register, /const canSubmit = confirmedAge18 && acceptedTerms && acceptedPd && !!captchaToken && !loading;/);
     assert.match(register, /document="consent"/);
     assert.match(register, /document="policy"/);
     assert.match(register, /Нужно дать согласие на обработку персональных данных/);

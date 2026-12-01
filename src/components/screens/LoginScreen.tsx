@@ -11,6 +11,7 @@ import { APP_CODE_EXHAUSTED_COPY, forgetAppCodeNotice, peekAppCodeNotice } from 
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import { ACCENT_TEXT_CLASS, AppContainer, LAYOUT_FORM_INNER_CLASS } from '../layout';
 import { PublicLegalLinks } from '../legal/PublicLegalLinks';
+import { SmartCaptcha } from '../auth/SmartCaptcha';
 
 export function LoginScreen() {
   const { signIn } = useAuth();
@@ -38,6 +39,9 @@ export function LoginScreen() {
   }, []);
   const [loading, setLoading] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
+  const [showRecovery, setShowRecovery] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,28 +137,36 @@ export function LoginScreen() {
               <p className={`${theme.textSecondary} text-xs font-light pt-0.5 text-center`}>{info}</p>
             )}
 
+            {showRecovery && <div className={theme.textSecondary}>
+              <p className="text-xs mb-2">Чтобы отправить письмо для восстановления пароля, пройдите проверку.</p>
+              <SmartCaptcha onToken={setCaptchaToken} resetKey={captchaReset} />
+            </div>}
             <button
               type="button"
-              disabled={resetBusy || !email.trim()}
+              disabled={resetBusy || !email.trim() || (showRecovery && !captchaToken)}
               onClick={async () => {
                 setError(null);
                 setInfo(null);
+                if (!showRecovery) { setShowRecovery(true); return; }
+                if (!captchaToken) return;
                 setResetBusy(true);
+                try {
                 const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
                   email.trim(),
-                  { redirectTo: window.location.origin },
+                  { redirectTo: window.location.origin, captchaToken },
                 );
-                setResetBusy(false);
                 if (resetErr) {
-                  console.error('[resetPassword]', resetErr);
                   setError(mapResetPasswordError(resetErr.message));
                 } else {
                   setInfo(ROOM_COPY.resetEmailHint);
+                  setShowRecovery(false);
                 }
+                } catch { setError('Не удалось отправить письмо. Попробуйте ещё раз.'); }
+                finally { setResetBusy(false); setCaptchaToken(''); setCaptchaReset(n => n + 1); }
               }}
               className={`w-full text-center ${theme.textMuted} text-xs font-light underline underline-offset-2 decoration-dotted`}
             >
-              {resetBusy ? 'Отправляю…' : 'Забыли пароль?'}
+              {resetBusy ? 'Отправляю…' : showRecovery ? 'Отправить письмо' : 'Забыли пароль?'}
             </button>
 
             <button
