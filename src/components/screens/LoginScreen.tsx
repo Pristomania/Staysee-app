@@ -10,6 +10,8 @@ import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import { ACCENT_TEXT_CLASS, AppContainer, LAYOUT_FORM_INNER_CLASS } from '../layout';
 import { PublicLegalLinks } from '../legal/PublicLegalLinks';
 import { PasswordRecoveryScreen } from './PasswordRecoveryScreen';
+import { SmartCaptcha } from '../auth/SmartCaptcha';
+import { signInGuardKind, signInGuardMessage } from '../../lib/signInGuard';
 
 export function LoginScreen() {
   const { signIn } = useAuth();
@@ -37,6 +39,10 @@ export function LoginScreen() {
   }, []);
   const [loading, setLoading] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
+  // After 3 wrong passwords the server asks the "I am not a robot" check; each proof works once.
+  const [needCheck, setNeedCheck] = useState(false);
+  const [checkToken, setCheckToken] = useState('');
+  const [checkReset, setCheckReset] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,12 +50,16 @@ export function LoginScreen() {
     setInfo(null);
     setLoading(true);
     try {
-      const { error } = await signIn(email, password);
+      const { error } = await signIn(email, password, needCheck ? checkToken : undefined);
       if (error) {
+        const guard = signInGuardKind(error);
+        if (guard === 'closed') setNeedCheck(false);
+        else if (guard || needCheck) setNeedCheck(true);
+        if (guard !== 'closed') { setCheckToken(''); setCheckReset((n) => n + 1); }
         setError(
           error.message === 'room_deleted'
             ? roomDeletedLoginText((error as Error & { availableFrom?: string | null }).availableFrom)
-            : 'Не удалось войти. Проверьте email и пароль.',
+            : signInGuardMessage(error, true) ?? 'Не удалось войти. Проверьте email и пароль.',
         );
         // Shown right here: the copy noted for a return trip is not needed.
         forgetRoomDeletedNotice();
@@ -127,6 +137,10 @@ export function LoginScreen() {
               </button>
             </div>
 
+            {needCheck && (
+              <div className={theme.textSecondary}><SmartCaptcha onToken={setCheckToken} resetKey={checkReset} /></div>
+            )}
+
             {error && (
               <p className="text-red-400/75 text-xs font-light pt-0.5 text-center">{error}</p>
             )}
@@ -141,7 +155,7 @@ export function LoginScreen() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || (needCheck && !checkToken)}
               className={`
                 w-full py-4 rounded-xl border transition-all duration-300 mt-1 disabled:opacity-50
                 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover}

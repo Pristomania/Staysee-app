@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
+import { signInGuardMessage } from '../lib/signInGuard';
 
 /**
  * The password step of the panel. Whoever opens /admin signs in again with the password (the panel accepts a password entered within the
@@ -10,6 +11,7 @@ export function AdminLogin(props: { onSignedIn(): void }) {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [guardText, setGuardText] = useState<string | null>(null);
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
@@ -23,10 +25,12 @@ export function AdminLogin(props: { onSignedIn(): void }) {
     if (busy) return;
     setBusy(true);
     setFailed(false);
+    setGuardText(null);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
     setPassword('');
     if (error) {
+      setGuardText(signInGuardMessage(error, false));
       setFailed(true);
       return;
     }
@@ -61,7 +65,7 @@ export function AdminLogin(props: { onSignedIn(): void }) {
         >
           {busy ? 'Входим…' : 'Войти'}
         </button>
-        {failed && <p className="text-sm text-red-700">Не получилось войти. Проверь почту и пароль.</p>}
+        {failed && <p className="text-sm text-red-700">{guardText ?? 'Не получилось войти. Проверь почту и пароль.'}</p>}
       </form>
     </div>
   );

@@ -6,6 +6,7 @@ import { requestRoomDeletion } from '../lib/requestRoomDeletion';
 import { downloadAllConversations } from '../lib/conversationDownloadBrowser';
 import { ROOM_COPY } from '../lib/roomCopy';
 import { supabase } from '../lib/supabase';
+import { signInGuardMessage } from '../lib/signInGuard';
 
 interface DeleteRoomSectionProps {
   cardClass: string;
@@ -52,7 +53,7 @@ export function DeleteRoomSection({ cardClass, onDeleted }: DeleteRoomSectionPro
     const { error: authErr } = await supabase.auth.signInWithPassword({ email, password });
     if (authErr) {
       setBusy(false);
-      setError(ROOM_COPY.deleteRoomPasswordWrong);
+      setError(signInGuardMessage(authErr, false) ?? ROOM_COPY.deleteRoomPasswordWrong);
       return;
     }
 
