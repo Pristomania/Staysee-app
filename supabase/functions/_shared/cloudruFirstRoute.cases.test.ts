@@ -84,7 +84,8 @@ describe("pictures and long messages: Cloud.ru first, the model of its own place
     assert.ok(AUX_MODEL_PROFILES.image.timeoutMs < 25_000, "less than the 25 s the describer gives a try");
     assert.ok(AUX_MODEL_PROFILES.summary.timeoutMs < 18_000, "less than the 18 s the chat gives the short version");
     assert.match(read("../staysee-chat/index.ts"), /timeoutMs: 18_000/);
-    const cost = calculateCostFromTokens("Qwen/Qwen3.5-397B-A17B", 1167, 169);
+    // By day: the night price of Cloud.ru (22:00-07:00 Moscow time) would give another figure.
+    const cost = calculateCostFromTokens("Qwen/Qwen3.5-397B-A17B", 1167, 169, new Date(Date.UTC(2026, 11, 2, 11)));
     assert.ok(cost > 0.0135 && cost < 0.0145, `${cost}: about 1.25 roubles a picture, not the default price`);
     const small = calculateCostFromTokens("Qwen/Qwen3.6-35B-A3B", 1262, 136);
     assert.ok(small > 0.0035 && small < 0.0038, String(small));

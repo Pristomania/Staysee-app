@@ -57,10 +57,18 @@ export function buildOffAppUsageRow({ what, model, usage, cost, finishReason, la
   };
 }
 
-/** The table of prices the app uses, loaded when first needed (it is a TypeScript file; an old Node cannot read it, then the cost stays 0 and is marked). */
-async function defaultLoadPricing() {
-  return import('../../supabase/functions/_shared/openRouterPricing.ts');
+/**
+ * The table of prices the app uses, loaded when first needed. It is a TypeScript file: where Node cannot read it (the server's does not)
+ * the plain twin made from it is taken (model-prices.generated.mjs). Until 02.12.2026 such a run wrote every paid call at 0 roubles.
+ */
+export async function loadPricingWithFallback(importTyped = () => import('../../supabase/functions/_shared/openRouterPricing.ts')) {
+  try {
+    return await importTyped();
+  } catch {
+    return import('./model-prices.generated.mjs');
+  }
 }
+const defaultLoadPricing = () => loadPricingWithFallback();
 
 function readRequest(init) {
   try {
@@ -100,6 +108,8 @@ export function createOffAppUsageRecorder({
   fetchImpl = globalThis.fetch.bind(globalThis),
   warn = (message) => process.stderr.write(`${message}\n`),
   loadPricing = defaultLoadPricing,
+  /** The moment of the call, for Cloud.ru's night tariff; the tests hand in their own. */
+  now = () => new Date(),
   retries = 2,
 }) {
   const missing = [];
@@ -141,7 +151,7 @@ export function createOffAppUsageRecorder({
     if (typeof usage.cost === 'number' && Number.isFinite(usage.cost) && usage.cost >= 0) return { cost: Math.round(usage.cost * 1e8) / 1e8, unknown: false };
     try {
       const pricing = await loadPricing();
-      return { cost: pricing.resolveRequestCost(model, usage, whole(usage.prompt_tokens), whole(usage.completion_tokens)), unknown: false };
+      return { cost: pricing.resolveRequestCost(model, usage, whole(usage.prompt_tokens), whole(usage.completion_tokens), now()), unknown: false };
     } catch {
       warn('[off-app-usage] цену этого вызова посчитать не удалось (таблица тарифов не загрузилась), записан 0 с пометкой cost_unknown');
       return { cost: 0, unknown: true };
