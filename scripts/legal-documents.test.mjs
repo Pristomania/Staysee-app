@@ -90,6 +90,6 @@ it('the paid plans are a subscription with automatic charges, the packs are boug
     assert.match(doc, /согласии на автоматические списания|согласия на автоматические списания/);
     assert.match(doc, /банковской карты Оператор не получает/);
   }
-  assert.match(docs.consent, /\*\*Редакция:\*\* 1\.8/);
-  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.11/);
+  assert.match(docs.consent, /\*\*Редакция:\*\* 1\.9/);
+  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.12/);
 });
