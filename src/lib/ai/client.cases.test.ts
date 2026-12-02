@@ -64,12 +64,22 @@ assert(
   UPDATING_REPLY === 'Стейси обновляется. Обычно это занимает 2–3 минуты. Твой текст остался в поле ввода, и сообщение не списалось из лимита. Попробуй отправить ещё раз через пару минут.',
   'the updating text is the owner\'s wording (03.12.2026)',
 );
+// The text of the first hours of 03.12.2026: the same.
+assert(
+  classifyHttp200Content('Сейчас у меня технические работы — я ненадолго пропала. Обычно это занимает несколько минут. Твой текст остался в поле ввода, и сообщение не списалось из лимита. Загляни через 10–15 минут и отправь его ещё раз. Если я не отвечу больше часа, напиши в поддержку.').status === 'server_fallback',
+  'the unavailable text explaining the technical works is still not a reply',
+);
 // The text before 03.12.2026: an old server (or an app opened before the change) still sends it, and it must not be saved as a reply.
 assert(
   classifyHttp200Content('Сейчас у меня технические работы — я ненадолго пропала. Обычно это занимает несколько минут. Твоё сообщение не потрачено и осталось в поле ввода: загляни через 10–15 минут и отправь его ещё раз. Если я не отвечу больше часа, напиши в поддержку.').status === 'server_fallback',
   'the unavailable text before 03.12.2026 is still not a reply',
 );
-assert(/10–15 минут/.test(UNAVAILABLE_REPLY) && /поддержк/.test(UNAVAILABLE_REPLY), 'unavailable text says when to come back and where to write');
+// Owner, 03.12.2026: the calm texts do not explain what is going on and do not say when to come back; they are warm. The updating text keeps her own words.
+for (const [name, text] of [['unavailable', UNAVAILABLE_REPLY], ['no connection', NO_CONNECTION_REPLY]] as const) {
+  assert(!/\d/.test(text), `${name} text has no time and no number`);
+  assert(!/технически|связаться|занимает/i.test(text), `${name} text does not explain what is going on`);
+}
+assert(/поддержк/.test(UNAVAILABLE_REPLY), 'unavailable text says where to write');
 assert(/2–3 минуты/.test(UPDATING_REPLY), 'updating text says how long it takes');
 // A build of the app opened before this change still knows the old server text, and a new app must still know it from an old server.
 assert(isServerCalmFallback('Сейчас не могу ответить. Попробуй немного позже.'), 'the old unavailable text is still known');
