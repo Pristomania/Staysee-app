@@ -101,7 +101,7 @@ it('the offer and the policy say «in Russia» and name no provider; the named l
   assert.doesNotMatch(docs.offer, names, 'the offer names no provider');
   assert.doesNotMatch(docs.privacy, names, 'the policy names no provider');
   // The law asks the consent to name who the processing is handed to; Robokassa is the payment page the person sees anyway.
-  for (const provider of ['ООО «Бегет»', 'Cloud.ru', 'Yandex Cloud Postbox', 'SmartCaptcha', 'Object Storage', 'ООО «ВК»']) {
+  for (const provider of ['ООО «Бегет»', 'Cloud.ru', 'Yandex Cloud Postbox', 'SmartCaptcha', 'Object Storage', 'AI Studio', 'ООО «ВК»']) {
     assert.ok(docs.consent.includes(provider), `the consent names ${provider}`);
   }
   // 152-FZ art. 9 part 1: the consent is a separate document, not a clause of the offer.
