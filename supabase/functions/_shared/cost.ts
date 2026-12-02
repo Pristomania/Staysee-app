@@ -391,9 +391,9 @@ export const CALM_ERRORS = {
   balanceUsedUp: 'Сообщения закончились. Беседа сохранена.',
   /** The hidden spending ceiling before the messages ran out (approved 28-29.11.2026); the app shows a button with it. */
   ceiling: 'Приложение пока в бета-тестировании, поэтому отправка сообщений приостановлена. Нажмите «Сообщить в поддержку», и мы восстановим доступ.',
-  /** Says what is going on and when to come back; the message is returned and not spent. Mirrored in src/lib/ai/calmFallback.ts (UNAVAILABLE_REPLY). */
+  /** Warm; says neither what is going on nor when to come back (owner, 03.12.2026); the message is returned and not spent. Mirrored in src/lib/ai/calmFallback.ts (UNAVAILABLE_REPLY). */
   unavailable:
-    "Сейчас у меня технические работы — я ненадолго пропала. Обычно это занимает несколько минут. Твой текст остался в поле ввода, и сообщение не списалось из лимита. Загляни через 10–15 минут и отправь его ещё раз. Если я не отвечу больше часа, напиши в поддержку.",
+    "Мне нужно ненадолго отойти, но я рядом и скоро вернусь. Не переживай: твои слова остались в поле ввода, а сообщение не списалось из лимита. Напиши мне чуть позже, я буду ждать. Если я долго не отвечу, напиши в поддержку.",
   /** stop+not_publishable when repair and retry whole both fail — not a provider outage */
   replyNotRecovered:
     "Сейчас ответ не собрался достаточно надёжно. Давай попробуем ещё раз с этого места.",
