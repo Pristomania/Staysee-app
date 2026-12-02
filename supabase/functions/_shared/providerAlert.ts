@@ -9,7 +9,7 @@ import { deliverToOwner, ownerAlertMailer, type OwnerMailer } from "./ownerAlert
 import { composeOwnerAlert, type OwnerAlertParts } from "./ownerAlertText.ts";
 import type { SwitchReason } from "./searchProviders.ts";
 
-export type ProviderAlertKind = "balance_empty" | "key_rejected" | "search_balance_empty" | "search_key_rejected" | "search_failed" | "search_switched" | "memory_switched" | "aux_switched" | "voice_refused";
+export type ProviderAlertKind = "balance_empty" | "key_rejected" | "search_balance_empty" | "search_key_rejected" | "search_failed" | "search_switched" | "memory_switched" | "aux_switched" | "chat_switched" | "voice_refused";
 
 const TOP_UP = "Пополните баланс в кабинете Cloud.ru. Приложение заработает само.";
 const TOP_UP_BACK = "Пополните Cloud.ru: приложение само вернётся на него в течение нескольких минут.";
@@ -71,6 +71,14 @@ const PARTS: Record<ProviderAlertKind, OwnerAlertParts> = {
     effect: "Картинки не читаются, а длинные сообщения не сжимаются, пока Cloud.ru не заработает.",
     action: TOP_UP_BACK,
     marks: "ответ 402 или 403, картинки и сжатие",
+  },
+  // The reply came from the reserve on Yandex because Cloud.ru did not answer (02.12.2026).
+  chat_switched: {
+    title: "Cloud.ru не ответил, ответы идут через запасной вариант на Яндексе",
+    happened: "Cloud.ru не ответил на запрос ответа Стейси (ошибка, отказ или молчание дольше 30 секунд), и ответил запасной вариант на Яндексе.",
+    effect: "Люди получают ответы, но они чуть слабее обычных и дороже (в среднем около 1–3,5 ₽ вместо 0,6 ₽). Память, картинки и голос пока ждут Cloud.ru.",
+    action: "Проверьте Cloud.ru: баланс и состояние сервиса. Приложение вернётся на него само, как только он начнёт отвечать.",
+    marks: "основной ответ чата, запас Яндекс",
   },
   voice_refused: {
     title: "Cloud.ru не принимает запросы голоса",

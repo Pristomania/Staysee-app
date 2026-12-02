@@ -6,6 +6,7 @@ import {
   normalizeApprovedModelId,
 } from "./approvedModels.ts";
 import { OPENROUTER_PRIVATE_ROUTE } from "./openRouterPrivateRoute.ts";
+import { isYandexModelId } from "./yandexRoute.ts";
 
 export interface ChatModelParameters {
   temperature?: number;
@@ -26,6 +27,8 @@ export interface ChatModelParameters {
  */
 export function buildChatModelParameters(model: string, temperature: number): ChatModelParameters {
   if (model === "openai/gpt-6.1-sol") return { reasoning: { effort: "low", exclude: true } };
+  // The reserve on Yandex AI Studio (DeepSeek V4.1 Flash): the thinking is off, as in the measurements of 02.12.2026.
+  if (isYandexModelId(model)) return { temperature, reasoning_effort: "none" };
   const id = normalizeApprovedModelId(model);
   if (id === APPROVED_MODEL_DEEPSEEK_V4_PRO || id === APPROVED_MODEL_KIMI_K26) return { temperature, reasoning: { effort: "none" } };
   if (id === APPROVED_MODEL_DEEPSEEK_V4_PRO_CLOUDRU) return { temperature, reasoning_effort: "none" };
