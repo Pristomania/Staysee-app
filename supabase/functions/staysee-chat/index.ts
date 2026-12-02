@@ -158,6 +158,18 @@ import {
 import { resolveChatModel } from "../_shared/modelRouter.ts";
 import { APPROVED_MODEL_DEEPSEEK_V4_PRO_CLOUDRU, APPROVED_MODEL_GPT4O, APPROVED_MODEL_SONNET, assertApprovedRuntimeModel, normalizeApprovedModelId } from "../_shared/approvedModels.ts";
 import { CLOUDRU_API_KEY_ENV, CLOUDRU_BASE_URL, hostForModel, isOwnModelOnOpenRouter } from "../_shared/modelHost.ts";
+import {
+  CLOUDRU_ATTEMPT_TIMEOUT_MS,
+  YANDEX_API_KEY_ENV,
+  YANDEX_BASE_URL,
+  YANDEX_FOLDER_ENV,
+  YANDEX_NO_LOGGING_HEADERS,
+  isHostFailure,
+  isYandexModelId,
+  yandexCostUsd,
+  yandexReserveModelId,
+  yandexWorstCaseCostUsd,
+} from "../_shared/yandexRoute.ts";
 import { searchAlertKind, sendProviderAlertSafely } from "../_shared/providerAlert.ts";
 import { MEMORY_V3_MODEL_PROFILES, createMemoryV3RoutedFetch, type MemoryPipeline } from "../_shared/memoryV3/modelRoute.ts";
 import { buildChatModelParameters, buildChatModelProviderRoute } from "../_shared/chatModelParameters.ts";
@@ -434,6 +446,17 @@ function scheduleMemoryV3TelegramAlert(
 
 // ── Model call with fallback ─────────────────────────────────────────────────
 
+/**
+ * The reserve of the reply, asked when Cloud.ru does not answer (02.12.2026; see _shared/yandexRoute.ts). Not in PROVIDERS on purpose: no
+ * setting of the function can make it the main provider. Its model id is built from the folder of the owner when the reply is asked.
+ */
+const YANDEX_RESERVE_CONFIG: FullProviderConfig = {
+  baseUrl: YANDEX_BASE_URL,
+  model: "",
+  envKey: YANDEX_API_KEY_ENV,
+  extraHeaders: { ...YANDEX_NO_LOGGING_HEADERS },
+};
+
 async function callModel(
   primaryProvider: string,
   primaryConfig: FullProviderConfig,
@@ -454,6 +477,10 @@ async function callModel(
   usage?: { cost?: number; total_tokens?: number };
 }> {
   const tried: string[] = [];
+  // The reserve exists only when its key and its folder are set (secrets of the function); without them the chain is the old one.
+  const reserveModel = Deno.env.get(YANDEX_API_KEY_ENV) ? yandexReserveModelId(Deno.env.get(YANDEX_FOLDER_ENV)) : null;
+  // Cloud.ru as a whole did not answer (a network error or silence, a server error, «too many», a refusal of the key or the balance).
+  let cloudruHostFailed = false;
 
   async function attempt(
     provider: string,
@@ -468,8 +495,11 @@ async function callModel(
     finishReason?: string;
     usage?: { cost?: number; total_tokens?: number };
   } | null> {
-    // The host follows the model: a Cloud.ru model goes to Cloud.ru, any other model to the provider that was asked.
-    if (hostForModel(model) === "cloudru") {
+    // The host follows the model: a Yandex model goes to the reserve, a Cloud.ru model to Cloud.ru, any other model to the provider that was asked.
+    if (isYandexModelId(model)) {
+      provider = "yandex";
+      config = YANDEX_RESERVE_CONFIG;
+    } else if (hostForModel(model) === "cloudru") {
       provider = "cloudru";
       config = PROVIDERS.cloudru;
     } else if (provider === "cloudru") {
@@ -489,6 +519,8 @@ async function callModel(
     try {
       res = await askAgainWhenBusy(() => fetch(`${config.baseUrl}/chat/completions`, {
         method: "POST",
+        // With a reserve behind it Cloud.ru is waited for 30 s, not for ever.
+        ...(provider === "cloudru" && reserveModel ? { signal: AbortSignal.timeout(CLOUDRU_ATTEMPT_TIMEOUT_MS) } : {}),
         headers: {
           "Authorization": `Bearer ${apiKey}`,
           "Content-Type": "application/json",
@@ -502,12 +534,13 @@ async function callModel(
           ],
           max_tokens: maxTokens,
           ...buildChatModelParameters(model, temperature),
-          ...(provider === "cloudru" ? {} : { usage: { include: true } }),
+          ...(provider === "cloudru" || provider === "yandex" ? {} : { usage: { include: true } }),
           ...(provider === "openrouter" ? { provider: buildChatModelProviderRoute(model) } : {}),
         }),
       }));
     } catch (fetchErr) {
       console.error(`[staysee-chat] fetch error ${provider}:`, fetchErr);
+      if (provider === "cloudru" && isHostFailure({ networkError: true })) cloudruHostFailed = true;
       return null;
     }
 
@@ -515,6 +548,7 @@ async function callModel(
       // The status only: the body of a refusal may repeat the words that were sent, and journals are kept for 90 days.
       await res.body?.cancel().catch(() => {});
       console.error(`[staysee-chat] ${provider} HTTP ${res.status}`);
+      if (provider === "cloudru" && isHostFailure({ status: res.status })) cloudruHostFailed = true;
       // No money left or the key is refused: the founder is told in Telegram (once in half an hour), the next model answers.
       if (provider === "cloudru" && (res.status === 402 || res.status === 401 || res.status === 403)) {
         await sendProviderAlertSafely(res.status === 402 ? "balance_empty" : "key_rejected");
@@ -568,7 +602,16 @@ async function callModel(
         estimateTokens(systemPrompt + messages.map((m) => m.content).join(" ")),
       completionTokens: parsed.completionTokens || estimateTokens(content),
       finishReason,
-      usage: { cost: parsed.cost, total_tokens: parsed.totalTokens },
+      // Yandex does not send a cost: counted from its usage (the cached part is cheaper); never by zero.
+      usage: {
+        cost: provider === "yandex"
+          ? yandexCostUsd(data.usage) ?? yandexWorstCaseCostUsd(
+            parsed.promptTokens || estimateTokens(systemPrompt + messages.map((m) => m.content).join(" ")),
+            parsed.completionTokens || estimateTokens(content),
+          )
+          : parsed.cost,
+        total_tokens: parsed.totalTokens,
+      },
     };
   }
 
@@ -577,11 +620,24 @@ async function callModel(
   const primaryResult = await attempt(primaryProvider, primaryConfig, primaryModel);
   if (primaryResult) return primaryResult;
 
+  // Cloud.ru as a whole did not answer and the reserve exists: the other model of the same host is not asked (it would wait just as long).
+  const skipAlternate = cloudruHostFailed && reserveModel !== null;
+
   // Try alternate model on same provider before switching providers
-  if (fallbackModelOverride && fallbackModelOverride !== primaryModel) {
+  if (!skipAlternate && fallbackModelOverride && fallbackModelOverride !== primaryModel) {
     console.log(`[staysee-chat] primary model failed — model fallback: ${fallbackModelOverride}`);
     const modelFallbackResult = await attempt(primaryProvider, primaryConfig, fallbackModelOverride);
     if (modelFallbackResult) return modelFallbackResult;
+  }
+
+  // The reserve of the reply: Yandex (Russia), only when the main model is on Cloud.ru. The owner is told once in half an hour.
+  if (reserveModel && hostForModel(primaryModel) === "cloudru") {
+    console.log("[staysee-chat] Cloud.ru did not answer — reserve: Yandex");
+    const reserveResult = await attempt("yandex", YANDEX_RESERVE_CONFIG, reserveModel);
+    if (reserveResult) {
+      await sendProviderAlertSafely("chat_switched");
+      return reserveResult;
+    }
   }
 
   // DeepSeek V4 Pro and Kimi K2.6 on OpenRouter: when both are unavailable the approved Sonnet answers (private route), as the other

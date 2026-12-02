@@ -122,8 +122,8 @@ console.log("\n=== the chat function ===\n");
 const chat = readFileSync(resolve("supabase/functions/staysee-chat/index.ts"), "utf8").replace(/\r/g, "");
 const WIRING: Array<[string, RegExp]> = [
   ["Cloud.ru is a provider with its own key", /cloudru: \{\s*baseUrl: CLOUDRU_BASE_URL,[\s\S]*?envKey: CLOUDRU_API_KEY_ENV,/],
-  ["the host follows the model", /if \(hostForModel\(model\) === "cloudru"\) \{\s*provider = "cloudru";\s*config = PROVIDERS\.cloudru;/],
-  ["Cloud.ru gets no OpenRouter fields", /\.\.\.\(provider === "cloudru" \? \{\} : \{ usage: \{ include: true \} \}\)/],
+  ["the host follows the model", /\} else if \(hostForModel\(model\) === "cloudru"\) \{\s*provider = "cloudru";\s*config = PROVIDERS\.cloudru;/],
+  ["Cloud.ru (and the reserve on Yandex) get no OpenRouter fields", /\.\.\.\(provider === "cloudru" \|\| provider === "yandex" \? \{\} : \{ usage: \{ include: true \} \}\)/],
   ["no money or a refused key: the founder is told", /provider === "cloudru" && \(res\.status === 402 \|\| res\.status === 401 \|\| res\.status === 403\)[\s\S]*?sendProviderAlertSafely\(res\.status === 402 \? "balance_empty" : "key_rejected"\)/],
   ["foreign providers answer a Cloud.ru model only by the switch", /hostForModel\(primaryModel\) !== "cloudru" \|\| Deno\.env\.get\("STAYSEE_FOREIGN_FALLBACK"\) === "1"/],
   ["when both own models fail on OpenRouter, Sonnet answers", /isOwnModelOnOpenRouter\(primaryModel\)[\s\S]*?attempt\("openrouter", PROVIDERS\.openrouter, APPROVED_MODEL_SONNET\)/],
