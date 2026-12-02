@@ -126,7 +126,7 @@ describe("the place of the reserve in the chain of the chat function", () => {
 
   it("is not a provider the settings of the function can choose as the main one", () => {
     const registry = source.slice(source.indexOf("const PROVIDERS: Record<AiProvider"), source.indexOf("const YANDEX_RESERVE_CONFIG"));
-    assert.doesNotMatch(registry, /\n  yandex: \{/);
+    assert.doesNotMatch(registry, /\n {2}yandex: \{/);
     assert.doesNotMatch(source, /type AiProvider = [^;]*"yandex"/);
   });
 
