@@ -15,8 +15,9 @@ export const SELLER = {
   inn: "332709365323",
   ogrnip: "321332800043821",
   address: "600022, Владимирская обл., г. Владимир, ул. Верхняя Дуброва, д. 23",
-  email: "support.stayseeai@gmail.com",
+  email: "Staysee_ai@mail.ru",
   telegram: 'https://t.me/StaySee_AI',
+  vk: 'https://vk.com/staysee_ai',
 };
 
 /** The same facts as the app's plans table (src/lib/plans.ts) and the limits migrations 085 to 087; plans.cases.test.ts compares them. */
@@ -263,6 +264,7 @@ function layout({ file, title, description, eyebrow, body }) {
           <p>ИНН ${SELLER.inn} · ОГРНИП ${SELLER.ogrnip}</p>
           <p>${esc(SELLER.address)}</p>
           <p><a href="mailto:${SELLER.email}">${SELLER.email}</a></p>
+          <p><a href="${SELLER.vk}">ВКонтакте @staysee_ai</a></p>
           <p><a href="${SELLER.telegram}">Telegram @StaySee_AI</a></p>
         </div>
       </div>
@@ -384,6 +386,7 @@ function contactsBody() {
       <div>Электронная почта</div><div><a href="mailto:${SELLER.email}">${SELLER.email}</a></div>
       <div>Сайт</div><div>stayseeai.online</div>
       <div>Приложение</div><div><a href="${APP_URL}">app.stayseeai.online</a></div>
+      <div>ВКонтакте</div><div><a href="${SELLER.vk}">@staysee_ai</a></div>
       <div>Telegram</div><div><a href="${SELLER.telegram}">@StaySee_AI</a></div>
     </div>
 

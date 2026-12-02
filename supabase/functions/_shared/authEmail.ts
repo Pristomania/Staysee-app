@@ -57,7 +57,7 @@ export function buildAuthEmails(event: AuthEmailEvent, profile: DeletionProfile 
   if (Object.hasOwn(securityNotifications, action)) {
     // Supabase has already changed user.email. The warning belongs to the previous mailbox owner.
     const recipient = action === 'email_changed_notification' ? mailbox(event.email_data.old_email) : to;
-    return [mail(recipient, 'Изменение настроек безопасности — StaySee AI', [securityNotifications[action], 'Если это был не ты, обратись в поддержку: support.stayseeai@gmail.com.'])];
+    return [mail(recipient, 'Изменение настроек безопасности — StaySee AI', [securityNotifications[action], 'Если это был не ты, обратись в поддержку: Staysee_ai@mail.ru.'])];
   }
   if (profile?.room_deletion_requested_at) {
     const date = profile.room_purge_after ? new Date(profile.room_purge_after) : null;

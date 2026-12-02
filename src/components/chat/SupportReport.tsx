@@ -13,7 +13,7 @@ export function SupportReport({ state, onPress }: { state: SupportReportState; o
     <div className="mb-2 px-1">
       {state === 'failed' && (
         <p role="alert" className={`mb-2 text-xs font-light ${theme.textSecondary}`}>
-          Не получилось отправить. Напишите на support.stayseeai@gmail.com.
+          Не получилось отправить. Напишите на Staysee_ai@mail.ru.
         </p>
       )}
       <button
