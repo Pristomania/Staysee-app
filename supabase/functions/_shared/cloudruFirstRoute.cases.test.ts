@@ -255,12 +255,12 @@ describe("the chat uses the route for both jobs and writes the real model into t
     assert.doesNotMatch(summarizer, /globalThis\.fetch/);
   });
 
-  it("the helper reads the key of Cloud.ru from the same secret as the rest, and alerts only on a refusal", () => {
+  it("the helper reads the key of Cloud.ru from the same secret as the rest, and alerts only on a refusal (when the reserve fails too, or there is none)", () => {
     const at = chat.indexOf("function auxRoutedFetch(");
-    const body = chat.slice(at, at + 600);
+    const body = chat.slice(at, at + 1400);
     assert.match(body, /Deno\.env\.get\(CLOUDRU_API_KEY_ENV\)/);
     assert.match(body, /AUX_MODEL_PROFILES\[kind\]/);
-    assert.match(body, /if \(reason === "refused" \|\| reason === "paused"\) await sendProviderAlertSafely\("aux_switched"\)/);
+    assert.match(body, /if \(!reserve && \(reason === "refused" \|\| reason === "paused"\)\) await sendProviderAlertSafely\("aux_switched"\)/);
   });
 
   it("the cost log names the model that answered, with the old name only when the answer names none", () => {

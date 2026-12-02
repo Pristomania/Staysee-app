@@ -164,13 +164,14 @@ import {
   YANDEX_BASE_URL,
   YANDEX_FOLDER_ENV,
   YANDEX_NO_LOGGING_HEADERS,
+  createYandexReserveFetch,
   isHostFailure,
   isYandexModelId,
   yandexCostUsd,
   yandexReserveModelId,
   yandexWorstCaseCostUsd,
 } from "../_shared/yandexRoute.ts";
-import { searchAlertKind, sendProviderAlertSafely } from "../_shared/providerAlert.ts";
+import { searchAlertKind, sendProviderAlertSafely, type ProviderAlertKind } from "../_shared/providerAlert.ts";
 import { MEMORY_V3_MODEL_PROFILES, createMemoryV3RoutedFetch, type MemoryPipeline } from "../_shared/memoryV3/modelRoute.ts";
 import { buildChatModelParameters, buildChatModelProviderRoute } from "../_shared/chatModelParameters.ts";
 import {
@@ -233,32 +234,54 @@ const corsHeaders = {
 };
 
 /**
- * The background memory asks Cloud.ru (gpt-oss-120b, a model of its own placement) and nothing else: when Cloud.ru refuses or does not
- * answer, the run fails; see _shared/memoryV3/modelRoute.ts. A refusal (the balance) is told to the owner once in half an hour.
+ * The reserve of the background work (the memory, the short version of long messages): Yandex, when its key and folder are set; see
+ * _shared/yandexRoute.ts (createYandexReserveFetch). Without them there is no reserve. When Yandex fails too, the owner is told once in
+ * half an hour which work stands (`failureAlert`).
+ */
+function yandexReserveFor(failureAlert: ProviderAlertKind): typeof fetch | undefined {
+  return createYandexReserveFetch({
+    apiKey: Deno.env.get(YANDEX_API_KEY_ENV) ?? "",
+    folderId: Deno.env.get(YANDEX_FOLDER_ENV) ?? "",
+    onFailure: async () => {
+      await sendProviderAlertSafely(failureAlert);
+    },
+  });
+}
+
+/**
+ * The background memory asks Cloud.ru (gpt-oss-120b, a model of its own placement) first: when Cloud.ru refuses or does not answer, the
+ * same request goes to the reserve on Yandex (DeepSeek V4.1 Flash, 03.12.2026); see _shared/memoryV3/modelRoute.ts. The owner is told when
+ * the reserve fails too, or when there is none (the balance).
  */
 function memoryRoutedFetch(pipeline: MemoryPipeline): typeof fetch {
   const cloudruKey = Deno.env.get(CLOUDRU_API_KEY_ENV);
+  const reserve = yandexReserveFor("memory_switched");
   return createMemoryV3RoutedFetch({
     profile: MEMORY_V3_MODEL_PROFILES[pipeline],
     ...(cloudruKey ? { cloudru: { apiKey: cloudruKey } } : {}),
+    // The slot is called `openrouter` for the time OpenRouter stood in it; the reserve is Yandex now.
+    ...(reserve ? { openrouter: { fetchImpl: reserve } } : {}),
     onSwitch: async ({ reason }) => {
-      if (reason === "refused" || reason === "paused") await sendProviderAlertSafely("memory_switched");
+      if (!reserve && (reason === "refused" || reason === "paused")) await sendProviderAlertSafely("memory_switched");
     },
   });
 }
 
 /**
  * The description of pictures and the short version of long messages ask Cloud.ru (Qwen3.6-35B-A3B, a model of its own placement that sees
- * pictures) and nothing else: when Cloud.ru refuses or does not answer, they are not made; see _shared/cloudruFirstRoute.ts. A refusal (the
- * balance) is told to the owner once in half an hour.
+ * pictures) first; see _shared/cloudruFirstRoute.ts. When Cloud.ru refuses or does not answer, the short version of a long message goes to
+ * the reserve on Yandex (03.12.2026); the pictures have none (a model of Yandex that sees them put the roles of a chat in the wrong order,
+ * and the owner decided that pictures may wait), so they are not read. The owner is told once in half an hour.
  */
 function auxRoutedFetch(kind: AuxKind): typeof fetch {
   const cloudruKey = Deno.env.get(CLOUDRU_API_KEY_ENV);
+  const reserve = kind === "summary" ? yandexReserveFor("aux_switched") : undefined;
   return createCloudruFirstFetch({
     profile: AUX_MODEL_PROFILES[kind],
     ...(cloudruKey ? { cloudru: { apiKey: cloudruKey } } : {}),
+    ...(reserve ? { reserve: { fetchImpl: reserve } } : {}),
     onSwitch: async ({ reason }) => {
-      if (reason === "refused" || reason === "paused") await sendProviderAlertSafely("aux_switched");
+      if (!reserve && (reason === "refused" || reason === "paused")) await sendProviderAlertSafely("aux_switched");
     },
   });
 }

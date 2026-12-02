@@ -76,14 +76,21 @@ describe("every alert explains itself in Russian", () => {
     }
   });
 
-  it("does not promise a reserve: there is none", async () => {
-    for (const kind of ["memory_switched", "aux_switched"] as const) {
-      resetProviderAlertsForTests();
-      const box = mailbox();
-      await sendProviderAlertSafely(kind, { now: 1, botToken: null, chatId: null, mailer: box.mailer });
-      assert.match(box.sent[0], /пока Cloud\.ru не заработает/u, kind);
-      assert.doesNotMatch(box.sent[0], /OpenRouter|запасн/u, kind);
-    }
+  it("the alert of the pictures promises no reserve: there is none for them", async () => {
+    resetProviderAlertsForTests();
+    const box = mailbox();
+    await sendProviderAlertSafely("aux_switched", { now: 1, botToken: null, chatId: null, mailer: box.mailer });
+    assert.match(box.sent[0], /пока Cloud\.ru не заработает/u);
+    assert.doesNotMatch(box.sent[0], /OpenRouter|запасн/u);
+  });
+
+  it("the alert of the memory says the reserve on Yandex did not help either (it is sent only then since 03.12.2026), and names no foreign host", async () => {
+    resetProviderAlertsForTests();
+    const box = mailbox();
+    await sendProviderAlertSafely("memory_switched", { now: 1, botToken: null, chatId: null, mailer: box.mailer });
+    assert.match(box.sent[0], /запасной вариант на Яндексе не настроен или тоже не ответил/u);
+    assert.match(box.sent[0], /пока Cloud\.ru или Яндекс не заработают/u);
+    assert.doesNotMatch(box.sent[0], /OpenRouter/u);
   });
 
   it("the errors of the memory, every code", async () => {

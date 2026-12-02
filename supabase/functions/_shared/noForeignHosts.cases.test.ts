@@ -66,9 +66,16 @@ describe("the app sets up no reserve", () => {
   const weekly = read("../weekly-reflection/index.ts");
   const routeCalls = [...chat.matchAll(/create(?:CloudruFirst|MemoryV3Routed)Fetch\(\{[\s\S]*?\n {2}\}\);/g)].map((match) => match[0]);
 
-  it("the routes of the chat get no reserve", () => {
+  it("the routes of the chat get no reserve but the one of Yandex, a Russian host (03.12.2026)", () => {
     assert.equal(routeCalls.length, 2);
-    for (const call of routeCalls) assert.doesNotMatch(call, /\breserve:|\bopenrouter:/);
+    for (const call of routeCalls) {
+      // The slot is fed only by the `reserve` of yandexReserveFor (a function of the chat), never by a fetch of its own or a plain global one.
+      for (const slot of call.matchAll(/(?:\breserve|\bopenrouter):\s*\{\s*fetchImpl:\s*(\w+(?:\.\w+)*)/g)) assert.equal(slot[1], "reserve", call);
+    }
+    assert.equal((chat.match(/const reserve = [^;]*yandexReserveFor\(/g) ?? []).length, 2, "the memory and the short versions");
+    const yandex = read("./yandexRoute.ts");
+    assert.match(yandex, /https:\/\/ai\.api\.cloud\.yandex\.net/);
+    assert.doesNotMatch(yandex, /openrouter\.ai|OPENROUTER_API_KEY/);
   });
 
   it("the chat never reads the key of OpenRouter for a job, and no memory run goes past the route", () => {

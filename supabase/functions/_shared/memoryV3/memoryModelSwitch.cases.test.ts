@@ -74,7 +74,7 @@ describe("the model of the background memory (22.11.2026: gpt-oss-120b of the ow
     assert.ok(onReserve > 0.0001 && onReserve < 0.0003, String(onReserve));
   });
 
-  it("a calm alert says that the memory waits until Cloud.ru takes requests again, and that the money is to be put there", async () => {
+  it("a calm alert says that neither Cloud.ru nor the reserve on Yandex answered, and that the balances are to be checked", async () => {
     const sent: string[] = [];
     const delivered = await sendProviderAlertSafely("memory_switched", {
       botToken: "123456789:ABCdefGHIjklMNOpqrsTUVwxyz0123456789",
@@ -85,7 +85,7 @@ describe("the model of the background memory (22.11.2026: gpt-oss-120b of the ow
     assert.equal(delivered, true);
     assert.match(sent[0], /фоновой памяти/);
     assert.doesNotMatch(sent[0], /OpenRouter/);
-    assert.match(sent[0], /Пополните Cloud\.ru/);
+    assert.match(sent[0], /Проверьте баланс и состояние Cloud\.ru и Яндекса/);
   });
 });
 
@@ -106,10 +106,10 @@ describe("the chat asks the memory models through the route", () => {
 
   it("the route has the Cloud.ru key from the same secret as the rest, and tells the owner of a refusal (never of a plain timeout)", () => {
     const at = chat.indexOf("function memoryRoutedFetch(");
-    const body = chat.slice(at, at + 700);
+    const body = chat.slice(at, at + 1500);
     assert.match(body, /Deno\.env\.get\(CLOUDRU_API_KEY_ENV\)/);
     assert.match(body, /MEMORY_V3_MODEL_PROFILES\[pipeline\]/);
-    assert.match(body, /if \(reason === "refused" \|\| reason === "paused"\) await sendProviderAlertSafely\("memory_switched"\)/);
+    assert.match(body, /if \(!reserve && \(reason === "refused" \|\| reason === "paused"\)\) await sendProviderAlertSafely\("memory_switched"\)/);
   });
 });
 

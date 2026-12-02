@@ -43,8 +43,9 @@ describe("the private route for model requests", () => {
     // The small model that reads a message before the search in the past is asked of Cloud.ru only (checked below): there is no OpenRouter route to carry.
     // The route of the pictures and of the short versions goes to Cloud.ru; a reserve, if set up, gets the very request its caller built (checked below).
     // The weekly reflection and the month summary are asked of Cloud.ru only (noForeignHosts.cases.test.ts).
+    // The reserve on Yandex is a Russian host: it is asked with `x-data-logging-enabled: false` instead of the route of OpenRouter (checked below).
     assert.deepEqual(
-      without.filter((path) => path !== "_shared/longMessageSummarizer.ts" && path !== "_shared/recallGate.ts" && path !== "_shared/memoryV3/modelRoute.ts" && path !== "_shared/cloudruFirstRoute.ts" && path !== "_shared/weeklyReflection.ts" && path !== "month-summary/index.ts"),
+      without.filter((path) => path !== "_shared/longMessageSummarizer.ts" && path !== "_shared/recallGate.ts" && path !== "_shared/memoryV3/modelRoute.ts" && path !== "_shared/cloudruFirstRoute.ts" && path !== "_shared/weeklyReflection.ts" && path !== "month-summary/index.ts" && path !== "_shared/yandexRoute.ts"),
       [],
       "these files send a request without the private route",
     );
