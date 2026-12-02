@@ -49,7 +49,7 @@ it('uses the actual feature flags and renewal limits instead of promising disabl
 
 it('the offer says what the owner decided on 30.11.2026', () => {
   const offer = loadLegalDocs().offer.replace(/ /g, ' ');
-  assert.match(offer, /\*\*Редакция:\*\* 1\.7/);
+  assert.match(offer, /\*\*Редакция:\*\* 1\.8/);
   assert.match(offer, /\| Стэйси тебя знает \| 700 \| 30 дней с подтверждения оплаты \| 6 бесед;/);
   // Owner, 30.11.2026: no prices and no daily limits in the offer; the prices change with ten days' notice.
   assert.doesNotMatch(offer, /₽|Стоимость \||За 24 часа|за сутки не более/);
@@ -91,5 +91,19 @@ it('the paid plans are a subscription with automatic charges, the packs are boug
     assert.match(doc, /банковской карты Оператор не получает/);
   }
   assert.match(docs.consent, /\*\*Редакция:\*\* 1\.9/);
-  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.12/);
+  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.13/);
+});
+
+it('the offer and the policy say «in Russia» and name no provider; the named list stays in the consent (owner, 02.12.2026)', () => {
+  const docs = loadLegalDocs();
+  const names = /Cloud\.ru|Бегет|Облачные технологии|Foundation Models|Yandex|Яндекс|SmartCaptcha|Postbox|Object Storage|Supabase/;
+  assert.doesNotMatch(docs.offer, names, 'the offer names no provider');
+  assert.doesNotMatch(docs.privacy, names, 'the policy names no provider');
+  // The law asks the consent to name who the processing is handed to; Robokassa is the payment page the person sees anyway.
+  for (const provider of ['ООО «Бегет»', 'Cloud.ru', 'Yandex Cloud Postbox', 'SmartCaptcha', 'Object Storage']) {
+    assert.ok(docs.consent.includes(provider), `the consent names ${provider}`);
+  }
+  assert.match(docs.offer, /Лица, которым поручена обработка, перечислены в Согласии/);
+  assert.match(docs.privacy, /Лица, которым поручена обработка, перечислены в Согласии/);
+  assert.match(docs.privacy, /\| Поставщик инфраструктуры \| Россия \|/);
 });
