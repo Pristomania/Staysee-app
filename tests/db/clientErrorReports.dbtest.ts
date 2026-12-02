@@ -103,7 +103,7 @@ describe("client error reports on the real database", () => {
     installs.push(old);
     const insert = await admin.from("client_error_reports").insert([
       { kind: "js_error", fingerprint: "etest0004", message: "db-test old", install_id: old, created_at: new Date(Date.now() - 31 * 86_400_000).toISOString() },
-      { kind: "js_error", fingerprint: "etest0004", message: "db-test new", install_id: old },
+      { kind: "js_error", fingerprint: "etest0004", message: "db-test new", install_id: old, created_at: new Date().toISOString() },
     ]);
     assert.equal(insert.error, null, insert.error?.message);
     const purge = await admin.rpc("purge_client_error_reports");
