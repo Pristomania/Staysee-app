@@ -56,9 +56,19 @@ assert(
 assert(unavailable === UNAVAILABLE_REPLY, 'the first server calm text is the unavailable one');
 for (const [name, text] of [['unavailable', UNAVAILABLE_REPLY], ['updating', UPDATING_REPLY], ['no connection', NO_CONNECTION_REPLY]] as const) {
   assert(isServerCalmFallback(text), `${name} text is a known calm fallback, never saved as a reply`);
-  assert(/не потрачено/.test(text), `${name} text says the message was not spent`);
+  assert(/не списалось из лимита/.test(text), `${name} text says the message was not taken from the limit`);
+  assert(!/не потрачен/.test(text), `${name} text does not use «не потрачено» (unclear: the text or the limit)`);
   assert(/поле ввода/.test(text), `${name} text says the message stays in the input`);
 }
+assert(
+  UPDATING_REPLY === 'Стейси обновляется. Обычно это занимает 2–3 минуты. Твой текст остался в поле ввода, и сообщение не списалось из лимита. Попробуй отправить ещё раз через пару минут.',
+  'the updating text is the owner\'s wording (03.12.2026)',
+);
+// The text before 03.12.2026: an old server (or an app opened before the change) still sends it, and it must not be saved as a reply.
+assert(
+  classifyHttp200Content('Сейчас у меня технические работы — я ненадолго пропала. Обычно это занимает несколько минут. Твоё сообщение не потрачено и осталось в поле ввода: загляни через 10–15 минут и отправь его ещё раз. Если я не отвечу больше часа, напиши в поддержку.').status === 'server_fallback',
+  'the unavailable text before 03.12.2026 is still not a reply',
+);
 assert(/10–15 минут/.test(UNAVAILABLE_REPLY) && /поддержк/.test(UNAVAILABLE_REPLY), 'unavailable text says when to come back and where to write');
 assert(/2–3 минуты/.test(UPDATING_REPLY), 'updating text says how long it takes');
 // A build of the app opened before this change still knows the old server text, and a new app must still know it from an old server.

@@ -31,7 +31,14 @@ describe("calm error texts of the server and of the app", () => {
     assert.equal(CALM_ERRORS.unavailable, UNAVAILABLE_REPLY);
     assert.equal(SERVER_CALM_ERROR_TEXTS[0], CALM_ERRORS.unavailable);
     assert.match(CALM_ERRORS.unavailable, /10–15 минут/);
-    assert.match(CALM_ERRORS.unavailable, /не потрачено/);
+    assert.match(CALM_ERRORS.unavailable, /не списалось из лимита/);
+    assert.doesNotMatch(CALM_ERRORS.unavailable, /не потрачен/);
+  });
+
+  it("the text before 03.12.2026 is still known to the app (an old server, or an app opened before the change)", () => {
+    const before = "Сейчас у меня технические работы — я ненадолго пропала. Обычно это занимает несколько минут. Твоё сообщение не потрачено и осталось в поле ввода: загляни через 10–15 минут и отправь его ещё раз. Если я не отвечу больше часа, напиши в поддержку.";
+    assert.ok(isServerCalmFallback(before));
+    assert.ok(SERVER_CALM_ERROR_TEXTS.includes(before));
   });
 
   it("every calm text the server can send in place of a reply is known to the app", () => {
