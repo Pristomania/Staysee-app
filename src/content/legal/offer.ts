@@ -9,9 +9,9 @@ export interface LegalSection {
 export const OFFER_META = {
   "title": "Пользовательское соглашение (Публичная оферта)",
   "subtitle": "Сервис StaySee AI",
-  "version": "1.8",
+  "version": "1.9",
   "effectiveDate": "2 декабря 2026 г.",
-  "sha256": "e2cb406745feb7d1147f1969fd30523814d45f475f34f535f97039e8aa349aa6"
+  "sha256": "c182b2081eccf03bd8d696028c8935c74a01be23246adb90bbaa08adda58c72e"
 };
 
 export const OFFER_SECTIONS: LegalSection[] = [

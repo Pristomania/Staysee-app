@@ -49,7 +49,8 @@ it('uses the actual feature flags and renewal limits instead of promising disabl
 
 it('the offer says what the owner decided on 30.11.2026', () => {
   const offer = loadLegalDocs().offer.replace(/ /g, ' ');
-  assert.match(offer, /\*\*Редакция:\*\* 1\.8/);
+  // 1.8 was published on 01.12.2026 as the draft of the recurring-payments kit; this text is another one and has its own number (03.12.2026).
+  assert.match(offer, /\*\*Редакция:\*\* 1\.9/);
   assert.match(offer, /\| Стэйси тебя знает \| 700 \| 30 дней с подтверждения оплаты \| 6 бесед;/);
   // Owner, 30.11.2026: no prices and no daily limits in the offer; the prices change with ten days' notice.
   assert.doesNotMatch(offer, /₽|Стоимость \||За 24 часа|за сутки не более/);
