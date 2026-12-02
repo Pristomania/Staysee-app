@@ -79,7 +79,7 @@ describe("every page carries what a buyer and the payment service must see", () 
     assert.match(html, /990(?:\s|&nbsp;)₽/);
     assert.match(html, /data-product="voice60"/);
     assert.match(html, /390(?:\s|&nbsp;)₽/);
-    assert.match(html, /Cloud\.ru: 100 минут в месяц на тарифе «Стэйси тебя помнит» и 240 минут на тарифе «Стэйси тебя знает» \(вместе с «Слушать»\), одна запись до 5 минут/);
+    assert.match(html, /российского поставщика: 100 минут в месяц на тарифе «Стэйси тебя помнит» и 240 минут на тарифе «Стэйси тебя знает» \(вместе с «Слушать»\), одна запись до 5 минут/);
   });
 
   it("the tariffs page says what the owner decided on 30.11.2026", () => {

@@ -72,8 +72,8 @@ for (const action of ['password_changed_notification', 'email_changed_notificati
   assert.ok(!security.html.includes('/verify'));
   assert.match(security.text, /Если это был не ты/);
   // The support address is the one in the offer, the policy and the site, not another mailbox.
-  assert.match(security.text, /support\.stayseeai@gmail\.com/);
-  assert.ok(!security.text.includes('mail.ru'));
+  assert.match(security.text, /Staysee_ai@mail\.ru/);
+  assert.ok(!security.text.includes('gmail'));
   assert.equal(security.to, action === 'email_changed_notification' ? 'previous@example.invalid' : 'owner@example.invalid');
 }
 // A stolen account's new email must not receive the only warning intended for the previous owner.

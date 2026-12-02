@@ -82,8 +82,10 @@ describe("the texts in the app are the published documents", () => {
     for (const name of ["privacy.ts", "consent.ts"]) {
       const content = files[`src/content/legal/${name}`];
       assert.match(content, /Изображения|изображени/, `${name} mentions pictures`);
+      // The owner, 02.12.2026: the policy says «in Russia» and names no provider; the named list stays in the consent (the law asks it).
       for (const company of ["Cloud.ru", "Бегет", "Postbox"]) {
-        assert.match(content, new RegExp(company), `${name} names ${company}`);
+        if (name === "consent.ts") assert.match(content, new RegExp(company), `${name} names ${company}`);
+        else assert.doesNotMatch(content, new RegExp(company), `${name} does not name ${company}`);
       }
       assert.match(content, /не хранит|не хранятся/, `${name} says pictures are not stored`);
     }

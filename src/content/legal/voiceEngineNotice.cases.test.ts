@@ -67,8 +67,12 @@ await runCase('the licence text is reachable and the promise is stated', () => {
     'the notice repeats the on-device promise where people will actually read it',
   );
   assert(
-    VOICE_ENGINE_NOTICE_BODY.includes('Cloud.ru') && VOICE_ENGINE_NOTICE_BODY.includes('запись не сохраняем'),
-    'a paid plan sends the recording to Cloud.ru, and the notice says so',
+    VOICE_ENGINE_NOTICE_BODY.includes('российскому провайдеру') && VOICE_ENGINE_NOTICE_BODY.includes('запись не сохраняем'),
+    'a paid plan sends the recording to a Russian provider (the notice does not name it), and the notice says so',
+  );
+  assert(
+    !VOICE_ENGINE_NOTICE_BODY.includes('Cloud.ru'),
+    'the owner, 02.12.2026: the pages and the app say «in Russia», the named list stays only in the consent',
   );
 });
 

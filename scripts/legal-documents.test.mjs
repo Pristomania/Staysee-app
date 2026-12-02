@@ -49,7 +49,7 @@ it('uses the actual feature flags and renewal limits instead of promising disabl
 
 it('the offer says what the owner decided on 30.11.2026', () => {
   const offer = loadLegalDocs().offer.replace(/ /g, ' ');
-  assert.match(offer, /\*\*Редакция:\*\* 1\.7/);
+  assert.match(offer, /\*\*Редакция:\*\* 1\.8/);
   assert.match(offer, /\| Стэйси тебя знает \| 700 \| 30 дней с подтверждения оплаты \| 6 бесед;/);
   // Owner, 30.11.2026: no prices and no daily limits in the offer; the prices change with ten days' notice.
   assert.doesNotMatch(offer, /₽|Стоимость \||За 24 часа|за сутки не более/);
@@ -61,7 +61,8 @@ it('the offer says what the owner decided on 30.11.2026', () => {
   assert.match(offer, /С тарифа «Стэйси тебя помнит» можно перейти на тариф «Стэйси тебя знает»/);
   assert.match(offer, /использовано не более 3 \(трёх\) диалоговых пар/);
   assert.match(offer, /Диалоговая пара[^.]*одно сообщение Пользователя и ответ Сервиса на него/);
-  assert.match(offer, /при использовании более 3 диалоговых пар/);
+  // 02.12.2026 (the owner: the middle way): after the three days the refund is considered, minus the costs actually borne; it is never refused outright.
+  assert.match(offer, /возврат за неиспользованную часть оплаченного срока[^.]*\./);
   assert.doesNotMatch(offer, /диалоговых сеансов/);
   assert.match(offer, /кризисной поддержки МЧС: \*\*\+7 \(495\) 989-50-50\*\*/);
   assert.match(offer, /\*\*112\*\* или \*\*103\*\*/);
@@ -77,7 +78,7 @@ it('the paid plans are a subscription with automatic charges, the packs are boug
   assert.match(offer, /Платный тариф предоставляется по подписке с автоматическими списаниями/);
   assert.match(offer, /отдельной отметкой, не проставленной заранее/);
   assert.match(offer, /каждые 30 \(тридцать\) дней/);
-  assert.match(offer, /отказаться от автоматических списаний[^.]*отключить подписку в Приложении или написать на \*\*support\.stayseeai@gmail\.com\*\*/);
+  assert.match(offer, /отказаться от автоматических списаний[^.]*отключить подписку в Приложении или написать на \*\*Staysee_ai@mail\.ru\*\*/);
   assert.match(offer, /Если списание не прошло, следующий срок не начинается/);
   assert.match(offer, /Дополнительные пакеты сообщений и минут голоса покупаются разово/);
   assert.match(offer, /Новая цена подписки применяется к списаниям после окончания этого срока/);
@@ -90,6 +91,35 @@ it('the paid plans are a subscription with automatic charges, the packs are boug
     assert.match(doc, /согласии на автоматические списания|согласия на автоматические списания/);
     assert.match(doc, /банковской карты Оператор не получает/);
   }
-  assert.match(docs.consent, /\*\*Редакция:\*\* 1\.9/);
-  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.12/);
+  assert.match(docs.consent, /\*\*Редакция:\*\* 1\.10/);
+  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.13/);
+});
+
+it('the offer and the policy say «in Russia» and name no provider; the named list stays in the consent (owner, 02.12.2026)', () => {
+  const docs = loadLegalDocs();
+  const names = /Cloud\.ru|Бегет|Облачные технологии|Foundation Models|Yandex|Яндекс|SmartCaptcha|Postbox|Object Storage|Supabase/;
+  assert.doesNotMatch(docs.offer, names, 'the offer names no provider');
+  assert.doesNotMatch(docs.privacy, names, 'the policy names no provider');
+  // The law asks the consent to name who the processing is handed to; Robokassa is the payment page the person sees anyway.
+  for (const provider of ['ООО «Бегет»', 'Cloud.ru', 'Yandex Cloud Postbox', 'SmartCaptcha', 'Object Storage', 'AI Studio', 'ООО «ВК»']) {
+    assert.ok(docs.consent.includes(provider), `the consent names ${provider}`);
+  }
+  // 152-FZ art. 9 part 1: the consent is a separate document, not a clause of the offer.
+  assert.match(docs.offer, /Согласие на обработку персональных данных[^.]*отдельным документом/);
+  assert.doesNotMatch(docs.offer, /даёт согласие на следующую передачу/);
+  // Consumer law (art. 16 of the law on consumer rights): no clause the courts would void outright (owner: the middle way, 02.12.2026).
+  assert.doesNotMatch(docs.offer, /Несоблюдение претензионного порядка|не возвращается за неиспользованный период|Продолжение использования сервиса после публикации|по любым основаниям ограничена/);
+  assert.match(docs.offer, /Исполнитель рассмотрит возврат за неиспользованную часть оплаченного срока/);
+  assert.match(docs.privacy, /Лица, которым поручена обработка, перечислены в Согласии/);
+  assert.match(docs.privacy, /\| Поставщик инфраструктуры \| Россия \|/);
+  // 152-FZ art. 9 part 4 item 6 (the consent for special categories, art. 10 part 2 item 1): the name AND the address of everyone the processing is handed to.
+  // Checked against the official pages on 02.12.2026: beget.com/ru/details, yandex.cloud/ru/about, the policy of Cloud.ru of 27.11.2026.
+  assert.match(docs.consent, /ООО «Бегет»\*\* \(адрес: 195112, г\. Санкт-Петербург, пл\. Карла Фаберже, д\. 8Б, офис 726А\)/);
+  assert.match(docs.consent, /ООО «Облачные технологии»\*\* \(Cloud\.ru, Foundation Models; адрес: 123100, г\. Москва, ул\. 2-я Звенигородская, д\. 28\)/);
+  // Support is Staysee_ai@mail.ru, VKontakte and Telegram (owner, 02.12.2026); the mailbox is run by ООО «ВК» (help.mail.ru user agreement of 02.07.2026).
+  assert.match(docs.consent, /ООО «ВК»\*\* \(адрес: 125167, г\. Москва, Ленинградский проспект, д\. 39, стр\. 79\)/);
+  for (const doc of [docs.offer, docs.privacy, docs.consent]) assert.doesNotMatch(doc, /gmail/, 'no old support mailbox');
+  assert.match(docs.privacy, /Staysee_ai@mail\.ru/);
+  assert.match(docs.privacy, /vk\.com\/staysee_ai/);
+  assert.match(docs.consent, /ООО «Яндекс\.Облако» \(адрес: 119021, г\. Москва, ул\. Льва Толстого, д\. 16, помещ\. 528\)/);
 });
