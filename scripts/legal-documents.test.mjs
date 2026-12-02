@@ -90,7 +90,7 @@ it('the paid plans are a subscription with automatic charges, the packs are boug
     assert.match(doc, /согласии на автоматические списания|согласия на автоматические списания/);
     assert.match(doc, /банковской карты Оператор не получает/);
   }
-  assert.match(docs.consent, /\*\*Редакция:\*\* 1\.9/);
+  assert.match(docs.consent, /\*\*Редакция:\*\* 1\.10/);
   assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.13/);
 });
 
@@ -106,4 +106,9 @@ it('the offer and the policy say «in Russia» and name no provider; the named l
   assert.match(docs.offer, /Лица, которым поручена обработка, перечислены в Согласии/);
   assert.match(docs.privacy, /Лица, которым поручена обработка, перечислены в Согласии/);
   assert.match(docs.privacy, /\| Поставщик инфраструктуры \| Россия \|/);
+  // 152-FZ art. 9 part 4 item 6 (the consent for special categories, art. 10 part 2 item 1): the name AND the address of everyone the processing is handed to.
+  // Checked against the official pages on 02.12.2026: beget.com/ru/details, yandex.cloud/ru/about, the policy of Cloud.ru of 27.11.2026.
+  assert.match(docs.consent, /ООО «Бегет»\*\* \(адрес: 195112, г\. Санкт-Петербург, пл\. Карла Фаберже, д\. 8Б, офис 726А\)/);
+  assert.match(docs.consent, /ООО «Облачные технологии»\*\* \(Cloud\.ru, Foundation Models; адрес: 123100, г\. Москва, ул\. 2-я Звенигородская, д\. 28\)/);
+  assert.match(docs.consent, /ООО «Яндекс\.Облако» \(адрес: 119021, г\. Москва, ул\. Льва Толстого, д\. 16, помещ\. 528\)/);
 });
