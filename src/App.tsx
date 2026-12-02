@@ -10,6 +10,7 @@ import {ProtectedConversationScreen} from './components/ProtectedConversationScr
 import {ConversationLeaseProvider} from './context/ConversationLeaseContext';
 import { canWriteAppHistory, isAppHistoryState, replaceAppHistory } from './lib/appHistory';
 import { hasAuthCallbackNotice } from './lib/authCallbackNotice';
+import { markAppReady, setReportRoute } from './lib/clientErrorReporter';
 import { hasRoomDeletedNotice } from './lib/roomDeletedNotice';
 import {
   WelcomeScreen,
@@ -63,6 +64,14 @@ function AppContent() {
   useEffect(() => {
     if (!loading) seedHistory();
   }, [loading, seedHistory]);
+
+  // For the error reports: the first screen is shown once the app knows whether the person is signed in, and each report says which screen.
+  useEffect(() => {
+    if (!loading) markAppReady();
+  }, [loading]);
+  useEffect(() => {
+    setReportRoute(String(currentScreen));
+  }, [currentScreen]);
 
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
