@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {useTheme} from '../../context/ThemeContext';
 import {BillingAttemptController,type BillingAttemptState,type BillingOrderApi,type BillingStorage} from '../../lib/billingAttempt';
 import type {BillingCart,BillingCheckout,BillingProduct,SubscriptionState} from '../../lib/billingClient';
+import {billingProductAvailable} from '../../lib/billingClient';
 import {paymentStatusCopy} from '../../lib/livePaymentStatus';
 import {OFFER_META} from '../../content/legal/offer';
 import {BillingPackCard} from './BillingPackCard';
@@ -47,7 +48,7 @@ function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheck
  const retry=async()=>{const checkout=await controller?.retry();if(checkout&&controller?.state.attempt)await onCheckout(controller.state.attempt.cart,checkout,life.current.signal);};
  const button=`min-h-11 rounded-xl border px-4 py-3 text-sm ${theme.btnBg} ${theme.btnText} ${theme.btnBorder}`;
  const result=state.result?paymentStatusCopy(state.result):null;
- const eligible=currentTier!==null&&(productId==='pack100'||productId==='basic'&&currentTier==='free'||productId==='premium'&&currentTier!=='premium');
+ const eligible=productId!==null&&billingProductAvailable(productId,currentTier);
  return <div ref={region} tabIndex={-1} className={`space-y-5 outline-none ${theme.textPrimary}`}>
   {!state.attempt&&state.phase==='ready'&&state.error&&<p role="alert" className="text-sm">Заказ не создан: условия или доступность покупки изменились. Вернитесь к тарифам и примите актуальные условия заново.</p>}
   {state.phase==='loading'&&<p role="status">Загружаем состояние оплаты…</p>}
@@ -69,7 +70,8 @@ function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheck
    <button className={button} onClick={onClose}>← Все тарифы</button>
    {currentTier==='basic'&&productId==='premium'&&<p className="text-sm leading-relaxed">Повышение тарифа: полная стоимость Premium, новые 30 дней с подтверждения оплаты. Остаток сообщений прежнего тарифа не переносится; докупленные пакеты сохраняются.</p>}
    {enabled&&!eligible&&<p role="status" className="text-sm">Покупка сейчас недоступна для текущего тарифа. Обновите состояние кабинета.</p>}
-   {productId==='voice60'?<p className="text-sm">Докупка голоса пока недоступна. Минуты, включённые в тариф, сохраняются.</p>:productId==='basic'||productId==='premium'?<SubscriptionCheckoutCard key={`${productId}:${state.error??''}`} planId={productId} paymentEnabled={enabled&&eligible} onConfirm={v=>pay({productId:v.planId,addVoice:v.addVoice,offerHash:v.offerHash,recurringText:v.recurringText,fiscalText:v.fiscalText})}/>:<BillingPackCard key={`${productId}:${state.error??''}`} productId={productId} enabled={enabled&&eligible} onConfirm={()=>pay({productId,addVoice:false,offerHash:OFFER_META.sha256,recurringText:'',fiscalText:FISCAL_ACCESS_NOTICE})}/>} 
+   {productId==='voice60'&&currentTier==='free'&&<p className="text-sm">Пакет голоса доступен на платных тарифах.</p>}
+   {productId==='basic'||productId==='premium'?<SubscriptionCheckoutCard key={`${productId}:${state.error??''}`} planId={productId} paymentEnabled={enabled&&eligible} onConfirm={v=>pay({productId:v.planId,addVoice:v.addVoice,offerHash:v.offerHash,fiscalText:v.fiscalText,recurringText:v.recurringText})}/>:<BillingPackCard key={`${productId}:${state.error??''}`} productId={productId} enabled={enabled&&eligible} onConfirm={()=>pay({productId,addVoice:false,offerHash:OFFER_META.sha256,recurringText:'',fiscalText:FISCAL_ACCESS_NOTICE})}/>} 
   </>:null}
   {!productId&&<>
    {subState==='loading'&&<p role="status" className={`text-sm ${theme.textSecondary}`}>Загружаем подписку…</p>}
