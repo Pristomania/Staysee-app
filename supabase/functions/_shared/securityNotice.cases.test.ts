@@ -95,11 +95,17 @@ describe("the reminder about the term of a key (03.12.2026)", () => {
   });
 
   it("has words for every key and carries no words from outside", () => {
-    for (const key of ["cloudru", "yandex", "yandex_backup"] as const) {
+    for (const key of ["cloudru", "yandex", "yandex_backup", "postbox"] as const) {
       assert.ok(composeKeyExpiryNotice([{ key, days: 7 }], at).includes("•"), key);
     }
     const parsed = parseKeyReminders({ keys: [{ key: "cloudru", days: 7, note: "напишите на этот адрес" }] })!;
     assert.equal(composeKeyExpiryNotice(parsed, at).includes("напишите на этот адрес"), false);
+  });
+
+  it("says what stops when the mail key ends: the letters, not the Telegram messages", () => {
+    assert.deepEqual(parseKeyReminders({ keys: [{ key: "postbox", days: 22 }] }), [{ key: "postbox", days: 22 }]);
+    const text = composeKeyExpiryNotice([{ key: "postbox", days: 22 }], at);
+    for (const part of ["почт", "осталось 22 дня", "письма", "Telegram", "кабинете Яндекса"]) assert.ok(text.includes(part), part);
   });
 
   it("is sent by the same function, after the secret is asked", () => {

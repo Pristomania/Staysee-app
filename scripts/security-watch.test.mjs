@@ -68,6 +68,7 @@ describe('the terms of the keys', () => {
     assert.deepEqual(parseKeyTerms('# keys\ncloudru 2026-12-26\n\nyandex 2027-03-01 # a note\nother 2027-01-01\ncloudru 26.12.2026\n'),
       [{ key: 'cloudru', expires: '2026-12-26' }, { key: 'yandex', expires: '2027-03-01' }]);
     assert.deepEqual(parseKeyTerms(''), []);
+    assert.deepEqual(parseKeyTerms('postbox 2026-12-26 # temporary mail key\n'), [{ key: 'postbox', expires: '2026-12-26' }]);
   });
 
   it('is silent while the term is far away', () => {
