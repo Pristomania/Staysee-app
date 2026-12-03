@@ -235,7 +235,7 @@ export function createRobokassaLiveResult(
         typeof result.duplicate !== "boolean" ||
         (result.status === "applied" && result.reason !== null) ||
         (result.status === "paid_unfulfilled" &&
-          !["account_inactive", "active_plan", "manual_access"].includes(
+          !["account_inactive", "active_plan", "manual_access", "renewal_conflict", "fulfillment_failed"].includes(
             result.reason ?? "",
           ))
       ) throw new Error("invalid_confirmation");

@@ -267,6 +267,12 @@ test("committed duplicate acknowledges without a new grant", async () => {
   });
   assert.equal(await (await handler(request())).text(), `OK${invoiceId}`);
 });
+test('recorded renewal conflict or atomic fulfillment failure is acknowledged, not charged again',async()=>{
+ for(const reason of ['renewal_conflict','fulfillment_failed']){
+  const {handler}=fixture({confirm:async()=>({status:'paid_unfulfilled',duplicate:false,reason})});
+  assert.equal(await (await handler(request())).text(),`OK${invoiceId}`);
+ }
+});
 test("paid_unfulfilled ACK survives reporting failure and reports only safe identifiers", async () => {
   const events: unknown[] = [];
   const { handler } = fixture({
