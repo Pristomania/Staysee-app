@@ -1,13 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { DynamicsReadyBell } from '../DynamicsReadyBell';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
-import type { Theme } from '../../context/ThemeContext';
 import {
   Activity,
   Brain,
-  ChevronDown,
   Feather,
   FileText,
   Gauge,
@@ -15,7 +13,6 @@ import {
   MessageCircle,
   ScrollText,
   Shield,
-  type LucideIcon,
 } from 'lucide-react';
 import { ThemePicker } from '../ThemePicker';
 import { usePlan } from '../../context/PlanContext';
@@ -26,49 +23,10 @@ import { ROOM_COPY } from '../../lib/roomCopy';
 import { DeleteAccountDataSection } from '../DeleteAccountDataSection';
 import { DeleteRoomSection } from '../DeleteRoomSection';
 import { AppLockSection } from '../appLock/AppLockSection';
+import { CabinetRow } from '../CabinetRow';
 import { HomeScreenInstall } from '../HomeScreenInstall';
 import { EmailMarketingPreferences } from '../marketing/EmailMarketingPreferences';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
-
-function CabinetRow({
-  icon: Icon,
-  title,
-  theme,
-  cardClass,
-  onClick,
-  expanded,
-  trailing = 'navigate',
-  indicator,
-}: {
-  icon: LucideIcon;
-  title: string;
-  theme: Theme;
-  cardClass: string;
-  onClick?: () => void;
-  expanded?: boolean;
-  trailing?: 'expand' | 'navigate';
-  indicator?: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`${cardClass} relative w-full flex items-center gap-3 px-4 py-3 text-left ${theme.surfaceHover} transition-colors`}
-    >
-      <Icon className={`w-4 h-4 ${theme.textSecondary} shrink-0 opacity-75`} strokeWidth={1.5} />
-      <span className={`${theme.textPrimary} text-sm font-light flex-1`}>{title}</span>
-      {indicator}
-      {trailing === 'expand' ? (
-        <ChevronDown
-          className={`w-4 h-4 ${theme.textMuted} shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`}
-          strokeWidth={1.5}
-        />
-      ) : (
-        <span className={`${theme.textMuted} text-xs opacity-50`}>›</span>
-      )}
-    </button>
-  );
-}
 
 export function ProfileScreen() {
   const { signOut, user } = useAuth();
