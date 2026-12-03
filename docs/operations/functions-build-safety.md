@@ -97,3 +97,8 @@ special files, commented imports, private umask, unsupported exchange,
 post-exchange receipt failure, both compatibility entrypoints and guarded
 tools-only installation. No production credentials or network access are
 required. The dedicated workflow does not request deployment secrets.
+
+CI runs the builder fixtures on Linux and the existing application offline
+suite on Windows. Some pre-existing memory CLI fixtures use hardcoded
+Windows absolute paths and fail under Linux; this package does not change
+those fixtures or claim cross-platform coverage of that separate tooling.

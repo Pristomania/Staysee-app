@@ -40,7 +40,9 @@ jobs:
 
   offline-regression:
     name: Application offline regression
-    runs-on: ubuntu-latest
+    # Existing memory CLI fixtures intentionally use absolute Windows paths.
+    # Linux-specific builder behavior is exercised by linux-fixtures above.
+    runs-on: windows-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
