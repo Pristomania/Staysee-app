@@ -6,6 +6,7 @@ import { PlanProvider, usePlan } from './context/PlanContext';
 import { PaywallProvider } from './context/PaywallContext';
 import { AppLockGate } from './components/appLock/AppLockGate';
 import { PaymentTestReturnRouter } from './components/payments/PaymentTestReturnRouter';
+import { BillingReturnRouter } from './components/payments/BillingReturnRouter';
 import {ProtectedConversationScreen} from './components/ProtectedConversationScreen';
 import {ConversationLeaseProvider} from './context/ConversationLeaseContext';
 import { canWriteAppHistory, isAppHistoryState, replaceAppHistory } from './lib/appHistory';
@@ -238,6 +239,7 @@ function App() {
               </CodedApp>
             </ConversationLeaseProvider>
             <PaymentTestReturnRouter />
+            <BillingReturnRouter />
           </ThemeProvider>
         </AppProvider>
       </PlanProvider>

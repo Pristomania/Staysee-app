@@ -97,6 +97,7 @@ export function planCard(id: PlanId, options?: { freeRenewable?: boolean | null 
       "Итоги месяца: важные изменения и повторяющиеся темы",
       ...BOTH_PAID_MEDIA,
       "Можно слушать ответы Стэйси",
+      "Выбор голоса",
       PRIORITY,
     ],
     // One pool of minutes for the dictation and the listening.
