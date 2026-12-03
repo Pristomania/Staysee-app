@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Activity, Brain, Feather, MoreHorizontal, Search } from 'lucide-react';
+import { Activity, Brain, Feather, Lock, MoreHorizontal, Search, Volume2 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { DYNAMICS_COPY } from '../../lib/dynamicsCopy';
 import { REFLECTION_COPY } from '../../lib/reflectionCopy';
+import { VOICE_CHOICE_COPY } from '../../lib/voice/voiceChoiceView';
 import { DynamicsReadyIndicator } from '../DynamicsReadyBell';
 import { EmergencyHelpButton } from '../EmergencyHelpButton';
 import { InterfaceSizePicker } from '../InterfaceSizePicker';
 
-export function MobileChatActions({ conversationId, ready, searchOpen, onSearch, onMemory, onDynamics, onNotes, memorySaved, notesNudge }: {
+export function MobileChatActions({ conversationId, ready, searchOpen, onSearch, onMemory, onDynamics, onNotes, memorySaved, notesNudge, voice }: {
   conversationId?: string;
   ready: boolean;
   searchOpen: boolean;
@@ -17,6 +18,8 @@ export function MobileChatActions({ conversationId, ready, searchOpen, onSearch,
   onNotes: () => void;
   memorySaved: boolean;
   notesNudge: boolean;
+  /** The voice of Stacy in this conversation: absent when the account has no voice; locked on the plans that cannot choose (a lock, then the offer). */
+  voice?: { locked: boolean; onOpen: () => void };
 }) {
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
@@ -70,6 +73,11 @@ export function MobileChatActions({ conversationId, ready, searchOpen, onSearch,
         <button type="button" className={`${row} ${notesNudge ? 'bg-[#c9a96e]/10' : ''}`} disabled={!conversationId} onClick={() => action(onNotes)}>
           <Feather className={`h-4 w-4 shrink-0 ${notesNudge ? 'text-[#c9a96e]' : ''}`} strokeWidth={1.5} />{REFLECTION_COPY.title}
         </button>
+        {voice && <button type="button" className={row} disabled={!conversationId} onClick={() => action(voice.onOpen)}>
+          <Volume2 className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+          <span className="flex-1">{VOICE_CHOICE_COPY.menuItem}</span>
+          {voice.locked && <Lock className="h-3.5 w-3.5 shrink-0 opacity-70" strokeWidth={1.5} aria-label="Доступно на премиуме" />}
+        </button>}
       </div>}
     </div>
   </div>;

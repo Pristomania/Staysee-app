@@ -66,9 +66,9 @@ const kept = [
   "picture_refunds",
   // Migration 127: where each sent message stands, no text; rows live a week and go with the conversation.
   "chat_turns",
-  // Migration 156: which of five voices the premium plan chose for «Слушать» (an id from a short list, no content); a setting like the theme,
-  // it goes with the account itself (ON DELETE CASCADE from auth.users).
-  "voice_preferences",
+  // Migration 156 (a table of a person, dropped by 157 before any choice was kept in it) and 157: which of five voices the premium plan chose for
+  // «Слушать» in a conversation (an id from a short list, no content); a setting that goes with the conversation (ON DELETE CASCADE) and the account.
+  "voice_preferences", "conversation_voices",
   "admin_users", "account_label_assignments",
   "robokassa_test_orders", "billing_live_orders",
 ];

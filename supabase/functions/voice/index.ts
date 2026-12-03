@@ -164,19 +164,27 @@ const deps: VoiceDeps = {
       throw cloudruError ?? error;
     }
   },
-  // The voice of Stacy the person chose (premium): a plain table that only this function reads and writes (migration 156).
-  async voiceChoice(userId) {
-    const { data, error } = await makeServiceClient().from("voice_preferences").select("voice").eq("user_id", userId).maybeSingle();
+  // The voice of one conversation (premium): a plain table that only this function reads and writes (migration 157).
+  async voiceChoice(userId, conversationId) {
+    const { data, error } = await makeServiceClient().from("conversation_voices").select("voice").eq("conversation_id", conversationId).eq("user_id", userId).maybeSingle();
     if (error) {
       console.error("[voice] choice:", error.code);
       return null;
     }
     return typeof data?.voice === "string" ? data.voice : null;
   },
-  async saveVoiceChoice(userId, voice) {
-    const { error } = await makeServiceClient().from("voice_preferences").upsert({ user_id: userId, voice, updated_at: new Date().toISOString() });
+  async saveVoiceChoice(userId, conversationId, voice) {
+    const client = makeServiceClient();
+    // Only the person's own conversation can get a voice: the service key sees every row, so the owner is checked here.
+    const own = await client.from("conversations").select("id").eq("id", conversationId).eq("user_id", userId).maybeSingle();
+    if (own.error) {
+      console.error("[voice] conversation:", own.error.code);
+      return "failed";
+    }
+    if (!own.data) return "not_found";
+    const { error } = await client.from("conversation_voices").upsert({ conversation_id: conversationId, user_id: userId, voice, updated_at: new Date().toISOString() });
     if (error) console.error("[voice] choice not kept:", error.code);
-    return !error;
+    return error ? "failed" : "saved";
   },
   async reserveUsed() {
     await sendProviderAlertSafely("voice_switched");

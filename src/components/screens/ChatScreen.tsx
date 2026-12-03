@@ -16,7 +16,7 @@ import { supabase } from '../../lib/supabase';
 import { getImagesCapability, isAiRequestAborted, isAiSendSuccess, reportSpendLimit, cancelAiTurn, sendAiMessage } from '../../lib/ai/client';
 import { QUEUE_NOTICE, resolveTurnId, standingOfTurn, waitForSavedTurn, watchQueue, type PendingTurn } from '../../lib/chatTurn';
 import { buildClientTimeGap } from '../../lib/timeGap';
-import { Send, Square, X, Brain, Feather, Activity, Search, ChevronUp, ChevronDown, Shield, Mic, Plus, Lock, Image as ImageIcon } from 'lucide-react';
+import { Send, Square, X, Brain, Feather, Activity, Search, ChevronUp, ChevronDown, Shield, Mic, Plus, Lock, Volume2, Image as ImageIcon } from 'lucide-react';
 import { formatMessageTime } from '../../lib/formatMessageTime';
 import { findMatchingMessageIds } from '../../lib/chatInDialogSearch';
 import { REFLECTION_COPY } from '../../lib/reflectionCopy';
@@ -69,6 +69,10 @@ import { useCloudVoice } from '../../hooks/useCloudVoice';
 import { ListenButton } from '../chat/ListenButton';
 import { VoiceDictationBar } from '../chat/VoiceDictationBar';
 import { VoiceDownloadConsent } from '../chat/VoiceDownloadConsent';
+import { VoiceFirstListenCard } from '../chat/VoiceFirstListenCard';
+import { VoiceChoiceSheet } from '../chat/VoiceChoiceSheet';
+import { DEFAULT_VOICE_ID } from '../../lib/voiceCatalog';
+import { VOICE_CHOICE_COPY } from '../../lib/voice/voiceChoiceView';
 import { VoicePreparingBar } from '../chat/VoicePreparingBar';
 import { usePlan } from '../../context/PlanContext';
 import {useConversationLease} from '../../context/ConversationLeaseContext';
@@ -260,6 +264,16 @@ export function ChatScreen() {
     server: cloudVoice.dictation,
   });
   const [voiceConsentOpen, setVoiceConsentOpen] = useState(false);
+  // The voice of Stacy is the conversation's own (owner, 03.12.2026): asked at the first «Слушать» («Выбрать» opens the list, «Отложить» keeps
+  // the main voice), changed any time from the menu of the conversation; the plans that cannot choose see the item with a lock and the offer.
+  const [voiceSheetOpen, setVoiceSheetOpen] = useState(false);
+  const [firstListenFor, setFirstListenFor] = useState<string | null>(null);
+  useEffect(() => {
+    setVoiceSheetOpen(false);
+    setFirstListenFor(null);
+  }, [currentConversation?.id]);
+  const closeVoiceSheet = useCallback(() => setVoiceSheetOpen(false), []);
+  const voiceMenu = cloudVoice.voice.kind === 'hidden' ? undefined : { locked: cloudVoice.voice.kind === 'locked', onOpen: () => setVoiceSheetOpen(true) };
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeMatchIndex, setActiveMatchIndex] = useState(0);
@@ -1485,7 +1499,7 @@ ${built.message}` : built.message));
               if (captureNudge?.kind === 'notes') { openNotesFromNudge(captureNudge.snippet); return; }
               leaveChatFor('conversation-notes');
             }}
-            memorySaved={captureNudge?.kind === 'memory_saved'} notesNudge={captureNudge?.kind === 'notes'} />
+            memorySaved={captureNudge?.kind === 'memory_saved'} notesNudge={captureNudge?.kind === 'notes'} voice={voiceMenu} />
           <div className="ml-auto hidden sm:flex shrink-0 items-center gap-1 sm:gap-3">
           <button
             type="button"
@@ -1553,6 +1567,19 @@ ${built.message}` : built.message));
               strokeWidth={1.5}
             />
           </button>
+          {voiceMenu && (
+            <button
+              type="button"
+              onClick={voiceMenu.onOpen}
+              disabled={!currentConversation?.id}
+              className={`relative shrink-0 p-2 rounded-lg transition-opacity duration-300 opacity-70 hover:opacity-100 disabled:opacity-30 ${theme.surfaceHover}`}
+              aria-label={VOICE_CHOICE_COPY.menuItem}
+              title={VOICE_CHOICE_COPY.menuItem}
+            >
+              <Volume2 className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
+              {voiceMenu.locked && <Lock className={`absolute -right-0.5 -top-0.5 h-3 w-3 rounded-sm p-px ${theme.bg} ${theme.textSecondary}`} strokeWidth={1.5} aria-hidden />}
+            </button>
+          )}
           <EmergencyHelpButton />
           </div>
         </div>
@@ -1649,7 +1676,14 @@ ${built.message}` : built.message));
                 phase: cloudVoice.speech.messageId === msg.id ? cloudVoice.speech.phase : 'idle',
                 failed: cloudVoice.speech.failedMessageId === msg.id,
                 notEnoughMinutes: cloudVoice.speech.notEnoughMinutes,
-                onPress: () => cloudVoice.toggleListen(msg.id),
+                onPress: () => {
+                  // The first «Слушать» of a conversation asks which voice to read in; a reading that is going on is only stopped.
+                  if (cloudVoice.voiceNeedsChoice && cloudVoice.speech.phase === 'idle') {
+                    setFirstListenFor(msg.id);
+                    return;
+                  }
+                  cloudVoice.toggleListen(msg.id);
+                },
               } : undefined}
             />
           ))}
@@ -1831,6 +1865,30 @@ ${built.message}` : built.message));
               <p className={`text-xs font-light mb-2 px-1 ${theme.textMuted}`} role="status">
                 {voiceDictationErrorCopy(voice.snapshot.errorCode)}
               </p>
+            )}
+
+            {firstListenFor && cloudVoice.voiceNeedsChoice && (
+              <VoiceFirstListenCard
+                onChoose={() => {
+                  setFirstListenFor(null);
+                  setVoiceSheetOpen(true);
+                }}
+                onLater={() => {
+                  const messageId = firstListenFor;
+                  setFirstListenFor(null);
+                  // Reading starts at once, inside the touch (the sound of a phone is allowed only then); the main voice is kept for the conversation.
+                  cloudVoice.toggleListen(messageId);
+                  void cloudVoice.chooseVoice(DEFAULT_VOICE_ID).catch(() => {});
+                }}
+                borderClass={theme.border}
+                surfaceClass={theme.surface}
+                textClass={theme.textSecondary}
+                mutedClass={theme.textMuted}
+              />
+            )}
+
+            {voiceSheetOpen && cloudVoice.voice.kind !== 'hidden' && (
+              <VoiceChoiceSheet view={cloudVoice.voice} onChoose={cloudVoice.chooseVoice} onClose={closeVoiceSheet} />
             )}
 
             {voiceConsentOpen && voiceComposer === 'compose' && (

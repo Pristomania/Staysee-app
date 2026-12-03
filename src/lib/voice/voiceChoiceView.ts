@@ -2,19 +2,29 @@ import { DEFAULT_VOICE_ID, isVoiceChoiceId } from '../voiceCatalog';
 import type { VoiceStatus } from './voiceClient';
 
 /**
- * What the cabinet shows about the voice of «Слушать» (owner, 03.12.2026): the premium plan chooses among a few voices, the other plans
- * are offered to go up, an account without the voice at all sees nothing, so that no voice is promised where it does not exist.
+ * What a conversation shows about the voice of «Слушать» (owner, 03.12.2026): the voice belongs to the conversation. The premium plan is asked
+ * at the first «Слушать» in it («Выбрать» or «Отложить») and changes the voice from the menu of the conversation; the other plans see the item
+ * with a lock and are offered to go up; an account without the voice at all sees nothing, so that no voice is promised where it does not exist.
  */
 export type VoiceChoiceView =
   | { kind: 'hidden' }
   | { kind: 'locked' }
-  | { kind: 'choose'; current: string };
+  | { kind: 'choose'; current: string; chosen: boolean };
 
 export function voiceChoiceView(status: VoiceStatus | null): VoiceChoiceView {
   const voice = status?.voice;
   if (!voice || typeof voice.canChoose !== 'boolean') return { kind: 'hidden' };
   if (!voice.canChoose) return { kind: 'locked' };
-  return { kind: 'choose', current: isVoiceChoiceId(voice.current) ? voice.current : DEFAULT_VOICE_ID };
+  return {
+    kind: 'choose',
+    current: isVoiceChoiceId(voice.current) ? voice.current : DEFAULT_VOICE_ID,
+    chosen: voice.chosen === true,
+  };
+}
+
+/** The first «Слушать» of a conversation asks which voice to read in, once. */
+export function voiceNeedsChoice(view: VoiceChoiceView): boolean {
+  return view.kind === 'choose' && !view.chosen;
 }
 
 /** The short sample of a voice, made once from the voices of the main provider and kept with the app. */
@@ -23,15 +33,23 @@ export function voiceSampleUrl(id: string): string {
 }
 
 export const VOICE_CHOICE_COPY = {
-  title: 'Голос Стейси',
-  lead: 'Каким голосом Стейси читает ответы вслух.',
-  lockedHint: 'Голос, которым Стейси читает ответы вслух, можно выбрать на премиуме.',
+  /** The item of the menu of the conversation. */
+  menuItem: 'Голос Стейси',
+  title: 'Голос Стейси в этой беседе',
+  lead: 'Каким голосом Стейси читает ответы вслух. В каждой беседе можно выбрать свой.',
+  lockedHint: 'Выбрать, каким голосом Стейси читает ответы вслух, можно на премиуме.',
   listen: 'Послушать',
   stop: 'Остановить',
+  close: 'Готово',
   saving: 'Сохраняю…',
   saved: 'Сохранено',
-  failed: 'Не получилось сохранить. Попробуйте ещё раз.',
+  failed: 'Не получилось сохранить. Попробуй ещё раз.',
   notInPlan: 'Выбор голоса есть на премиуме.',
+  /** The first «Слушать» of a conversation. */
+  firstTitle: 'Каким голосом читать эту беседу?',
+  firstHint: 'Если отложить, ответы прочитает основной голос. Поменять можно в любой момент.',
+  firstChoose: 'Выбрать',
+  firstLater: 'Отложить',
 } as const;
 
 /** What to say when the server refuses to keep the choice. */
