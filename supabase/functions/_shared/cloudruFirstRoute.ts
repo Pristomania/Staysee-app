@@ -17,6 +17,7 @@
  * The reasoning is switched off with `reasoning_effort: "none"` (without it 700-800 tokens are spent on thinking).
  */
 
+import { withConnectRetry } from "./connectRetry.ts";
 import { CLOUDRU_BASE_URL } from "./modelHost.ts";
 import { toOpenRouterShape } from "./memoryV3/modelRoute.ts";
 import {
@@ -121,7 +122,7 @@ export function createCloudruFirstFetch(options: CloudruFirstOptions): typeof fe
     if (!options.cloudru) return await toReserve(url, requestInit, "unavailable");
     if (cloudruIsPaused(now())) return await toReserve(url, requestInit, "paused", cloudruLastRefusalStatus());
 
-    const cloudruFetch = options.cloudru.fetchImpl ?? globalThis.fetch.bind(globalThis);
+    const cloudruFetch = withConnectRetry(options.cloudru.fetchImpl ?? globalThis.fetch.bind(globalThis));
     const controller = new AbortController();
     const outer = requestInit.signal;
     const onOuterAbort = () => controller.abort();

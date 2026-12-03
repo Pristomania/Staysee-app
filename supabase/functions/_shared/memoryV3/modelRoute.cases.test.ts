@@ -150,8 +150,8 @@ describe("the memory model route: Cloud.ru first", () => {
     assert.equal(openrouter.calls.length, 2);
   });
 
-  it("a timeout, a server error, a rate limit (429) or an answer that is not a chat answer use the reserve for that request only", async () => {
-    for (const bad of [{ throws: true }, { status: 500 }, { status: 429, text: "Too many requests" }, { status: 200, text: "not json" }, { status: 200, json: { nothing: true } }]) {
+  it("a server error, a rate limit (429) or an answer that is not a chat answer use the reserve for that request only", async () => {
+    for (const bad of [{ status: 500 }, { status: 429, text: "Too many requests" }, { status: 200, text: "not json" }, { status: 200, json: { nothing: true } }]) {
       resetSearchProvidersForTests();
       const cloudru = host([bad, chatAnswer("{}")]);
       const openrouter = host([chatAnswer('{"r":1}')]);
@@ -162,6 +162,29 @@ describe("the memory model route: Cloud.ru first", () => {
       await send(fetchImpl, extractorBody());
       assert.equal(cloudru.calls.length, 2, "the next request asks Cloud.ru again");
     }
+  });
+
+  it("a connection that breaks once before any answer is asked again and Cloud.ru answers (03.12.2026)", async () => {
+    const cloudru = host([{ throws: true }, chatAnswer('{"c":1}')]);
+    const openrouter = host([chatAnswer('{"r":1}')]);
+    const switched: Array<{ reason: string }> = [];
+    const fetchImpl = routed(cloudru, openrouter, { onSwitch: (info: { reason: string }) => void switched.push(info) });
+    const response = await send(fetchImpl, extractorBody());
+    assert.equal((await response.json()).choices[0].message.content, '{"c":1}');
+    assert.equal(cloudru.calls.length, 2);
+    assert.equal(openrouter.calls.length, 0, "the reserve is not touched");
+    assert.deepEqual(switched, []);
+  });
+
+  it("a connection that breaks twice goes to the reserve for that request only", async () => {
+    resetSearchProvidersForTests();
+    const cloudru = host([{ throws: true }, { throws: true }, chatAnswer("{}")]);
+    const openrouter = host([chatAnswer('{"r":1}')]);
+    const fetchImpl = routed(cloudru, openrouter);
+    const first = await send(fetchImpl, extractorBody());
+    assert.equal((await first.json()).choices[0].message.content, '{"r":1}');
+    assert.equal(cloudru.calls.length, 2, "one more try, not more");
+    assert.equal(cloudruIsPaused(), false);
   });
 
   it("without a Cloud.ru key everything goes to OpenRouter; and the end of the adapter's own deadline is never answered by a second request", async () => {

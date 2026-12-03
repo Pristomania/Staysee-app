@@ -12,6 +12,7 @@
  * (an open model, through the private route) and Cloud.ru is left alone for a few minutes: see searchProviders.ts.
  */
 
+import { withConnectRetry } from "./connectRetry.ts";
 import { OPENROUTER_PRIVATE_ROUTE } from "./openRouterPrivateRoute.ts";
 import {
   FALLBACK_RERANK_MODEL,
@@ -74,7 +75,7 @@ export async function rerankLines(
   config: RerankConfig
 ): Promise<number[] | null> {
   if (!documents.length) return [];
-  const fetchImpl = config.fetchImpl ?? globalThis.fetch.bind(globalThis);
+  const fetchImpl = withConnectRetry(config.fetchImpl ?? globalThis.fetch.bind(globalThis));
   const url = config.url ?? RERANK_URL;
   const clipped = documents.map((d) => d.replace(/\s+/g, " ").trim().slice(0, MAX_DOCUMENT_CHARS) || " ");
 

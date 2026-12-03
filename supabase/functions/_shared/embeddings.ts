@@ -6,6 +6,7 @@
  * vectors (measured on 28.11.2026: closeness 1.00000 on 23 made-up messages), so the stored vectors keep one label.
  */
 
+import { withConnectRetry } from "./connectRetry.ts";
 import { CLOUDRU_BASE_URL } from "./modelHost.ts";
 import { OPENROUTER_PRIVATE_ROUTE } from "./openRouterPrivateRoute.ts";
 import { readEmbeddingUsage, type EmbeddingUsage } from "./embeddingUsage.ts";
@@ -105,7 +106,7 @@ interface HostRequest {
 
 /** One request to one host: the vectors in the order of the inputs, or a thrown error. */
 async function requestVectors(inputs: string[], host: HostRequest, config: EmbeddingApiConfig): Promise<number[][]> {
-  const fetchImpl = config.fetchImpl ?? globalThis.fetch.bind(globalThis);
+  const fetchImpl = withConnectRetry(config.fetchImpl ?? globalThis.fetch.bind(globalThis));
   const baseUrl = host.baseUrl;
   const controller = host.timeoutMs ? new AbortController() : undefined;
   const timer = controller ? setTimeout(() => controller.abort(), host.timeoutMs) : undefined;

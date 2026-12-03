@@ -151,6 +151,6 @@ describe("the chat's use of it", () => {
   });
 
   it("asks a busy Cloud.ru again before giving the turn to the reserve model", () => {
-    at(/res = await askAgainWhenBusy\(\(\) => fetch\(`\$\{config\.baseUrl\}\/chat\/completions`/);
+    at(/res = await askAgainWhenBusy\(\(\) => withConnectRetry\(fetch\)\(`\$\{config\.baseUrl\}\/chat\/completions`/);
   });
 });

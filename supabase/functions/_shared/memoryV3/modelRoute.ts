@@ -17,6 +17,7 @@
  * conversation of nine months (21.11.2026): without it DeepSeek V4 Flash failed the contract in 2-4 runs of 29, with it in 0-1.
  */
 
+import { withConnectRetry } from "../connectRetry.ts";
 import { CLOUDRU_BASE_URL } from "../modelHost.ts";
 import {
   cloudruIsPaused,
@@ -194,7 +195,7 @@ export function createMemoryV3RoutedFetch(options: MemoryRoutedFetchOptions): ty
       return await toReserve(url, requestInit, body, extractor, "paused", cloudruLastRefusalStatus());
     }
 
-    const cloudruFetch = options.cloudru.fetchImpl ?? globalThis.fetch.bind(globalThis);
+    const cloudruFetch = withConnectRetry(options.cloudru.fetchImpl ?? globalThis.fetch.bind(globalThis));
     const controller = new AbortController();
     const outer = requestInit.signal;
     const onOuterAbort = () => controller.abort();
