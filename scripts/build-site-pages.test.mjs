@@ -120,7 +120,8 @@ describe("every page carries what a buyer and the payment service must see", () 
       const html = card(id);
       const places = [title, value, '<li class="on">', button].map((part) => html.indexOf(part));
       assert.ok(places.every((place, i) => place >= 0 && (i === 0 || place > places[i - 1])), `${id}: ${places}`);
-      assert.match(html, new RegExp(`href="https://app\\.stayseeai\\.online/">${button}</a>`), `${id}: the button leads to the app`);
+      const target = {free:'https://app.stayseeai.online/',basic:'https://app.stayseeai.online/?checkout=basic',premium:'https://app.stayseeai.online/?checkout=premium'}[id];
+      assert.ok(html.includes(`href="${target}">${button}</a>`), `${id}: the paid button opens that product preview, free starts normally`);
     }
     assert.match(card("free"), /<li class="off">Приоритетный доступ<\/li>/);
     assert.match(card("basic"), /Включено:[^]*<li class="on">300 сообщений<\/li>[^]*<li class="off">Итоги месяца<\/li>/);

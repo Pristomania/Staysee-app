@@ -303,7 +303,7 @@ function planSection(plan, id) {
         ${badge}
         <p class="price">${price}</p>${later}
         <p class="value">${content.value}</p>${list(content.features, "on")}${volume}${list(content.excluded, "off")}
-        <p class="take"><a class="btn" href="${APP_URL}">${content.button}</a></p>${content.footnote ? `\n        <p class="plan-note">${content.footnote}</p>` : ""}
+        <p class="take"><a class="btn" href="${id === 'free' ? APP_URL : APP_URL + '?checkout=' + id}">${content.button}</a></p>${content.footnote ? `\n        <p class="plan-note">${content.footnote}</p>` : ""}
       </section>`;
 }
 

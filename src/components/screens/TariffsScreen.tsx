@@ -1,5 +1,6 @@
 import { Check, Lock } from 'lucide-react';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
+import {readCheckoutEntry,clearCheckoutEntryUrl} from '../../lib/checkoutEntry';
 import type {BillingProduct} from '../../lib/billingClient';
 import {BillingPaymentEntry} from '../payments/BillingPaymentEntry';
 import { useApp } from '../../context/AppContext';
@@ -24,7 +25,8 @@ const ORDER: PlanId[] = ['free', 'basic', 'premium'];
  */
 export function TariffsScreen() {
   const { navigateBack } = useApp();
-  const [product,setProduct]=useState<BillingProduct|null>(null);
+  const [product,setProduct]=useState<BillingProduct|null>(()=>readCheckoutEntry(window.location.search));
+  useEffect(()=>{if(product)clearCheckoutEntryUrl();},[product]);
   const { user } = useAuth();
   const { theme } = useTheme();
   const { tier, plan: current, counter, loaded, freeRenewable, verificationError, checking, refresh } = usePlan();
