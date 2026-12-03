@@ -26,6 +26,7 @@ import { ROOM_COPY } from '../../lib/roomCopy';
 import { DeleteAccountDataSection } from '../DeleteAccountDataSection';
 import { DeleteRoomSection } from '../DeleteRoomSection';
 import { AppLockSection } from '../appLock/AppLockSection';
+import { EmailMarketingPreferences } from '../marketing/EmailMarketingPreferences';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
 
 function CabinetRow({
@@ -222,6 +223,7 @@ export function ProfileScreen() {
       </button>
 
       <ThemePicker />
+      {user&&<EmailMarketingPreferences userId={user.id} cardClass={card}/>}
 
       {/* Two different things: the data of the account (free plan only, the account stays) and the room itself. */}
       {planLoaded && tier === 'free' && (

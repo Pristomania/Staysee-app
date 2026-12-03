@@ -27,6 +27,7 @@ export interface SignUpConsents {
   terms: ConsentProof;
   pd_processing: ConsentProof;
   age_18: ConsentProof;
+  email_marketing?: ConsentProof;
 }
 
 const USER_AGENT_MAX = 300;
@@ -41,6 +42,7 @@ export function signUpConsentMetadata(consents: SignUpConsents, userAgent: strin
       terms: consents.terms,
       pd_processing: consents.pd_processing,
       age_18: consents.age_18,
+      ...(consents.email_marketing?{email_marketing:{accepted:true,...consents.email_marketing}}:{}),
       user_agent: userAgent.slice(0, USER_AGENT_MAX),
     },
   };

@@ -3,19 +3,10 @@ import {billingWorkerAuthorized,dispatchBillingRenewal,drainBillingNotifications
 import {ownerAlertMailer} from './ownerAlert.ts';
 import {ownerChannels} from './providerAlert.ts';
 import {sendPostboxMail} from './postboxMail.ts';
+import {billingNotificationText} from './robokassaBillingMail.ts';
 
-/** Fixed service texts only. Never include conversation, email, password, provider body or raw DB exception. */
-function notificationText(row:Record<string,unknown>):string{
- const reference=row.order_id?` Номер заказа: ${row.order_id}.`:'';
- if(row.event==='paid_unfulfilled')return `StaySee: оплата получена, но доступ не выдан.${reference}\nПроверьте заказ и организуйте выдачу или возврат. Повторно списывать оплату нельзя.`;
- if(row.event==='renewal_unknown')return `StaySee: результат оплаты пока не подтверждён.${reference}\nНовая попытка списания заблокирована. Нужна сверка с Робокассой; при состоянии100 — повтор подписанного ResultURL.`;
- if(row.event==='renewal_failed')return 'StaySee: продление подписки не удалось. Новый период не включён, повторного автосписания за этот период не будет. Оплаченный ранее доступ сохранён до конца своего срока.\nПроверить подписку и при желании оформить её заново: https://app.stayseeai.online';
- const price=typeof row.amount_kopecks==='number'?(row.amount_kopecks/100).toFixed(2):'';
- if(row.event==='price_change')return `StaySee: новая цена вашей подписки — ${price} ₽ за 30 дней. По новой цене автоматическое списание возможно не ранее чем через 10 дней после этого уведомления. Отключить автопродление можно в кабинете, оплаченный период сохранится.\nhttps://app.stayseeai.online`;
- return `StaySee: срок подписки скоро заканчивается. Планируется автопродление на 30 дней, сумма ${price} ₽. Если новая цена ещё не была сообщена за 10 дней, списание будет отложено. Отключить автопродление можно в кабинете, текущий оплаченный период сохранится.\nhttps://app.stayseeai.online`;
-}
 async function deliver(row:Record<string,unknown>,session:BillingSession):Promise<boolean>{
- const text=notificationText(row);
+ const text=billingNotificationText(row);
  if(row.channel==='owner_email')return await ownerAlertMailer()?.(text)??false;
  if(row.channel==='owner_telegram')return await ownerChannels(text,{mailer:null})[0]?.()??false;
  if(row.channel!=='customer_email'||typeof row.user_id!=='string')return false;

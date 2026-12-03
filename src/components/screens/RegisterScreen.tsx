@@ -13,6 +13,8 @@ import { AGE_18_META } from '../../lib/consents';
 import { ACCENT_TEXT_CLASS, AppContainer, LAYOUT_FORM_INNER_CLASS } from '../layout';
 import { PASSWORD_MIN_LENGTH, PASSWORD_TOO_SHORT } from '../../lib/passwordRules';
 import { SmartCaptcha } from '../auth/SmartCaptcha';
+import { MarketingConsentControl } from '../marketing/MarketingConsentControl';
+import { EMAIL_MARKETING_META } from '../../content/marketingConsent';
 
 export function RegisterScreen() {
   const { signUp } = useAuth();
@@ -33,6 +35,7 @@ export function RegisterScreen() {
   const [confirmedAge18, setConfirmedAge18] = useState(draft?.confirmedAge18 ?? false);
   const [acceptedTerms, setAcceptedTerms] = useState(draft?.acceptedTerms ?? false);
   const [acceptedPd, setAcceptedPd] = useState(draft?.acceptedPd ?? false);
+  const [acceptedMarketing, setAcceptedMarketing] = useState(draft?.acceptedMarketing ?? false);
 
   const canSubmit = confirmedAge18 && acceptedTerms && acceptedPd && !!captchaToken && !loading;
 
@@ -63,6 +66,7 @@ export function RegisterScreen() {
         pd_processing: { version: CONSENT_META.version, sha256: CONSENT_META.sha256 },
         // The tick that the person is 18 or older (it is checked above): recorded like the other two.
         age_18: AGE_18_META,
+        ...(acceptedMarketing?{email_marketing:EMAIL_MARKETING_META}:{}),
       }, captchaToken);
       if (result.error) {
         setError(mapSignUpError(result.error.message));
@@ -244,6 +248,8 @@ export function RegisterScreen() {
               , в том числе сведений о моём психологическом состоянии, которые я могу сообщить в беседах.
             </span>
           </label>
+
+          <MarketingConsentControl checked={acceptedMarketing} onChange={setAcceptedMarketing}/>
 
           {error && (
             <p className="text-red-400/75 text-xs font-light pt-0.5">{error}</p>
