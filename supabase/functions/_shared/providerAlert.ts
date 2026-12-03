@@ -9,7 +9,7 @@ import { deliverToOwner, ownerAlertMailer, type OwnerMailer } from "./ownerAlert
 import { composeOwnerAlert, type OwnerAlertParts } from "./ownerAlertText.ts";
 import type { SwitchReason } from "./searchProviders.ts";
 
-export type ProviderAlertKind = "balance_empty" | "key_rejected" | "search_balance_empty" | "search_key_rejected" | "search_failed" | "search_switched" | "memory_switched" | "aux_switched" | "chat_switched" | "voice_refused";
+export type ProviderAlertKind = "balance_empty" | "key_rejected" | "search_balance_empty" | "search_key_rejected" | "search_failed" | "search_switched" | "memory_switched" | "aux_switched" | "chat_switched" | "reserve_capped" | "voice_refused";
 
 const TOP_UP = "Пополните баланс в кабинете Cloud.ru. Приложение заработает само.";
 const TOP_UP_BACK = "Пополните Cloud.ru: приложение само вернётся на него в течение нескольких минут.";
@@ -80,6 +80,14 @@ const PARTS: Record<ProviderAlertKind, OwnerAlertParts> = {
     effect: "Люди получают ответы, но они чуть слабее обычных и дороже (в среднем около 1–3,5 ₽ вместо 0,6 ₽). Память и сжатие длинных сообщений тоже идут через запасной вариант. Картинки, голос и поиск по смыслу пока ждут Cloud.ru.",
     action: "Проверьте Cloud.ru: баланс и состояние сервиса. Приложение вернётся на него само, как только он начнёт отвечать.",
     marks: "основной ответ чата, запас Яндекс",
+  },
+  // The reserve on Yandex reached its cap of a day for the memory and the short versions (03.12.2026).
+  reserve_capped: {
+    title: "запасной вариант на Яндексе достиг суточного потолка, память на паузе",
+    happened: "Пока Cloud.ru не отвечает, память и сжатие длинных сообщений идут через Яндекс, и за сутки на это ушло предельное количество денег.",
+    effect: "Новое о людях пока не запоминается и длинные сообщения не сжимаются. Ничего не потеряно: память догонит, когда вернётся Cloud.ru или начнутся новые сутки (по Москве). Ответы чата идут как раньше.",
+    action: "Проверьте Cloud.ru. Если авария затянулась и деньги не жалко, потолок поднимается настройкой STAYSEE_RESERVE_DAILY_CAP_RUB (сейчас по умолчанию 300 ₽ в сутки).",
+    marks: "потолок запаса за сутки, память и сжатие",
   },
   voice_refused: {
     title: "Cloud.ru не принимает запросы голоса",

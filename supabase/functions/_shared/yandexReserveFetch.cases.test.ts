@@ -194,3 +194,69 @@ describe("the place of the reserve in the chat function", () => {
     assert.match(helper, /sendProviderAlertSafely\(failureAlert\)/);
   });
 });
+
+describe("the daily cap of the reserve (03.12.2026)", () => {
+  const meterOf = (allowed: boolean) => {
+    const added: number[] = [];
+    return { added, meter: { allowed: async () => allowed, add: async (usd: number) => { added.push(usd); } } };
+  };
+
+  it("sends nothing to Yandex when the cap is reached: a plain refusal, the owner told once", async () => {
+    const { calls, fetchImpl } = recorder(() => json(yandexAnswer()));
+    const { meter, added } = meterOf(false);
+    let capped = 0;
+    const reserve = createYandexReserveFetch({ apiKey: KEY, folderId: FOLDER, fetchImpl, spend: meter, onCapped: () => { capped += 1; } })!;
+    const response = await send(reserve);
+    assert.equal(calls.length, 0, "not a single request is paid");
+    assert.equal(response.status, 429);
+    assert.deepEqual(await response.json(), { error: "reserve_capped" });
+    assert.equal(capped, 1);
+    assert.deepEqual(added, []);
+  });
+
+  it("tells the meter what a paid answer cost (the cache counted), and nothing when the answer is a failure", async () => {
+    const ok = meterOf(true);
+    const good = recorder(() => json(yandexAnswer()));
+    await send(createYandexReserveFetch({ apiKey: KEY, folderId: FOLDER, fetchImpl: good.fetchImpl, spend: ok.meter })!);
+    assert.equal(ok.added.length, 1);
+    assert.ok(Math.abs(ok.added[0] - 0.26 / 90) < 1e-7, `added ${ok.added[0]}`);
+
+    const bad = meterOf(true);
+    const refused = recorder(() => json({}, 503));
+    await send(createYandexReserveFetch({ apiKey: KEY, folderId: FOLDER, fetchImpl: refused.fetchImpl, spend: bad.meter })!);
+    assert.deepEqual(bad.added, []);
+  });
+
+  it("is not stopped by a meter or a handler that throws", async () => {
+    const { fetchImpl } = recorder(() => json(yandexAnswer()));
+    const broken = { allowed: async () => true, add: async () => { throw new Error("db"); } };
+    assert.equal((await send(createYandexReserveFetch({ apiKey: KEY, folderId: FOLDER, fetchImpl, spend: broken })!)).status, 200);
+    const stopped = { allowed: async () => false, add: async () => {} };
+    const response = await send(createYandexReserveFetch({ apiKey: KEY, folderId: FOLDER, fetchImpl, spend: stopped, onCapped: () => { throw new Error("alert"); } })!);
+    assert.equal(response.status, 429);
+  });
+
+  it("works as before without a meter", async () => {
+    const { calls, fetchImpl } = recorder(() => json(yandexAnswer()));
+    assert.equal((await send(createYandexReserveFetch({ apiKey: KEY, folderId: FOLDER, fetchImpl })!)).status, 200);
+    assert.equal(calls.length, 1);
+  });
+});
+
+describe("the cap in the chat function", () => {
+  const source = readFileSync(new URL("../staysee-chat/index.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const helper = source.slice(source.indexOf("function yandexReserveFor"), source.indexOf("function memoryRoutedFetch"));
+
+  it("gives the memory and the short versions one meter of the day, with the cap from the setting", () => {
+    assert.match(source, /function reserveMeter\(\): ReserveSpendMeter \{/);
+    assert.match(source, /backgroundReserveMeter \?\?= createReserveSpendMeter\(\{ store: createRpcReserveSpendStore\(makeServiceClient\(\)\), kind: BACKGROUND_RESERVE_KIND, capUsd: reserveDailyCapUsd\(Deno\.env\.get\(RESERVE_DAILY_CAP_ENV\)\) \}\);/);
+    assert.match(helper, /spend: reserveMeter\(\),/);
+    assert.match(helper, /onCapped: async \(\) => \{\n\s+await sendProviderAlertSafely\("reserve_capped"\);/);
+  });
+
+  it("does not put the reply of the chat under this cap", () => {
+    const callModelAt = source.indexOf("async function callModel");
+    assert.ok(callModelAt > 0);
+    assert.doesNotMatch(source.slice(callModelAt, callModelAt + 20_000), /reserveMeter\(\)|spend:/);
+  });
+});
