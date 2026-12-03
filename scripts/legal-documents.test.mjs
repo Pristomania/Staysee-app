@@ -50,7 +50,7 @@ it('uses the actual feature flags and renewal limits instead of promising disabl
 it('the offer says what the owner decided on 30.11.2026', () => {
   const offer = loadLegalDocs().offer.replace(/ /g, ' ');
   // 1.8 was published on 01.12.2026 as the draft of the recurring-payments kit; this text is another one and has its own number (03.12.2026).
-  assert.match(offer, /\*\*Редакция:\*\* 1\.9/);
+  assert.match(offer, /\*\*Редакция:\*\* 1\.13/);
   assert.match(offer, /\| Стэйси тебя знает \| 700 \| 30 дней с подтверждения оплаты \| 6 бесед;/);
   // Owner, 30.11.2026: no prices and no daily limits in the offer; the prices change with ten days' notice.
   assert.doesNotMatch(offer, /₽|Стоимость \||За 24 часа|за сутки не более/);
@@ -63,7 +63,7 @@ it('the offer says what the owner decided on 30.11.2026', () => {
   assert.match(offer, /использовано не более 3 \(трёх\) диалоговых пар/);
   assert.match(offer, /Диалоговая пара[^.]*одно сообщение Пользователя и ответ Сервиса на него/);
   // 02.12.2026 (the owner: the middle way): after the three days the refund is considered, minus the costs actually borne; it is never refused outright.
-  assert.match(offer, /возврат за неиспользованную часть оплаченного срока[^.]*\./);
+  assert.match(offer, /в любое время отказаться от договора и потребовать возврата/);
   assert.doesNotMatch(offer, /диалоговых сеансов/);
   assert.match(offer, /кризисной поддержки МЧС: \*\*\+7 \(495\) 989-50-50\*\*/);
   assert.match(offer, /\*\*112\*\* или \*\*103\*\*/);
@@ -110,7 +110,7 @@ it('the offer and the policy say «in Russia» and name no provider; the named l
   assert.doesNotMatch(docs.offer, /даёт согласие на следующую передачу/);
   // Consumer law (art. 16 of the law on consumer rights): no clause the courts would void outright (owner: the middle way, 02.12.2026).
   assert.doesNotMatch(docs.offer, /Несоблюдение претензионного порядка|не возвращается за неиспользованный период|Продолжение использования сервиса после публикации|по любым основаниям ограничена/);
-  assert.match(docs.offer, /Исполнитель рассмотрит возврат за неиспользованную часть оплаченного срока/);
+  assert.match(docs.offer, /фактически понесённые, документально подтверждённые расходы/);
   assert.match(docs.privacy, /Лица, которым поручена обработка, перечислены в Согласии/);
   assert.match(docs.privacy, /\| Поставщик инфраструктуры \| Россия \|/);
   // 152-FZ art. 9 part 4 item 6 (the consent for special categories, art. 10 part 2 item 1): the name AND the address of everyone the processing is handed to.
