@@ -71,7 +71,9 @@ Deno.serve(async (req) => {
     let q = supabase
       .from("conversations")
       .select("id, user_id, conversation_summary")
-      .not("conversation_summary", "is", null);
+      .not("conversation_summary", "is", null)
+      // A conversation where the person turned "memory between conversations" off must not feed that memory.
+      .eq("cross_memory_enabled", true);
     if (body.userId) q = q.eq("user_id", body.userId);
 
     const { data: convs, error: convErr } = await q;
