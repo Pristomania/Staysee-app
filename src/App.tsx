@@ -13,6 +13,7 @@ import { canWriteAppHistory, isAppHistoryState, replaceAppHistory } from './lib/
 import { hasAuthCallbackNotice } from './lib/authCallbackNotice';
 import { markAppReady, setReportRoute } from './lib/clientErrorReporter';
 import { hasRoomDeletedNotice } from './lib/roomDeletedNotice';
+import {readCheckoutEntry,checkoutEntryDecision,clearCheckoutEntryUrl} from './lib/checkoutEntry';
 import {
   WelcomeScreen,
   LoginScreen,
@@ -52,6 +53,7 @@ function AppContent() {
   const { theme } = useTheme();
   const [showLoadingReset, setShowLoadingReset] = useState(false);
   const [historySettlement, setHistorySettlement] = useState(0);
+  const [checkoutEntry,setCheckoutEntry]=useState(()=>readCheckoutEntry(window.location.search));
 
   useEffect(() => {
     if (!loading) {
@@ -110,6 +112,15 @@ function AppContent() {
   useEffect(() => {
     if (loading || popNavigationRef.current) return;
 
+    if(checkoutEntry){
+      const entry=checkoutEntryDecision(checkoutEntry,{loading,signedIn:!!user,recovery:passwordRecoveryPending||currentScreen==='reset-password'});
+      if(entry.settled){
+        setCheckoutEntry(null);
+        if(entry.product){replaceNavigation('tariffs');return;}
+        clearCheckoutEntryUrl();
+      }
+    }
+
     if (passwordRecoveryPending || currentScreen === 'reset-password') return;
 
     if (!user) {
@@ -140,6 +151,7 @@ function AppContent() {
     replaceNavigation,
     popNavigationRef,
     historySettlement,
+    checkoutEntry,
   ]);
 
   async function handleEmergencyReset() {
