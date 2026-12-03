@@ -13,6 +13,11 @@ const bad=():never=>{throw Error('invalid_response');};
 const date=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 const plan=(v:unknown)=>v==='basic'||v==='premium';
 export const isBillingPlan=(v:BillingProduct):v is 'basic'|'premium'=>plan(v);
+export function billingProductAvailable(product:BillingProduct,tier:'free'|'basic'|'premium'|null):boolean{
+ if(tier===null)return false;
+ if(product==='voice60')return tier!=='free';
+ return product==='pack100'||product==='basic'&&tier==='free'||product==='premium'&&tier!=='premium';
+}
 export function validBillingCart(v:unknown):v is BillingCart{
  if(!object(v)||!exact(v,['productId','addVoice','offerHash','recurringText','fiscalText'])||!['basic','premium','pack100','voice60'].includes(String(v.productId))||typeof v.addVoice!=='boolean'||typeof v.offerHash!=='string'||!/^[a-f0-9]{64}$/.test(v.offerHash)||typeof v.recurringText!=='string'||v.recurringText.length>4096||typeof v.fiscalText!=='string'||!v.fiscalText.trim()||v.fiscalText.length>4096)return false;
  return plan(v.productId)?!!v.recurringText.trim():v.recurringText===''&&v.addVoice===false;

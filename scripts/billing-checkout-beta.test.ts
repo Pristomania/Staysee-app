@@ -21,9 +21,10 @@ test('subscription checkout has only the recurring consent, no voice upsell',()=
  const html=render('basic');assert.equal((html.match(/type="checkbox"/g)??[]).length,1);assert.doesNotMatch(html,/Добавить|390 ₽|Разово, только к первому/);
  const source=readFileSync(new URL('../src/components/payments/SubscriptionApprovalCards.tsx',import.meta.url),'utf8');assert.match(source,/addVoice:false/,'new checkout always sends no voice add-on');
 });
-test('customer tariffs no longer offer a voice purchase, while included voice counter remains',()=>{
+test('voice is a separate one-time purchase, not an add-on in the subscription checkout',()=>{
  const source=readFileSync(new URL('../src/components/screens/TariffsScreen.tsx',import.meta.url),'utf8');
- assert.doesNotMatch(source,/data-pack-voice|setProduct\('voice60'\)|Условия пакета минут/);assert.match(source,/<VoiceMinutesLine/);
+ assert.match(source,/data-pack-voice/);assert.match(source,/setProduct\('voice60'\)/);assert.match(source,/<VoiceMinutesLine/);
+ assert.doesNotMatch(render('basic'),/Добавить|390 ₽|Разово, только к первому/);
 });
 test('checkout keeps essential recurring consent but removes technical and alarming duplicate explanations',()=>{
  const html=render('basic');

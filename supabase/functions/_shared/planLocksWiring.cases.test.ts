@@ -106,8 +106,8 @@ describe("what the audit found", () => {
     const payments = src("lib/payments.ts");
     assert.match(payments, /PAYMENT_AVAILABLE = false/, "flip this only together with a real handler on the button");
     const tariffs = src("components/screens/TariffsScreen.tsx");
-    assert.equal((tariffs.match(/disabled=\{!PAYMENT_AVAILABLE \|\| !loaded/g)??[]).length,2,'plan and message pack entries stay closed until sales AND current plan are verified');
-    assert.equal((tariffs.match(/onClick=\{\(\)=>\{if\(PAYMENT_AVAILABLE&&loaded/g)??[]).length,2,'handlers independently enforce the closed gate');
+    assert.equal((tariffs.match(/disabled=\{!loaded/g)??[]).length,3,'navigation to checkout requires verified current tier');
+    assert.equal((tariffs.match(/onClick=\{\(\)=>\{if\(loaded/g)??[]).length,3,'opening checkout is navigation, not a money request');
     assert.match(src('components/payments/BillingPaymentEntry.tsx'),/enabled=\{PAYMENT_AVAILABLE\}/);
     assert.match(src('lib/billingBrowser.ts'),/if\(!PAYMENT_AVAILABLE\)throw Error\('payments_disabled'\)/,'provider form cannot submit while sales are closed');
     assert.doesNotMatch(tariffs, /PAYMENT_AVAILABLE \? 'Оплатить'/, "no label that promises a payment the button cannot take");

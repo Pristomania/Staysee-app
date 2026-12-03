@@ -82,7 +82,7 @@ export function planCard(id: PlanId, options?: { freeRenewable?: boolean | null 
       value: "Для поддержки",
       features: ["Больше памяти внутри беседы", ...BOTH_PAID_START, ...BOTH_PAID_MEDIA, PRIORITY],
       volume: volumeOf(plan, `${counted(plan.voiceMinutes, "минута", "минуты", "минут")} диктовки`),
-      excluded: ["Итоги месяца", "Прослушивание ответов"],
+      excluded: ["Итоги месяца", "Прослушивание ответов", "Выбор голоса"],
       button: "Выбрать тариф",
       footnote: SUBSCRIPTION_NOTE,
     };

@@ -40,7 +40,7 @@ assert(free.button === 'Попробовать Стэйси' && free.volume.leng
 assert(free.footnote === 'Если покупок ещё не было, следующие 30 сообщений становятся доступны через 3 месяца после последнего сообщения.', String(free.footnote));
 assert(planCard('free', { freeRenewable: false }).footnote === null, 'no promise to a person who has bought something');
 assert(spaced(basic.volume).join() === '300 сообщений,3 беседы,30 изображений,10 документов,100 минут диктовки', basic.volume.join());
-assert(basic.excluded.join() === 'Итоги месяца,Прослушивание ответов', basic.excluded.join());
+assert(basic.excluded.join() === 'Итоги месяца,Прослушивание ответов,Выбор голоса', basic.excluded.join());
 assert(basic.button === 'Выбрать тариф' && premium.button === 'Выбрать Премиум', 'the buttons');
 assert(basic.features[0] === 'Больше памяти внутри беседы' && basic.features[basic.features.length - 1] === 'Приоритетный доступ при высокой нагрузке', basic.features.join());
 assert(spaced(premium.volume).join() === '700 сообщений,6 бесед,70 изображений,30 документов,240 минут на диктовку и прослушивание вместе', premium.volume.join());
