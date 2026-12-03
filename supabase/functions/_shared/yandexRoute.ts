@@ -20,7 +20,7 @@
 export const YANDEX_BASE_URL = "https://ai.api.cloud.yandex.net/v1";
 export const YANDEX_API_KEY_ENV = "YANDEX_AI_API_KEY";
 export const YANDEX_FOLDER_ENV = "YANDEX_FOLDER_ID";
-export const YANDEX_RESERVE_MODEL_NAME = "deepseek-v4.1-flash";
+export const YANDEX_RESERVE_MODEL_NAME: YandexModelName = "deepseek-v4.1-flash";
 
 /** Tells Yandex AI Studio not to keep the request and the reply. */
 export const YANDEX_NO_LOGGING_HEADERS: Readonly<Record<string, string>> = { "x-data-logging-enabled": "false" };
@@ -32,14 +32,27 @@ export const YANDEX_NO_LOGGING_HEADERS: Readonly<Record<string, string>> = { "x-
 export const CLOUDRU_ATTEMPT_TIMEOUT_MS = 30_000;
 
 const ROUBLES_PER_DOLLAR = 90;
-/** Roubles per 1000 tokens as Codex counted them on 02.12.2026 (the cabinet differed by 0.008 roubles over 24 requests). */
-const YANDEX_ROUBLES_PER_1000 = { input: 0.3, cachedInput: 0.075, output: 0.5 } as const;
+/**
+ * Roubles with VAT per 1000 tokens, from the price list of Yandex AI Studio of 03.12.2026 (synchronous mode). The first row Codex counted on
+ * 02.12.2026 (the cabinet differed by 0.008 roubles over 24 requests). A model asked for the memory is priced here, never at the price of another.
+ */
+export const YANDEX_MODEL_PRICES = {
+  "deepseek-v4.1-flash": { input: 0.3, cachedInput: 0.075, output: 0.5 },
+  "aliceai-llm-flash": { input: 0.1, cachedInput: 0.025, output: 0.2 },
+  "qwen3.6-35b-a3b": { input: 0.2, cachedInput: 0.05, output: 0.3 },
+} as const;
+export type YandexModelName = keyof typeof YANDEX_MODEL_PRICES;
 
-/** The id of the model in the folder of the owner: gpt://<folder>/deepseek-v4.1-flash/latest; null while the folder is not set. */
-export function yandexReserveModelId(folderId: string | undefined | null): string | null {
+/** The id of a model in the folder of the owner: gpt://<folder>/<name>/latest; null while the folder is not set or the model is not priced. */
+export function yandexModelId(folderId: string | undefined | null, name: YandexModelName): string | null {
   const folder = (folderId ?? "").trim();
-  if (!/^[a-z0-9]{12,40}$/.test(folder)) return null;
-  return `gpt://${folder}/${YANDEX_RESERVE_MODEL_NAME}/latest`;
+  if (!/^[a-z0-9]{12,40}$/.test(folder) || !(name in YANDEX_MODEL_PRICES)) return null;
+  return `gpt://${folder}/${name}/latest`;
+}
+
+/** The model of the reserve of the reply: gpt://<folder>/deepseek-v4.1-flash/latest; null while the folder is not set. */
+export function yandexReserveModelId(folderId: string | undefined | null): string | null {
+  return yandexModelId(folderId, YANDEX_RESERVE_MODEL_NAME);
 }
 
 /** True for a model of Yandex AI Studio (its ids start with gpt://). */
@@ -57,16 +70,17 @@ export interface YandexUsage {
  * What a request cost, in dollars (the unit of the cost log, at 90 roubles): the part of the prompt Yandex took from its cache is cheaper.
  * Undefined when the usage is not a set of sane numbers: the caller then counts by the table, never by zero.
  */
-export function yandexCostUsd(usage: YandexUsage | null | undefined): number | undefined {
+export function yandexCostUsd(usage: YandexUsage | null | undefined, model: YandexModelName = YANDEX_RESERVE_MODEL_NAME): number | undefined {
   const input = usage?.prompt_tokens;
   const output = usage?.completion_tokens;
   const cached = usage?.prompt_tokens_details?.cached_tokens ?? 0;
   if (![input, output, cached].every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0)) return undefined;
   if ((cached as number) > (input as number)) return undefined;
+  const price = YANDEX_MODEL_PRICES[model];
   const roubles =
-    (((input as number) - (cached as number)) * YANDEX_ROUBLES_PER_1000.input +
-      (cached as number) * YANDEX_ROUBLES_PER_1000.cachedInput +
-      (output as number) * YANDEX_ROUBLES_PER_1000.output) / 1000;
+    (((input as number) - (cached as number)) * price.input +
+      (cached as number) * price.cachedInput +
+      (output as number) * price.output) / 1000;
   return Math.round((roubles / ROUBLES_PER_DOLLAR) * 1e8) / 1e8;
 }
 
@@ -82,10 +96,11 @@ export function isHostFailure(outcome: { status?: number; networkError?: boolean
 }
 
 /** When the usage is missing: every token at the price of the uncached input, so that the cost is never counted too low. */
-export function yandexWorstCaseCostUsd(promptTokens: number, completionTokens: number): number {
+export function yandexWorstCaseCostUsd(promptTokens: number, completionTokens: number, model: YandexModelName = YANDEX_RESERVE_MODEL_NAME): number {
   const input = Number.isFinite(promptTokens) && promptTokens > 0 ? promptTokens : 0;
   const output = Number.isFinite(completionTokens) && completionTokens > 0 ? completionTokens : 0;
-  const roubles = (input * YANDEX_ROUBLES_PER_1000.input + output * YANDEX_ROUBLES_PER_1000.output) / 1000;
+  const price = YANDEX_MODEL_PRICES[model];
+  const roubles = (input * price.input + output * price.output) / 1000;
   return Math.round((roubles / ROUBLES_PER_DOLLAR) * 1e8) / 1e8;
 }
 
@@ -125,14 +140,18 @@ export function yandexBackgroundRequestBody(body: JsonRecord, modelId: string): 
  * What Yandex answered, in the shape of an OpenRouter answer. The cost is counted from its usage (the cached part cheaper); when the usage is
  * missing or not sane it is counted at the full price of the estimate, never at zero. Null when the answer holds no text.
  */
-export function yandexAnswerToOpenRouterShape(answer: unknown, estimate: { promptTokens: number; completionTokens: number }): JsonRecord | null {
+export function yandexAnswerToOpenRouterShape(
+  answer: unknown,
+  estimate: { promptTokens: number; completionTokens: number },
+  model: YandexModelName = YANDEX_RESERVE_MODEL_NAME,
+): JsonRecord | null {
   const data = asRecord(answer);
   const choice = asRecord(Array.isArray(data?.choices) ? data.choices[0] : null);
   const message = asRecord(choice?.message);
   if (!data || !choice || !message || typeof message.content !== "string") return null;
   const usage = asRecord(data.usage);
   const reported = (key: string) => (typeof usage?.[key] === "number" && Number.isFinite(usage[key] as number) && (usage[key] as number) >= 0 ? (usage[key] as number) : undefined);
-  const exact = yandexCostUsd(usage as YandexUsage | null);
+  const exact = yandexCostUsd(usage as YandexUsage | null, model);
   const promptTokens = reported("prompt_tokens") ?? estimate.promptTokens;
   const completionTokens = reported("completion_tokens") ?? estimate.completionTokens;
   return {
@@ -143,7 +162,7 @@ export function yandexAnswerToOpenRouterShape(answer: unknown, estimate: { promp
       prompt_tokens: promptTokens,
       completion_tokens: completionTokens,
       total_tokens: promptTokens + completionTokens,
-      cost: exact ?? yandexWorstCaseCostUsd(promptTokens, completionTokens),
+      cost: exact ?? yandexWorstCaseCostUsd(promptTokens, completionTokens, model),
     },
   };
 }
@@ -151,6 +170,10 @@ export function yandexAnswerToOpenRouterShape(answer: unknown, estimate: { promp
 export interface YandexReserveFetchOptions {
   apiKey: string;
   folderId: string;
+  /** The model of Yandex that does the work; the default is the one of the reserve of the reply. Its price is in YANDEX_MODEL_PRICES. */
+  modelName?: YandexModelName;
+  /** Where Yandex is asked; the default is its own host. Only the tests and the measuring stand set it. */
+  baseUrl?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
   /** Called when Yandex did not do the job either (a refusal, an error, silence, an answer with no text); the caller tells the owner. Never breaks the work. */
@@ -162,9 +185,11 @@ export interface YandexReserveFetchOptions {
  * route behaves as it did. A refusal or a failure of Yandex is answered with a plain error and never with the words of Yandex.
  */
 export function createYandexReserveFetch(options: YandexReserveFetchOptions): typeof fetch | undefined {
-  const modelId = yandexReserveModelId(options.folderId);
+  const modelName = options.modelName ?? YANDEX_RESERVE_MODEL_NAME;
+  const modelId = yandexModelId(options.folderId, modelName);
   const apiKey = (options.apiKey ?? "").trim();
   if (!modelId || !apiKey) return undefined;
+  const baseUrl = options.baseUrl ?? YANDEX_BASE_URL;
   const doFetch = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
   const timeoutMs = options.timeoutMs ?? YANDEX_BACKGROUND_TIMEOUT_MS;
 
@@ -195,7 +220,7 @@ export function createYandexReserveFetch(options: YandexReserveFetchOptions): ty
     };
     let response: Response;
     try {
-      response = await doFetch(`${YANDEX_BASE_URL}/chat/completions`, {
+      response = await doFetch(`${baseUrl}/chat/completions`, {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", ...YANDEX_NO_LOGGING_HEADERS },
         body: JSON.stringify(yandexBackgroundRequestBody(body, modelId)),
@@ -213,7 +238,7 @@ export function createYandexReserveFetch(options: YandexReserveFetchOptions): ty
     }
     let shaped: JsonRecord | null = null;
     try {
-      shaped = yandexAnswerToOpenRouterShape(await response.json(), estimate);
+      shaped = yandexAnswerToOpenRouterShape(await response.json(), estimate, modelName);
     } catch {
       shaped = null;
     }

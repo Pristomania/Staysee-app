@@ -194,3 +194,34 @@ describe("the place of the reserve in the chat function", () => {
     assert.match(helper, /sendProviderAlertSafely\(failureAlert\)/);
   });
 });
+
+describe("another model of Yandex for the background work (03.12.2026)", () => {
+  it("asks the model it is given, in the folder of the owner, and at the address it is given", async () => {
+    const { calls, fetchImpl } = recorder(() => json(yandexAnswer()));
+    const reserve = createYandexReserveFetch({ apiKey: KEY, folderId: FOLDER, modelName: "aliceai-llm-flash", baseUrl: "http://127.0.0.1:18080/v1", fetchImpl })!;
+    await send(reserve);
+    assert.equal(calls[0].url, "http://127.0.0.1:18080/v1/chat/completions");
+    assert.equal(JSON.parse(String(calls[0].init.body)).model, `gpt://${FOLDER}/aliceai-llm-flash/latest`);
+  });
+
+  it("counts the cost at the price of THAT model, the cache counted", async () => {
+    // 600 uncached x 0.1 + 400 cached x 0.025 + 100 x 0.2 = 90 kopecks per 1000 = 0.09 roubles; the same request on DeepSeek is 0.26.
+    for (const [modelName, roubles] of [["aliceai-llm-flash", 0.09], ["qwen3.6-35b-a3b", 0.17], ["deepseek-v4.1-flash", 0.26]] as const) {
+      const { fetchImpl } = recorder(() => json(yandexAnswer()));
+      const shaped = await (await send(createYandexReserveFetch({ apiKey: KEY, folderId: FOLDER, modelName, fetchImpl })!)).json();
+      assert.ok(Math.abs(shaped.usage.cost - roubles / 90) < 1e-7, `${modelName}: cost ${shaped.usage.cost}, wanted ${roubles / 90}`);
+    }
+  });
+
+  it("counts the size of the request at the price of that model when the usage is missing", async () => {
+    const dear = recorder(() => json(yandexAnswer({ usage: undefined })));
+    const cheap = recorder(() => json(yandexAnswer({ usage: undefined })));
+    const a = await (await send(createYandexReserveFetch({ apiKey: KEY, folderId: FOLDER, modelName: "deepseek-v4.1-flash", fetchImpl: dear.fetchImpl })!)).json();
+    const b = await (await send(createYandexReserveFetch({ apiKey: KEY, folderId: FOLDER, modelName: "aliceai-llm-flash", fetchImpl: cheap.fetchImpl })!)).json();
+    assert.ok(b.usage.cost > 0 && b.usage.cost < a.usage.cost / 2, "the cheaper model is counted cheaper");
+  });
+
+  it("does not exist for a model that has no price: it would be counted wrong", () => {
+    assert.equal(createYandexReserveFetch({ apiKey: KEY, folderId: FOLDER, modelName: "yandexgpt-9" as never }), undefined);
+  });
+});
