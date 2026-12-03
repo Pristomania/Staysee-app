@@ -71,6 +71,7 @@ import { VoiceDictationBar } from '../chat/VoiceDictationBar';
 import { VoiceDownloadConsent } from '../chat/VoiceDownloadConsent';
 import { VoiceFirstListenCard } from '../chat/VoiceFirstListenCard';
 import { VoiceChoiceSheet } from '../chat/VoiceChoiceSheet';
+import { VOICE_PAUSED_TEXT } from '../../lib/voice/voiceMinutes';
 import { DEFAULT_VOICE_ID } from '../../lib/voiceCatalog';
 import { VOICE_CHOICE_COPY } from '../../lib/voice/voiceChoiceView';
 import { VoicePreparingBar } from '../chat/VoicePreparingBar';
@@ -272,8 +273,24 @@ export function ChatScreen() {
     setVoiceSheetOpen(false);
     setFirstListenFor(null);
   }, [currentConversation?.id]);
-  const closeVoiceSheet = useCallback(() => setVoiceSheetOpen(false), []);
-  const voiceMenu = cloudVoice.voice.kind === 'hidden' ? undefined : { locked: cloudVoice.voice.kind === 'locked', onOpen: () => setVoiceSheetOpen(true) };
+  /** The answer the person pressed «Слушать» on before choosing «Выбрать»: it is read when the list is closed with «Готово». */
+  const pendingListenRef = useRef<string | null>(null);
+  const closeVoiceSheet = useCallback(() => {
+    pendingListenRef.current = null;
+    setVoiceSheetOpen(false);
+  }, []);
+  const finishVoiceSheet = useCallback(() => {
+    const messageId = pendingListenRef.current;
+    pendingListenRef.current = null;
+    setVoiceSheetOpen(false);
+    // Inside the touch on «Готово», so that a phone lets the sound start.
+    if (messageId) cloudVoice.toggleListen(messageId);
+  }, [cloudVoice]);
+  // The money of the voice is spent before its minutes (migration 158): «Сообщить в поддержку» is offered, the same button as at the spending ceiling.
+  useEffect(() => {
+    if (cloudVoice.paused) setSupportReport((state) => (state === 'none' ? 'offer' : state));
+  }, [cloudVoice.paused]);
+  const voiceMenu = cloudVoice.voice.kind === 'hidden' ? undefined : { locked: cloudVoice.voice.kind === 'locked', onOpen: () => { pendingListenRef.current = null; setVoiceSheetOpen(true); } };
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeMatchIndex, setActiveMatchIndex] = useState(0);
@@ -1676,6 +1693,7 @@ ${built.message}` : built.message));
                 phase: cloudVoice.speech.messageId === msg.id ? cloudVoice.speech.phase : 'idle',
                 failed: cloudVoice.speech.failedMessageId === msg.id,
                 notEnoughMinutes: cloudVoice.speech.notEnoughMinutes,
+                supportNeeded: cloudVoice.speech.supportNeeded,
                 onPress: () => {
                   // The first «Слушать» of a conversation asks which voice to read in; a reading that is going on is only stopped.
                   if (cloudVoice.voiceNeedsChoice && cloudVoice.speech.phase === 'idle') {
@@ -1844,6 +1862,9 @@ ${built.message}` : built.message));
               <LowMessagesNotice counter={counter} />
             )}
             {user && <VoiceMinutesNotice userId={user.id} minutes={cloudVoice.minutes} />}
+            {cloudVoice.paused && (
+              <p role="status" className={`mb-2 px-1 text-xs font-light leading-relaxed ${theme.textSecondary}`}>{VOICE_PAUSED_TEXT}</p>
+            )}
             {sendError && (
               <p className={`text-xs font-light mb-2 px-1 leading-relaxed ${theme.textSecondary}`} role="status">
                 {sendError}
@@ -1870,6 +1891,7 @@ ${built.message}` : built.message));
             {firstListenFor && cloudVoice.voiceNeedsChoice && (
               <VoiceFirstListenCard
                 onChoose={() => {
+                  pendingListenRef.current = firstListenFor;
                   setFirstListenFor(null);
                   setVoiceSheetOpen(true);
                 }}
@@ -1888,7 +1910,7 @@ ${built.message}` : built.message));
             )}
 
             {voiceSheetOpen && cloudVoice.voice.kind !== 'hidden' && (
-              <VoiceChoiceSheet view={cloudVoice.voice} onChoose={cloudVoice.chooseVoice} onClose={closeVoiceSheet} />
+              <VoiceChoiceSheet view={cloudVoice.voice} onChoose={cloudVoice.chooseVoice} onClose={closeVoiceSheet} onDone={finishVoiceSheet} />
             )}
 
             {voiceConsentOpen && voiceComposer === 'compose' && (
@@ -2165,7 +2187,7 @@ function MessageRow({
   feedback?: FeedbackState | null;
   onFeedbackChange?: (messageId: string, next: FeedbackState | null) => void;
   /** «Слушать» under a saved answer, when the person may use it. */
-  listen?: { phase: 'idle' | 'loading' | 'playing'; failed: boolean; notEnoughMinutes?: boolean; onPress(): void };
+  listen?: { phase: 'idle' | 'loading' | 'playing'; failed: boolean; notEnoughMinutes?: boolean; supportNeeded?: boolean; onPress(): void };
 }) {
   if (!msg.content) return null;
   const isUser = msg.sender === 'user';

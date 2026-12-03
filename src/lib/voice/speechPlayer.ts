@@ -31,6 +31,8 @@ export interface SpeechState {
   failedMessageId: string | null;
   /** The reading did not start because it does not fit into the voice minutes left. */
   notEnoughMinutes?: boolean;
+  /** The reading did not start because the money of the voice is spent before its minutes (migration 158): support is to be written to. */
+  supportNeeded?: boolean;
 }
 
 export interface SpeechPlayer {
@@ -124,8 +126,12 @@ export function createSpeechPlayer(deps: {
     } catch (error) {
       if (!mine()) return;
       release();
-      const short = (error as { code?: unknown } | null)?.code === 'minutes_used';
-      publish({ messageId: null, phase: 'idle', failedMessageId: messageId, ...(short ? { notEnoughMinutes: true } : {}) });
+      const code = (error as { code?: unknown } | null)?.code;
+      publish({
+        messageId: null, phase: 'idle', failedMessageId: messageId,
+        ...(code === 'minutes_used' ? { notEnoughMinutes: true } : {}),
+        ...(code === 'voice_cost_cap' ? { supportNeeded: true } : {}),
+      });
     }
   }
 

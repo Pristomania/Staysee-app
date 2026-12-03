@@ -309,6 +309,16 @@ describe('listening', () => {
     }
   });
 
+  it('tells the minutes from the money: «не хватает минут» for the minutes, «сообщите в поддержку» for the money of the voice (migration 158)', async () => {
+    for (const [code, state] of [['minutes_used', { notEnoughMinutes: true }], ['voice_cost_cap', { supportNeeded: true }]] as const) {
+      const player = createSpeechPlayer({ speak: async () => { throw new VoiceError(code); }, createContext: () => fakeContext().context });
+      player.toggle('m1');
+      await settle();
+      assert.deepEqual(player.getState(), { messageId: null, phase: 'idle', failedMessageId: 'm1', ...state });
+      player.stop();
+    }
+  });
+
   it('plays one answer at a time', async () => {
     const asked: string[] = [];
     const player = createSpeechPlayer({ speak: async (id) => { asked.push(id); return stream(48000); }, createContext: () => fakeContext().context });
