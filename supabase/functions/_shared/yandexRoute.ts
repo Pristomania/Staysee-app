@@ -155,6 +155,10 @@ export interface YandexReserveFetchOptions {
   timeoutMs?: number;
   /** Called when Yandex did not do the job either (a refusal, an error, silence, an answer with no text); the caller tells the owner. Never breaks the work. */
   onFailure?: (info: { status?: number; networkError?: boolean }) => void | Promise<void>;
+  /** The daily cap (reserveSpend.ts): asked before every request, told what every paid answer cost. Not set: no cap. */
+  spend?: { allowed(): Promise<boolean>; add(usd: number): Promise<void> };
+  /** Called when the cap stopped a request; the caller tells the owner (the alert has its own window of half an hour). Never breaks the work. */
+  onCapped?: () => void | Promise<void>;
 }
 
 /**
@@ -185,6 +189,16 @@ export function createYandexReserveFetch(options: YandexReserveFetchOptions): ty
       return new Response(JSON.stringify({ error: "bad_request" }), { status: 400 });
     }
     if (!Array.isArray(body.messages)) return new Response(JSON.stringify({ error: "bad_request" }), { status: 400 });
+
+    // The cap of the day: nothing is sent, nothing is paid; the run fails and the memory catches up later.
+    if (options.spend && !(await options.spend.allowed())) {
+      try {
+        await options.onCapped?.();
+      } catch (e) {
+        console.warn("[yandexReserve] cap handler failed:", e instanceof Error ? e.message : "unknown");
+      }
+      return new Response(JSON.stringify({ error: "reserve_capped" }), { status: 429 });
+    }
 
     const outer = init?.signal ?? undefined;
     const signal = outer ? AbortSignal.any([outer, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
@@ -218,6 +232,14 @@ export function createYandexReserveFetch(options: YandexReserveFetchOptions): ty
       shaped = null;
     }
     if (!shaped) return await failed({ status: 502 }, 502);
+    if (options.spend) {
+      const cost = (shaped.usage as { cost?: unknown } | undefined)?.cost;
+      try {
+        if (typeof cost === "number") await options.spend.add(cost);
+      } catch (e) {
+        console.warn("[yandexReserve] spend not counted:", e instanceof Error ? e.message : "unknown");
+      }
+    }
     return new Response(JSON.stringify(shaped), { status: 200, headers: { "Content-Type": "application/json" } });
   }) as typeof fetch;
 }

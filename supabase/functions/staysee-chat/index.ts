@@ -172,6 +172,14 @@ import {
   yandexWorstCaseCostUsd,
 } from "../_shared/yandexRoute.ts";
 import { searchAlertKind, sendProviderAlertSafely, type ProviderAlertKind } from "../_shared/providerAlert.ts";
+import {
+  BACKGROUND_RESERVE_KIND,
+  RESERVE_DAILY_CAP_ENV,
+  createReserveSpendMeter,
+  createRpcReserveSpendStore,
+  reserveDailyCapUsd,
+  type ReserveSpendMeter,
+} from "../_shared/reserveSpend.ts";
 import { MEMORY_V3_MODEL_PROFILES, createMemoryV3RoutedFetch, type MemoryPipeline } from "../_shared/memoryV3/modelRoute.ts";
 import { buildChatModelParameters, buildChatModelProviderRoute } from "../_shared/chatModelParameters.ts";
 import {
@@ -245,7 +253,19 @@ function yandexReserveFor(failureAlert: ProviderAlertKind): typeof fetch | undef
     onFailure: async () => {
       await sendProviderAlertSafely(failureAlert);
     },
+    // The cap of a day for the background work (03.12.2026): the memory and the short versions share it; the reply of the chat is not under it.
+    spend: reserveMeter(),
+    onCapped: async () => {
+      await sendProviderAlertSafely("reserve_capped");
+    },
   });
+}
+
+/** What the reserve has spent today on the background work. One meter for the whole worker, so that its reading of the database is shared. */
+let backgroundReserveMeter: ReserveSpendMeter | undefined;
+function reserveMeter(): ReserveSpendMeter {
+  backgroundReserveMeter ??= createReserveSpendMeter({ store: createRpcReserveSpendStore(makeServiceClient()), kind: BACKGROUND_RESERVE_KIND, capUsd: reserveDailyCapUsd(Deno.env.get(RESERVE_DAILY_CAP_ENV)) });
+  return backgroundReserveMeter;
 }
 
 /**
