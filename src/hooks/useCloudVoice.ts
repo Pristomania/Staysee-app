@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createSpeechPlayer, type PlayerAudioContext } from '../lib/voice/speechPlayer';
 import { VoiceError, type VoiceStatus } from '../lib/voice/voiceClient';
 import { voiceChoiceView, voiceNeedsChoice } from '../lib/voice/voiceChoiceView';
-import { afterDictation } from '../lib/voice/voiceMinutes';
+import { afterDictation, voicePaused } from '../lib/voice/voiceMinutes';
 import { browserVoiceClient } from '../lib/voice/voiceClientDeps';
 
 /**
@@ -77,6 +77,9 @@ export function useCloudVoice(userId: string | null, conversationId: string | nu
     createContext: () => new AudioContext() as unknown as PlayerAudioContext,
   }));
   const speech = useSyncExternalStore(player.subscribe, player.getState, player.getState);
+  // A refusal for the money of the voice means the status is out of date: it is asked again, so that the notice is shown.
+  const supportNeeded = speech.supportNeeded === true;
+  useEffect(() => { if (supportNeeded) refresh(); }, [supportNeeded, refresh]);
   // Leaving the conversation ends the listening.
   useEffect(() => () => player.stop(), [player, conversationId]);
   // After listening the minutes are asked again, a moment later: the server writes them when the sound is over.
@@ -117,6 +120,8 @@ export function useCloudVoice(userId: string | null, conversationId: string | nu
     remainingSeconds: status?.dictation.remainingSeconds ?? null,
     canListen: status?.speech.available === true,
     minutes: status?.minutes ?? null,
+    /** The money of the voice is spent before its minutes: the person writes to support (migration 158). */
+    paused: voicePaused(status),
     speech,
     toggleListen: player.toggle,
   };

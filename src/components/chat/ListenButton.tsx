@@ -5,10 +5,11 @@ export function ListenButton(props: {
   phase: 'idle' | 'loading' | 'playing';
   failed: boolean;
   notEnoughMinutes?: boolean;
+  supportNeeded?: boolean;
   onPress(): void;
   mutedClass: string;
 }) {
-  const { phase, failed, notEnoughMinutes, onPress, mutedClass } = props;
+  const { phase, failed, notEnoughMinutes, supportNeeded, onPress, mutedClass } = props;
   const active = phase !== 'idle';
   const Icon = phase === 'loading' ? Loader2 : phase === 'playing' ? Square : Volume2;
   return (
@@ -25,7 +26,7 @@ export function ListenButton(props: {
       </button>
       {failed && (
         <span className={`text-xs font-light ${mutedClass}`} role="status">
-          {notEnoughMinutes ? 'Не хватает минут голоса на этот ответ.' : 'Не получилось прочитать. Попробуй ещё раз.'}
+          {supportNeeded ? 'Голос сейчас приостановлен. Сообщите в поддержку.' : notEnoughMinutes ? 'Не хватает минут голоса на этот ответ.' : 'Не получилось прочитать. Попробуй ещё раз.'}
         </span>
       )}
     </div>

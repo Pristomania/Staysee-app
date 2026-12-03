@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { afterDictation, voiceMinutesLine, voiceNotice, type VoiceMinutes } from '../src/lib/voice/voiceMinutes';
+import { afterDictation, voiceMinutesLine, voiceNotice, voicePaused, VOICE_PAUSED_TEXT, type VoiceMinutes } from '../src/lib/voice/voiceMinutes';
 
 const limited = (planSecondsLeft: number, packSecondsLeft = 0): VoiceMinutes => ({ unlimited: false, limitSeconds: 3600, planSecondsLeft, packSecondsLeft });
 
@@ -24,6 +24,17 @@ describe('the minutes of voice the person sees', () => {
     assert.deepEqual(voiceNotice(limited(0)), { kind: 'out', text: 'Минуты голоса закончились. Диктовка теперь распознаётся на вашем устройстве. Можно докупить ещё 60 минут.' });
     assert.equal(voiceNotice({ unlimited: true, limitSeconds: null, planSecondsLeft: null, packSecondsLeft: 0 }), null);
     assert.equal(voiceNotice(null), null);
+  });
+
+  it('knows when the money of the voice is spent before its minutes, and tells to write to support (owner, 03.12.2026)', () => {
+    const status = (dictation: string | null, speech: string | null) => ({ dictation: { reason: dictation }, speech: { reason: speech } });
+    assert.equal(voicePaused(status('voice_cost_cap', 'voice_cost_cap')), true);
+    assert.equal(voicePaused(status('voice_cost_cap', 'not_in_plan')), true, 'the basic plan has the dictation only');
+    assert.equal(voicePaused(status(null, null)), false);
+    assert.equal(voicePaused(status('minutes_used', 'minutes_used')), false, 'the minutes are another matter: they can be bought');
+    assert.equal(voicePaused(null), false);
+    assert.match(VOICE_PAUSED_TEXT, /Сообщить в поддержку/);
+    assert.doesNotMatch(VOICE_PAUSED_TEXT, /цен|рубл|₽|яндекс|cloud/i, 'no price and no provider on the screen');
   });
 
   it('takes a recording from the plan first, then from the bought minutes', () => {

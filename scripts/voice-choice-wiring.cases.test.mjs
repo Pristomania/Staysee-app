@@ -60,6 +60,38 @@ describe('the choice of the voice', () => {
     assert.match(sheet, /<LockedFeaturePanel hint=\{VOICE_CHOICE_COPY\.lockedHint\} \/>/);
   });
 
+  it('shows the voices as squares with a tick on the chosen one, and keeps what is ticked however the list is put away', () => {
+    const sheet = read('src/components/chat/VoiceChoiceSheet.tsx');
+    assert.match(sheet, /\{active && <Check /);
+    assert.match(sheet, /role="radio"/);
+    assert.match(sheet, /if \(view\.kind !== 'choose' \|\| \(id === selected && kept\)\) return;/, 'a voice shown ticked but not kept is kept at a touch');
+    assert.match(sheet, /closeRef\.current = \(\) => \{ keepTicked\(\); onClose\(\); \};/, 'the cross, Escape and the touch outside keep it');
+    assert.match(sheet, /onClick=\{\(\) => \{ keepTicked\(\); onDone\(\); \}\}/, '«Готово» keeps it and goes on');
+  });
+
+  it('reads the answer the person pressed «Слушать» on when they close the list with «Готово»', () => {
+    const chat = read('src/components/screens/ChatScreen.tsx');
+    assert.match(chat, /pendingListenRef\.current = firstListenFor;/);
+    assert.match(chat, /if \(messageId\) cloudVoice\.toggleListen\(messageId\);/);
+    assert.match(chat, /onDone=\{finishVoiceSheet\}/);
+  });
+
+  it('tells the money of the voice from its minutes: the support button and the words, in the chat and under the answer', () => {
+    const chat = read('src/components/screens/ChatScreen.tsx');
+    assert.match(chat, /if \(cloudVoice\.paused\) setSupportReport\(\(state\) => \(state === 'none' \? 'offer' : state\)\);/);
+    assert.match(chat, /VOICE_PAUSED_TEXT/);
+    assert.match(chat, /supportNeeded: cloudVoice\.speech\.supportNeeded,/);
+    assert.match(read('src/components/chat/ListenButton.tsx'), /supportNeeded \? 'Голос сейчас приостановлен\. Сообщите в поддержку\.'/);
+  });
+
+  it('keeps the money of the voice in the database: a reason after the minutes, whoever made the sound, restored by the support reset', () => {
+    const sql = read('supabase/migrations/20261203120000_158_voice_cost_cap.sql');
+    assert.match(sql, /v_reason := 'minutes_used';\n\s+ELSE\n/, 'the minutes are asked first');
+    assert.match(sql, /IF v_voice_spent >= v_voice_cap THEN v_reason := 'voice_cost_cap'; END IF;/);
+    assert.match(sql, /\(v_limits\.voice_seconds_limit \+ v_pack_used \+ v_pack_left\) \* \(0\.01 \/ 90\) \* 1\.1/, 'the seconds of the plan and of the packs, at the price of the dictation of the main host, a tenth over');
+    assert.match(sql, /call_kind IN \('voice_dictation', 'voice_speech'\)\n\s+AND created_at >= greatest\(v_period_start, coalesce\(v_row\.cost_reset_at, v_period_start\)\)/, 'only the voice counts, from the support reset');
+  });
+
   it('forgets the question and the list when the conversation changes', () => {
     const chat = read('src/components/screens/ChatScreen.tsx');
     assert.match(chat, /setVoiceSheetOpen\(false\);\n\s+setFirstListenFor\(null\);\n\s+\}, \[currentConversation\?\.id\]\);/);

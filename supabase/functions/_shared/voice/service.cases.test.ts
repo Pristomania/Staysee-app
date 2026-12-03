@@ -92,6 +92,14 @@ describe("who gets the voice", () => {
     });
   });
 
+  it("tells in the status that the money of the voice is spent while minutes are left, so that the app can say so", async () => {
+    const { deps } = setup({ allowanceIs: { ...PREMIUM, unlimited: false, allowed: false, reason: "voice_cost_cap", limit_seconds: 14400, used_seconds: 600 } });
+    const status = await (await handleVoice(call("status"), deps)).json();
+    assert.deepEqual(status.dictation, { available: false, reason: "voice_cost_cap", remainingSeconds: 13800, maxRecordingSeconds: 300 });
+    assert.deepEqual(status.speech, { available: false, reason: "voice_cost_cap" });
+    assert.equal(status.minutes.planSecondsLeft, 13800, "the minutes are left: only the money is not");
+  });
+
   it("gives the basic plan the dictation with what is left, and no listening", async () => {
     const { deps } = setup({ allowanceIs: BASIC });
     assert.deepEqual(await (await handleVoice(call("status"), deps)).json(), {
@@ -167,7 +175,7 @@ describe("dictation", () => {
   });
 
   it("does not ask Cloud.ru when the plan or the minutes do not allow", async () => {
-    for (const allowanceIs of [FREE, { ...BASIC, allowed: false, reason: "minutes_used" }]) {
+    for (const allowanceIs of [FREE, { ...BASIC, allowed: false, reason: "minutes_used" }, { ...BASIC, allowed: false, reason: "voice_cost_cap" }]) {
       const { deps, transcribed, costs } = setup({ allowanceIs });
       const response = await handleVoice(call("transcribe", wav(1)), deps);
       assert.equal(response.status, 403);
@@ -265,6 +273,8 @@ describe("listening", () => {
     const cases: Array<[Partial<VoiceDeps> & { allowanceIs?: VoiceAllowance }, number, string]> = [
       [{ allowanceIs: BASIC }, 403, "not_in_plan"],
       [{ allowanceIs: { ...PREMIUM, unlimited: false, allowed: false, reason: "minutes_used", limit_seconds: 7200 } }, 403, "minutes_used"],
+      // The money of the voice (migration 158) ran out before the minutes: the person is told to write to support, nothing is spoken or paid.
+      [{ allowanceIs: { ...PREMIUM, unlimited: false, allowed: false, reason: "voice_cost_cap", limit_seconds: 14400 } }, 403, "voice_cost_cap"],
       [{ loadReply: async () => "not_found" }, 404, "not_found"],
       [{ loadReply: async () => "locked" }, 403, "conversation_locked"],
       [{ loadReply: async () => null }, 503, "unavailable"],

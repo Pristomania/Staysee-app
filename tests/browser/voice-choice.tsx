@@ -30,7 +30,8 @@ function Page() {
         <VoiceChoiceSheet
           view={{ kind: 'choose', current: 'confident', chosen: false }}
           onChoose={async (id) => { await new Promise((resolve) => setTimeout(resolve, 300)); return id; }}
-          onClose={() => { document.title = 'closed'; }}
+          onClose={() => { document.title = "closed"; }}
+          onDone={() => { document.title = "done"; }}
         />
       )}
     </div>

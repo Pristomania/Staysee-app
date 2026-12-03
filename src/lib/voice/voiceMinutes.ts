@@ -31,6 +31,16 @@ export function voiceMinutesLine(minutes: VoiceMinutes | null): string | null {
   return minutes.packSecondsLeft > 0 ? `${plan} · докупленных ${amount(minutes.packSecondsLeft)}` : plan;
 }
 
+/**
+ * The money of the voice is spent while minutes are still left (owner, 03.12.2026): the reserve costs more than the main host, so the money
+ * of a plan's minutes can end first. The person is then told to write to support, as with the spending ceiling of the chat.
+ */
+export const VOICE_PAUSED_TEXT = 'Приложение пока в бета-тестировании, поэтому голос приостановлен. Нажмите «Сообщить в поддержку», и мы восстановим доступ.';
+
+export function voicePaused(status: { dictation: { reason: string | null }; speech: { reason: string | null } } | null): boolean {
+  return status?.dictation.reason === 'voice_cost_cap' || status?.speech.reason === 'voice_cost_cap';
+}
+
 export function voiceNotice(minutes: VoiceMinutes | null): { kind: 'low' | 'out'; text: string } | null {
   if (!minutes || minutes.unlimited || minutes.planSecondsLeft === null) return null;
   const left = minutes.planSecondsLeft + minutes.packSecondsLeft;
