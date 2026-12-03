@@ -279,21 +279,26 @@ export async function generateWeeklyReflectionText(
   },
   /** Every answered call is paid for, also one whose text is thrown away. */
   onUsage?: (usage: { promptTokens: number; completionTokens: number; totalTokens: number }) => void,
-): Promise<{ text: string; generated: boolean }> {
+): Promise<{ text: string; generated: boolean; unavailable: boolean }> {
   const transcript = await fetchWeekTranscript(supabase, meta.conversationId);
   const confirmedMemory = await fetchConfirmedMemoryForConversation(meta.conversationId);
   const linkedPairs = await fetchLinkedPairsForConversation(meta.conversationId);
   const activeDays = countActiveDays(transcript);
   const title = meta.conversationTitle ?? "эта беседа";
+  const hadTranscript = transcript.some((l) => l.role === "user");
+  // A week with words and a model that cannot be asked is «unavailable» (03.12.2026): the handler answers 503 and the app saves nothing.
+  // The calm text of a quiet week is not a failure and stays.
+  const unavailable = hadTranscript;
 
   if (!model.apiKey) {
     return {
       text: buildWeeklyReflectionFallback({
         title,
         activeDays,
-        hadTranscript: transcript.some((l) => l.role === "user"),
+        hadTranscript,
       }),
       generated: false,
+      unavailable,
     };
   }
 
@@ -338,16 +343,17 @@ export async function generateWeeklyReflectionText(
     const out = (data.choices?.[0]?.message?.content ?? "").trim();
     if (out.length < 40) throw new Error("model_empty");
 
-    return { text: out, generated: true };
+    return { text: out, generated: true, unavailable: false };
   } catch (e) {
     console.warn("[weeklyReflection] fallback:", e);
     return {
       text: buildWeeklyReflectionFallback({
         title,
         activeDays,
-        hadTranscript: transcript.some((l) => l.role === "user"),
+        hadTranscript,
       }),
       generated: false,
+      unavailable,
     };
   }
 }

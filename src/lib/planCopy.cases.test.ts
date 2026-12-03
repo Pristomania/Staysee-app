@@ -13,7 +13,8 @@ function assert(cond: unknown, msg: string): asserts cond {
 
 // "Without extra words": exactly these.
 assert(LOCKED_LABEL === 'Доступно после оплаты', LOCKED_LABEL);
-assert(PAYWALL_GO === 'Перейти к оплате', PAYWALL_GO);
+// The button of the notice on everything closed by the plan is «Повысить» and takes to the tariffs (owner, 03.12.2026).
+assert(PAYWALL_GO === 'Повысить', PAYWALL_GO);
 assert(PAYWALL_LATER === 'Позже', PAYWALL_LATER);
 
 assert(priceLine(PLANS.free) === '0 ₽', priceLine(PLANS.free));

@@ -46,7 +46,7 @@ export function TrialReportCard({ userId, conversationId, deps, onConnect, reply
         const found = await deps.ask(conversationId, userId, 'status');
         if (!here) return;
         // A request that did not get through says nothing about the work: ask again.
-        if (found.state === 'running' || found.state === 'refused') return askAgain();
+        if (found.state === 'running' || found.state === 'refused' || found.state === 'unavailable') return askAgain();
         setAnswer(found);
       }, ASK_AGAIN_MS);
     };

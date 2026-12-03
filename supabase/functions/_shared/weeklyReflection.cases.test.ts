@@ -354,3 +354,61 @@ console.log("\n=== a sensitive fact never reaches the 'before -> now' block ===\
 }
 
 console.log("Sensitive-pair exclusion cases passed.");
+
+console.log("\n=== a model that does not answer is «unavailable»: the server gives no canned text to be saved (owner, 03.12.2026) ===\n");
+
+// Before this the server answered a failed model with a canned text and `generated: false`, and the app saved that text as the weekly
+// reflection and spent the weekly pause. Now a week with words and a model that cannot be asked is «unavailable» (the handler answers 503);
+// a quiet week keeps its own calm text, which is not a failure.
+{
+  const { createClient } = await import("@supabase/supabase-js");
+  const originalFetch = globalThis.fetch;
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const weekWithWords = [{ sender: "user", role: "user", content: "Эта неделя была тяжёлой, я много об этом думала.", created_at: new Date().toISOString() }];
+  const world = (messages: unknown[], model: () => Response | Promise<Response>) =>
+    (async (url: string | URL | Request) => {
+      const u = String(url);
+      if (u.includes("/chat/completions")) return await model();
+      if (u.includes("/rest/v1/messages")) return json(messages);
+      return json([]);
+    }) as typeof fetch;
+  const userClient = createClient("https://sentinel.supabase.co", "ANON_SENTINEL_KEY");
+  const meta = { conversationId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", conversationTitle: "Тест" } as never;
+  const cloudru = { baseUrl: "https://foundation-models.api.cloud.ru/v1", model: "deepseek-ai/DeepSeek-V4-Pro", apiKey: "test-key" };
+
+  try {
+    globalThis.fetch = world(weekWithWords, () => json({}, 503));
+    let r = await generateWeeklyReflectionText(userClient, meta, cloudru);
+    assert(r.unavailable === true && r.generated === false, "a refusing model (503) with words in the week is unavailable");
+
+    globalThis.fetch = world(weekWithWords, () => json({ choices: [{ message: { content: "коротко" } }] }));
+    r = await generateWeeklyReflectionText(userClient, meta, cloudru);
+    assert(r.unavailable === true && r.generated === false, "an answer too short to be a reflection is unavailable");
+
+    globalThis.fetch = world(weekWithWords, () => { throw new TypeError("fetch failed"); });
+    r = await generateWeeklyReflectionText(userClient, meta, cloudru);
+    assert(r.unavailable === true && r.generated === false, "a model that cannot be reached is unavailable");
+
+    globalThis.fetch = world(weekWithWords, () => json({}));
+    r = await generateWeeklyReflectionText(userClient, meta, { ...cloudru, apiKey: "" });
+    assert(r.unavailable === true && r.generated === false, "no key is unavailable too");
+
+    globalThis.fetch = world([], () => json({}, 503));
+    r = await generateWeeklyReflectionText(userClient, meta, cloudru);
+    assert(r.unavailable === false && r.generated === false && /прошла тихо/.test(r.text), "a quiet week keeps its calm text and is not a failure");
+
+    globalThis.fetch = world(weekWithWords, () => json({ choices: [{ message: { content: "Достаточно длинный текст снимка недели для проверки." } }] }));
+    r = await generateWeeklyReflectionText(userClient, meta, cloudru);
+    assert(r.unavailable === false && r.generated === true, "an answer of the model is a reflection");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  const nodeFs = (await import(/* @vite-ignore */ "node:fs/promises" as string)) as { readFile: (path: URL, encoding: string) => Promise<string> };
+  const handler = (await nodeFs.readFile(new URL("../weekly-reflection/index.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  assert(/const \{ text, generated, unavailable \} = await generateWeeklyReflectionText\(/.test(handler), "the handler reads the flag");
+  assert(/if \(unavailable\) return refuse\(503, "unavailable"\);/.test(handler), "the handler answers 503 «unavailable» and sends no text");
+  assert(handler.indexOf("if (unavailable) return refuse(503") < handler.indexOf("JSON.stringify({ text, generated })"), "before the text is sent");
+}
+
+console.log("Unavailable-model cases passed.");

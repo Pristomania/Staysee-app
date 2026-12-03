@@ -3,7 +3,7 @@ import { pluralMessages } from './messageCounter';
 
 /** What stands on every closed thing. No extra words. */
 export const LOCKED_LABEL = 'Доступно после оплаты';
-export const PAYWALL_GO = 'Перейти к оплате';
+export const PAYWALL_GO = 'Повысить';
 export const PAYWALL_LATER = 'Позже';
 
 /** Said on the tariffs (owner's decision of 29.11.2026). */

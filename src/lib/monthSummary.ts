@@ -20,7 +20,7 @@ export async function askMonthSummary(conversationId: string, userId: string, ac
     });
     return parseMonthAnswer(res.status, await res.json());
   } catch {
-    return { state: 'refused' };
+    return { state: 'unavailable' };
   }
 }
 

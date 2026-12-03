@@ -140,7 +140,7 @@ Deno.serve(async (req) => {
     if (stopped !== false) return stopped ? refuse(429, "rate_limit") : refuse(503, "unavailable");
     if (!(await reflectionAllowed(makeServiceClient(), userId, conversationId))) return refuse(429, "rate_limit");
 
-    const { text, generated } = await generateWeeklyReflectionText(
+    const { text, generated, unavailable } = await generateWeeklyReflectionText(
       userSupabase,
       {
         conversationId,
@@ -167,6 +167,9 @@ Deno.serve(async (req) => {
         EdgeRuntime.waitUntil(costWritten);
       },
     );
+
+    // The model could not be asked: no canned text goes to the app to be saved as a reflection (03.12.2026).
+    if (unavailable) return refuse(503, "unavailable");
 
     return new Response(
       JSON.stringify({ text, generated }),
