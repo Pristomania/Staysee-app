@@ -14,10 +14,13 @@ import { sendProviderAlertSafely } from "../_shared/providerAlert.ts";
 import {
   CLOUDRU_REALTIME_PATH,
   CLOUDRU_VOICE_HOST,
-  DEFAULT_VOICE,
+  CloudruVoiceError,
   speakPart,
   transcribeRussian,
 } from "../_shared/voice/cloudruVoice.ts";
+import { YANDEX_SPEECH_KEY_ENV, speakPartOnYandex, transcribeOnYandex } from "../_shared/voice/yandexVoice.ts";
+import type { VoiceOption } from "../_shared/voice/voiceCatalog.ts";
+import { isHostFailure } from "../_shared/yandexRoute.ts";
 import { handleVoice, type VoiceAllowance, type VoiceDeps, voiceSwitchedOn } from "../_shared/voice/service.ts";
 import { openTlsStream } from "../_shared/voice/tlsStream.ts";
 import { openWebSocket } from "../_shared/voice/webSocket.ts";
@@ -39,6 +42,50 @@ function apiKey(): string {
   const key = Deno.env.get(CLOUDRU_API_KEY_ENV);
   if (!key) throw new Error("no_voice_key");
   return key;
+}
+
+// ── The reserve on Yandex (03.12.2026) ───────────────────────────────────────
+// When Cloud.ru does not answer (an error of the host, silence, a refusal of the key or the money), dictation and «Слушать» go to Yandex
+// SpeechKit; the voice of the person is replaced by the reserve of the same voice (voiceCatalog.ts). Never for a recording or a text that is
+// itself at fault, and a part of a reading is taken over only before any sound of it came, so one part never has two voices.
+
+/** After a failure of Cloud.ru it is left alone for a minute, so that every part of a reading does not wait for it first. */
+const CLOUDRU_LEFT_ALONE_MS = 60_000;
+let cloudruLeftUntil = 0;
+
+const speechKey = (): string | null => Deno.env.get(YANDEX_SPEECH_KEY_ENV) || null;
+const cloudruLeftAlone = (): boolean => Date.now() < cloudruLeftUntil && speechKey() !== null;
+
+/** Whether a failure is the host's: then the reserve is asked. A bad recording or a bad request (4xx) is not. */
+function hostTrouble(error: unknown): boolean {
+  if (error instanceof CloudruVoiceError) return isHostFailure(error.status === undefined ? { networkError: true } : { status: error.status });
+  return true;
+}
+
+async function noteCloudruTrouble(error: unknown): Promise<void> {
+  cloudruLeftUntil = Date.now() + CLOUDRU_LEFT_ALONE_MS;
+  const status = error instanceof CloudruVoiceError ? error.status : undefined;
+  // The key or the money: the owner is told, as before, even though the reserve answers.
+  if (status === 401 || status === 402 || status === 403) await sendProviderAlertSafely("voice_refused");
+}
+
+/** One part spoken by Cloud.ru, in the voice of the person. */
+async function speakOnCloudru(part: string, voice: VoiceOption, onAudio: (audio: Uint8Array) => void, signal: AbortSignal): Promise<void> {
+  const key = apiKey();
+  const socket = await openWebSocket(await openTlsStream(CLOUDRU_VOICE_HOST), {
+    host: CLOUDRU_VOICE_HOST,
+    path: CLOUDRU_REALTIME_PATH,
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  const stop = () => socket.close();
+  signal.addEventListener("abort", stop, { once: true });
+  try {
+    if (signal.aborted) return;
+    await speakPart(socket, part, voice.cloudru, onAudio);
+  } finally {
+    signal.removeEventListener("abort", stop);
+    socket.close();
+  }
 }
 
 const deps: VoiceDeps = {
@@ -76,23 +123,63 @@ const deps: VoiceDeps = {
     if (!access.allowed) return "locked";
     return { content: data.content, conversationId: data.conversation_id };
   },
-  transcribe: (recording) => transcribeRussian(recording, { apiKey: apiKey() }),
-  async speak(part, onAudio, signal) {
-    const key = apiKey();
-    const socket = await openWebSocket(await openTlsStream(CLOUDRU_VOICE_HOST), {
-      host: CLOUDRU_VOICE_HOST,
-      path: CLOUDRU_REALTIME_PATH,
-      headers: { Authorization: `Bearer ${key}` },
-    });
-    const stop = () => socket.close();
-    signal.addEventListener("abort", stop, { once: true });
-    try {
-      if (signal.aborted) return;
-      await speakPart(socket, part, DEFAULT_VOICE, onAudio);
-    } finally {
-      signal.removeEventListener("abort", stop);
-      socket.close();
+  async transcribe(recording) {
+    let cloudruError: unknown = null;
+    if (!cloudruLeftAlone()) {
+      try {
+        const text = await transcribeRussian(recording, { apiKey: apiKey() });
+        cloudruLeftUntil = 0;
+        return { text, host: "cloudru" };
+      } catch (error) {
+        const key = speechKey();
+        if (!key || !hostTrouble(error)) throw error;
+        cloudruError = error;
+        await noteCloudruTrouble(error);
+      }
     }
+    try {
+      return { text: await transcribeOnYandex(recording, { apiKey: speechKey() ?? "" }), host: "yandex" };
+    } catch (error) {
+      // The root of the trouble is Cloud.ru's: it is what the service reports to the owner.
+      throw cloudruError ?? error;
+    }
+  },
+  async speak(part, voice, onAudio, signal) {
+    let cloudruError: unknown = null;
+    if (!cloudruLeftAlone()) {
+      let heard = false;
+      try {
+        await speakOnCloudru(part, voice, (audio) => { heard = true; onAudio(audio, "cloudru"); }, signal);
+        cloudruLeftUntil = 0;
+        return;
+      } catch (error) {
+        if (heard || signal.aborted || !speechKey() || !hostTrouble(error)) throw error;
+        cloudruError = error;
+        await noteCloudruTrouble(error);
+      }
+    }
+    try {
+      await speakPartOnYandex(part, voice.reserve, { apiKey: speechKey() ?? "", signal, onAudio: (audio) => onAudio(audio, "yandex") });
+    } catch (error) {
+      throw cloudruError ?? error;
+    }
+  },
+  // The voice of Stacy the person chose (premium): a plain table that only this function reads and writes (migration 156).
+  async voiceChoice(userId) {
+    const { data, error } = await makeServiceClient().from("voice_preferences").select("voice").eq("user_id", userId).maybeSingle();
+    if (error) {
+      console.error("[voice] choice:", error.code);
+      return null;
+    }
+    return typeof data?.voice === "string" ? data.voice : null;
+  },
+  async saveVoiceChoice(userId, voice) {
+    const { error } = await makeServiceClient().from("voice_preferences").upsert({ user_id: userId, voice, updated_at: new Date().toISOString() });
+    if (error) console.error("[voice] choice not kept:", error.code);
+    return !error;
+  },
+  async reserveUsed() {
+    await sendProviderAlertSafely("voice_switched");
   },
   // The database writes the cost and takes the seconds above the plan's minutes from the bought ones (migration 117).
   async writeCost(cost) {

@@ -9,7 +9,7 @@ import { deliverToOwner, ownerAlertMailer, type OwnerMailer } from "./ownerAlert
 import { composeOwnerAlert, type OwnerAlertParts } from "./ownerAlertText.ts";
 import type { SwitchReason } from "./searchProviders.ts";
 
-export type ProviderAlertKind = "balance_empty" | "key_rejected" | "search_balance_empty" | "search_key_rejected" | "search_failed" | "search_switched" | "memory_switched" | "aux_switched" | "chat_switched" | "reserve_capped" | "voice_refused";
+export type ProviderAlertKind = "balance_empty" | "key_rejected" | "search_balance_empty" | "search_key_rejected" | "search_failed" | "search_switched" | "memory_switched" | "aux_switched" | "chat_switched" | "reserve_capped" | "voice_switched" | "voice_refused";
 
 const TOP_UP = "Пополните баланс в кабинете Cloud.ru. Приложение заработает само.";
 const TOP_UP_BACK = "Пополните Cloud.ru: приложение само вернётся на него в течение нескольких минут.";
@@ -88,6 +88,14 @@ const PARTS: Record<ProviderAlertKind, OwnerAlertParts> = {
     effect: "Новое о людях пока не запоминается и длинные сообщения не сжимаются. Ничего не потеряно: память догонит, когда вернётся Cloud.ru или начнутся новые сутки (по Москве). Ответы чата идут как раньше.",
     action: "Проверьте Cloud.ru. Если авария затянулась и деньги не жалко, потолок поднимается настройкой STAYSEE_RESERVE_DAILY_CAP_RUB (сейчас по умолчанию 300 ₽ в сутки).",
     marks: "потолок запаса за сутки, память и сжатие",
+  },
+  // Dictation or «Слушать» was done by the reserve on Yandex because Cloud.ru did not answer (03.12.2026).
+  voice_switched: {
+    title: "голос идёт через запасной вариант на Яндексе",
+    happened: "Cloud.ru не ответил на запрос голоса (диктовка или «Слушать»), и сделал это запасной вариант на Яндексе.",
+    effect: "Диктовка и «Слушать» работают. Голос замены другой, один женский на все женские и один мужской на все мужские. Расход идёт с Яндекса и входит в те же минуты голоса у человека.",
+    action: "Проверьте Cloud.ru: баланс и состояние сервиса. Голос вернётся на него сам, как только он начнёт отвечать.",
+    marks: "голос, запас Яндекс",
   },
   voice_refused: {
     title: "Cloud.ru не принимает запросы голоса",

@@ -39,7 +39,7 @@ describe("what each plan includes", () => {
     const free = PLANS.free;
     assert.equal(free.maxConversations, 1);
     assert.equal(free.maxTokensOutput, 1200);
-    assert.deepEqual(free.features, { crossMemory: false, conversationDynamics: false, fileAttachments: false, monthSummary: false });
+    assert.deepEqual(free.features, { crossMemory: false, conversationDynamics: false, fileAttachments: false, monthSummary: false, voiceChoice: false });
     assert.equal(free.voiceInput, "none");
     assert.equal(free.messages, 30);
     assert.equal(free.priceRub, 0);
@@ -50,8 +50,9 @@ describe("what each plan includes", () => {
     const basic = PLANS.basic;
     assert.equal(basic.maxConversations, 3);
     assert.equal(basic.maxTokensOutput, 1600);
-    assert.deepEqual(basic.features, { crossMemory: true, conversationDynamics: true, fileAttachments: true, monthSummary: false });
+    assert.deepEqual(basic.features, { crossMemory: true, conversationDynamics: true, fileAttachments: true, monthSummary: false, voiceChoice: false });
     assert.equal(PLANS.premium.features.monthSummary, true, "the month summary is the premium plan's (28.11.2026)");
+    assert.equal(PLANS.premium.features.voiceChoice, true, "the choice of the voice is the premium plan's (03.12.2026)");
     assert.equal(basic.voiceInput, "ai", "dictation recognised on Cloud.ru, within the minutes");
     assert.deepEqual([basic.priceRub, basic.periodDays, basic.messages], [2490, 30, 300]);
     assert.deepEqual([basic.typedCharsLimit, basic.historyChars, basic.voiceMinutes, basic.picturesPerPeriod, basic.filesPerPeriod], [2000, 11500, 100, 30, 10]);
@@ -61,7 +62,7 @@ describe("what each plan includes", () => {
     const premium = PLANS.premium;
     assert.equal(premium.maxConversations, 6);
     assert.equal(premium.maxTokensOutput, 2000);
-    assert.deepEqual(premium.features, { ...PLANS.basic.features, monthSummary: true });
+    assert.deepEqual(premium.features, { ...PLANS.basic.features, monthSummary: true, voiceChoice: true });
     assert.equal(premium.voiceInput, "ai");
     assert.deepEqual([premium.priceRub, premium.periodDays, premium.messages], [4900, 30, 700]);
     assert.deepEqual([premium.typedCharsLimit, premium.historyChars, premium.voiceMinutes, premium.picturesPerPeriod, premium.filesPerPeriod], [2000, 13500, 240, 70, 30]);
@@ -92,7 +93,7 @@ describe("what each plan includes", () => {
   });
 
   it("every feature has a name the app can show, and a locked one can be told apart", () => {
-    assert.deepEqual([...PLAN_FEATURES].sort(), ["conversationDynamics", "crossMemory", "fileAttachments", "monthSummary", "voiceInput"]);
+    assert.deepEqual([...PLAN_FEATURES].sort(), ["conversationDynamics", "crossMemory", "fileAttachments", "monthSummary", "voiceChoice", "voiceInput"]);
     assert.equal(isFeatureAvailable("free", "fileAttachments"), false);
     assert.equal(isFeatureAvailable("basic", "fileAttachments"), true);
     assert.equal(isFeatureAvailable("free", "voiceInput"), false, "typing only on the free plan");

@@ -19,7 +19,7 @@ export type PlanId = "free" | "basic" | "premium";
  * fileAttachments is the whole attach button: documents (read into text by the browser, so only the app can lock
  * them) and pictures (the server refuses those too).
  */
-export const PLAN_FEATURES = ["crossMemory", "conversationDynamics", "voiceInput", "fileAttachments", "monthSummary"] as const;
+export const PLAN_FEATURES = ["crossMemory", "conversationDynamics", "voiceInput", "fileAttachments", "monthSummary", "voiceChoice"] as const;
 export type PlanFeature = (typeof PLAN_FEATURES)[number];
 
 /**
@@ -86,7 +86,7 @@ export const PLANS: Record<PlanId, Plan> = {
     filesPerPeriod: 0,
     // Only the memory of the conversation itself works, and it is not shown. No memory between conversations,
     // no dynamics, typing only, no pictures.
-    features: { crossMemory: false, conversationDynamics: false, fileAttachments: false, monthSummary: false },
+    features: { crossMemory: false, conversationDynamics: false, fileAttachments: false, monthSummary: false, voiceChoice: false },
     voiceInput: "none",
   },
   basic: {
@@ -104,7 +104,7 @@ export const PLANS: Record<PlanId, Plan> = {
     voiceMinutes: 100,
     picturesPerPeriod: 30,
     filesPerPeriod: 10,
-    features: { crossMemory: true, conversationDynamics: true, fileAttachments: true, monthSummary: false },
+    features: { crossMemory: true, conversationDynamics: true, fileAttachments: true, monthSummary: false, voiceChoice: false },
     voiceInput: "ai",
   },
   premium: {
@@ -122,7 +122,7 @@ export const PLANS: Record<PlanId, Plan> = {
     voiceMinutes: 240,
     picturesPerPeriod: 70,
     filesPerPeriod: 30,
-    features: { crossMemory: true, conversationDynamics: true, fileAttachments: true, monthSummary: true },
+    features: { crossMemory: true, conversationDynamics: true, fileAttachments: true, monthSummary: true, voiceChoice: true },
     voiceInput: "ai",
   },
 };
