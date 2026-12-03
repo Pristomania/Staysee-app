@@ -68,3 +68,71 @@ export function composeSecurityNotice(findings: SecurityFinding[], at: Date): st
     marks: `разбор журналов, коды ${findings.map((finding) => finding.code).join(", ")}`,
   }, at);
 }
+
+// ── The term of a key (03.12.2026) ─────────────────────────────────────────────
+// The keys of the model hosts are made for a term (Cloud.ru: at most a year). The daily watch counts the days left to the dates it was given
+// and sends here only the name of the key and the number of days; the words are fixed here.
+
+const KEYS = {
+  cloudru: {
+    name: "ключ Cloud.ru (ответы Стейси, память, голос)",
+    effect: "ответы Стейси пойдут через запасной вариант на Яндексе (он слабее и дороже), а голос, картинки и поиск «вспомни» перестанут работать",
+    cabinet: "Cloud.ru",
+  },
+  yandex: {
+    name: "ключ Яндекса (запасной вариант ответов, памяти и голоса)",
+    effect: "запасной вариант перестанет работать: пока Cloud.ru в порядке, это не видно, но при его сбое Стейси не ответит",
+    cabinet: "Яндекса",
+  },
+  yandex_backup: {
+    name: "ключ ночных копий базы в Яндекс",
+    effect: "ночные копии перестанут уходить в Яндекс и останутся только на самом сервере",
+    cabinet: "Яндекса",
+  },
+} as const;
+
+export type KeyReminder = { key: keyof typeof KEYS; days: number };
+
+/** More than a year ahead or behind is a mistake in the list of dates, not a reminder. */
+const MAX_KEY_DAYS = 400;
+
+export function parseKeyReminders(body: unknown): KeyReminder[] | null {
+  const list = (body as { keys?: unknown } | null)?.keys;
+  if (!Array.isArray(list) || list.length === 0 || list.length > 10) return null;
+  const found: KeyReminder[] = [];
+  for (const item of list) {
+    const { key, days } = (item ?? {}) as { key?: unknown; days?: unknown };
+    if (typeof key !== "string" || !Object.hasOwn(KEYS, key) || !Number.isSafeInteger(days) || Math.abs(days as number) > MAX_KEY_DAYS) return null;
+    found.push({ key: key as KeyReminder["key"], days: days as number });
+  }
+  return found;
+}
+
+function dayWord(count: number): string {
+  const last = count % 10;
+  const tens = count % 100;
+  if (last === 1 && tens !== 11) return "день";
+  if (last >= 2 && last <= 4 && !(tens >= 12 && tens <= 14)) return "дня";
+  return "дней";
+}
+
+function daysPhrase(days: number): string {
+  if (days === 0) return "срок заканчивается сегодня";
+  if (days < 0) return `срок закончился ${-days} ${dayWord(-days)} назад`;
+  const last = days % 10;
+  const tens = days % 100;
+  return last === 1 && tens !== 11 ? `остался ${days} день` : `осталось ${days} ${dayWord(days)}`;
+}
+
+export function composeKeyExpiryNotice(reminders: KeyReminder[], at: Date): string {
+  const over = reminders.some(({ days }) => days < 0);
+  const effects = [...new Set(reminders.map(({ key }) => KEYS[key].effect))];
+  const cabinets = [...new Set(reminders.map(({ key }) => KEYS[key].cabinet))];
+  return composeOwnerAlert({
+    title: over ? "срок ключа закончился" : "срок ключа скоро закончится",
+    happened: reminders.map(({ key, days }) => `• ${KEYS[key].name}: ${daysPhrase(days)}`).join("\n"),
+    effect: `Без нового ключа ${effects.join("; ")}.`,
+    action: `Создайте новый ключ в кабинете ${cabinets.join(" и ")} и скажите разработчику, чтобы его заменили. Старый ключ не удаляйте, пока его не заменили.${over ? "" : " Приложение пока работает как обычно."}`,
+    marks: `проверка сроков ключей, ${reminders.map(({ key }) => key).join(", ")}`,
+  }, at);
+}

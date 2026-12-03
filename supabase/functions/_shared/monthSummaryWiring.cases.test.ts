@@ -48,7 +48,7 @@ describe("month-summary", () => {
 
   it("asks only Cloud.ru's own model, as the approved trial did", () => {
     at(/const SUMMARY_MODEL = APPROVED_MODEL_DEEPSEEK_V4_PRO_CLOUDRU;/);
-    at(/fetch\(`\$\{CLOUDRU_BASE_URL\}\/chat\/completions`/);
+    at(/withConnectRetry\(fetch\)\(`\$\{CLOUDRU_BASE_URL\}\/chat\/completions`/);
     at(/temperature: 0\.3/);
     // The month summary thinks as in the approved trial; the report the person waits for does not.
     at(/\.\.\.\(variant\.thinking \? \{ temperature: 0\.3 \} : buildChatModelParameters\(SUMMARY_MODEL, 0\.3\)\)/);

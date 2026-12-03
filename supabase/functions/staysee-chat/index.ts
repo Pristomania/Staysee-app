@@ -157,6 +157,7 @@ import {
 } from "../_shared/responseBudget.ts";
 import { resolveChatModel } from "../_shared/modelRouter.ts";
 import { APPROVED_MODEL_DEEPSEEK_V4_PRO_CLOUDRU, APPROVED_MODEL_GPT4O, APPROVED_MODEL_SONNET, assertApprovedRuntimeModel, normalizeApprovedModelId } from "../_shared/approvedModels.ts";
+import { withConnectRetry } from "../_shared/connectRetry.ts";
 import { CLOUDRU_API_KEY_ENV, CLOUDRU_BASE_URL, hostForModel, isOwnModelOnOpenRouter } from "../_shared/modelHost.ts";
 import {
   CLOUDRU_ATTEMPT_TIMEOUT_MS,
@@ -560,7 +561,7 @@ async function callModel(
 
     let res: Response;
     try {
-      res = await askAgainWhenBusy(() => fetch(`${config.baseUrl}/chat/completions`, {
+      res = await askAgainWhenBusy(() => withConnectRetry(fetch)(`${config.baseUrl}/chat/completions`, {
         method: "POST",
         // With a reserve behind it Cloud.ru is waited for 30 s, not for ever.
         ...(provider === "cloudru" && reserveModel ? { signal: AbortSignal.timeout(CLOUDRU_ATTEMPT_TIMEOUT_MS) } : {}),

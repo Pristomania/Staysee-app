@@ -17,6 +17,7 @@
  * (the reserve balance) through the private route, and Cloud.ru is left alone for a few minutes: see searchProviders.ts.
  */
 
+import { withConnectRetry } from "./connectRetry.ts";
 import { CLOUDRU_BASE_URL } from "./modelHost.ts";
 import { OPENROUTER_PRIVATE_ROUTE } from "./openRouterPrivateRoute.ts";
 import {
@@ -150,7 +151,7 @@ export async function askRecallGate(
 ): Promise<RecallGateResult> {
   const started = Date.now();
   const today = config.today ?? recallGateToday(started);
-  const fetchImpl = config.fetchImpl ?? globalThis.fetch.bind(globalThis);
+  const fetchImpl = withConnectRetry(config.fetchImpl ?? globalThis.fetch.bind(globalThis));
   const baseUrl = config.baseUrl ?? CLOUDRU_BASE_URL;
   const body = {
     model: RECALL_GATE_MODEL,

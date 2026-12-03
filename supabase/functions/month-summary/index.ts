@@ -10,6 +10,7 @@ import { resolveVerifiedChatUser } from "../_shared/authUser.ts";
 import { buildChatModelParameters } from "../_shared/chatModelParameters.ts";
 import { checkConversationAccess } from "../_shared/conversationAccess.ts";
 import { checkRateLimit, makeServiceClient } from "../_shared/cost.ts";
+import { withConnectRetry } from "../_shared/connectRetry.ts";
 import { CLOUDRU_API_KEY_ENV, CLOUDRU_BASE_URL } from "../_shared/modelHost.ts";
 import { makeMonthSummary, MONTH_LOOK_BACK, type OwnMessage, type SummaryChatMessage, TRIAL_REPORT } from "../_shared/monthSummary.ts";
 import { claimPaidWork, paidWorkStopped } from "../_shared/paidWork.ts";
@@ -156,7 +157,7 @@ Deno.serve(async (req) => {
     const ask = async (messages: SummaryChatMessage[]): Promise<string> => {
       const apiKey = Deno.env.get(CLOUDRU_API_KEY_ENV) ?? "";
       if (!apiKey) throw new Error("no_key");
-      const answer = await fetch(`${CLOUDRU_BASE_URL}/chat/completions`, {
+      const answer = await withConnectRetry(fetch)(`${CLOUDRU_BASE_URL}/chat/completions`, {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({

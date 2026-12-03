@@ -2,6 +2,7 @@
  * The two voice requests to Cloud.ru, both to models of its own placement: recognising a recording (GigaASR, a file) and
  * speaking a text (SaluteSpeech, events over a socket). Errors carry only the status, never what was said.
  */
+import { withConnectRetry } from "../connectRetry.ts";
 import { DICTATION_MODEL, SPEECH_MODEL } from "./pricing.ts";
 import type { TextSocket } from "./webSocket.ts";
 
@@ -31,7 +32,7 @@ export async function transcribeRussian(
   form.append("model", DICTATION_MODEL);
   form.append("language", "ru");
   form.append("file", new Blob([recording as Uint8Array<ArrayBuffer>], { type: "audio/wav" }), "speech.wav");
-  const send = options.fetchImpl ?? ((url, init) => fetch(url, init));
+  const send = withConnectRetry(options.fetchImpl ?? ((url, init) => fetch(url, init)));
   const response = await send(TRANSCRIBE_URL, {
     method: "POST",
     headers: { Authorization: `Bearer ${options.apiKey}` },
