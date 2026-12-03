@@ -199,6 +199,8 @@ export function ProfileScreen() {
         )}
         </div>
 
+      {user && <EmailMarketingPreferences userId={user.id} cardClass={card} />}
+
       {user && (
         <div>
           <AppLockSection
@@ -226,7 +228,6 @@ export function ProfileScreen() {
       </button>
 
       <ThemePicker />
-      {user&&<EmailMarketingPreferences userId={user.id} cardClass={card}/>}
 
       {/* Two different things: the data of the account (free plan only, the account stays) and the room itself. */}
       {planLoaded && tier === 'free' && (
