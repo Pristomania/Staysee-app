@@ -6,6 +6,8 @@ export interface VoiceStatus {
   minutes?: VoiceMinutes | null;
   dictation: { available: boolean; reason: string | null; remainingSeconds: number | null; maxRecordingSeconds: number };
   speech: { available: boolean; reason: string | null };
+  /** The voice of «Слушать»: only the premium plan chooses. Absent from an older server and for an account without the voice. */
+  voice?: { canChoose: boolean; current: string };
 }
 
 export class VoiceError extends Error {
@@ -22,6 +24,8 @@ export interface VoiceClient {
   transcribe(wav: Uint8Array, conversationId: string | null, signal?: AbortSignal): Promise<{ text: string; remainingSeconds: number | null }>;
   /** The sound of a saved answer: 16-bit mono at 24 kHz, as it is made. */
   speak(messageId: string, signal: AbortSignal): Promise<Response>;
+  /** Saves the voice for «Слушать» (premium only); gives back the voice the server kept. */
+  chooseVoice(voice: string): Promise<string>;
 }
 
 export function createVoiceClient(deps: {
@@ -86,6 +90,13 @@ export function createVoiceClient(deps: {
       }
       if (!response.ok || !response.body) throw await refusal(response);
       return response;
+    },
+    async chooseVoice(voice) {
+      const response = await send('set_voice', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voice }) });
+      if (!response.ok) throw await refusal(response);
+      const data = await response.json().catch(() => null) as { voice?: unknown } | null;
+      if (typeof data?.voice !== 'string') throw new VoiceError('voice_failed');
+      return data.voice;
     },
   };
 }

@@ -28,6 +28,9 @@ function setup(options: Partial<VoiceDeps> & { allowanceIs?: VoiceAllowance | nu
   const alerts: number[] = [];
   const spoken: string[] = [];
   const transcribed: number[] = [];
+  const voices: string[] = [];
+  const chosen: string[] = [];
+  const reserve: string[] = [];
   const waiting: Promise<unknown>[] = [];
   const { allowanceIs, ...overrides } = options;
   const deps: VoiceDeps = {
@@ -37,14 +40,17 @@ function setup(options: Partial<VoiceDeps> & { allowanceIs?: VoiceAllowance | nu
     claim: async () => ({ state: "taken", release: async () => {} }),
     stopped: async () => false,
     loadReply: async () => ({ content: "**Первое** предложение. 🌿 Второе.", conversationId: CONVERSATION }),
-    transcribe: async (recording) => { transcribed.push(recording.length); return "Привет."; },
-    speak: async (part, onAudio) => { spoken.push(part); onAudio(new Uint8Array(48000)); },
+    transcribe: async (recording) => { transcribed.push(recording.length); return { text: "Привет.", host: "cloudru" }; },
+    speak: async (part, voice, onAudio) => { spoken.push(part); voices.push(voice.id); onAudio(new Uint8Array(48000), "cloudru"); },
+    voiceChoice: async () => chosen.at(-1) ?? null,
+    saveVoiceChoice: async (_user, voice) => { chosen.push(voice); return true; },
+    reserveUsed: async (kind) => { reserve.push(kind); },
     writeCost: async (cost) => { costs.push(cost); },
     refused: async (status) => { alerts.push(status); },
     keepAlive: (work) => { waiting.push(work); },
     ...overrides,
   };
-  return { deps, costs, alerts, spoken, transcribed, settled: () => Promise.all(waiting) };
+  return { deps, costs, alerts, spoken, transcribed, voices, chosen, reserve, settled: () => Promise.all(waiting) };
 }
 
 function call(action: string, body?: BodyInit, token = "good", headers: Record<string, string> = {}): Request {
@@ -79,6 +85,7 @@ describe("who gets the voice", () => {
     assert.deepEqual(await (await handleVoice(call("status"), deps)).json(), {
       dictation: { available: true, reason: null, remainingSeconds: null, maxRecordingSeconds: 300 },
       speech: { available: true, reason: null },
+      voice: { canChoose: true, current: "confident" },
       minutes: { unlimited: true, limitSeconds: null, planSecondsLeft: null, packSecondsLeft: 0 },
     });
   });
@@ -88,6 +95,7 @@ describe("who gets the voice", () => {
     assert.deepEqual(await (await handleVoice(call("status"), deps)).json(), {
       dictation: { available: true, reason: null, remainingSeconds: 10, maxRecordingSeconds: 10 },
       speech: { available: false, reason: "not_in_plan" },
+      voice: { canChoose: false, current: "confident" },
       minutes: { unlimited: false, limitSeconds: 3600, planSecondsLeft: 10, packSecondsLeft: 0 },
     });
   });
@@ -220,10 +228,10 @@ describe("listening", () => {
     const heard: string[] = [];
     const { deps, costs, settled } = setup({
       loadReply: async () => ({ content: `${sentence} Конец.`, conversationId: CONVERSATION }),
-      speak: async (part, onAudio) => {
+      speak: async (part, _voice, onAudio) => {
         if (part === sentence) throw new CloudruVoiceError("speech refused");
         heard.push(part);
-        onAudio(new Uint8Array(48000));
+        onAudio(new Uint8Array(48000), "cloudru");
       },
     });
     const response = await handleVoice(speak(), deps);
@@ -283,10 +291,10 @@ describe("listening", () => {
     let asked = 0;
     const { deps, costs, settled } = setup({
       loadReply: async () => ({ content: long, conversationId: CONVERSATION }),
-      speak: async (_part, onAudio) => {
+      speak: async (_part, _voice, onAudio) => {
         asked += 1;
         if (asked > 1) throw new Error("broke");
-        onAudio(new Uint8Array(96000));
+        onAudio(new Uint8Array(96000), "cloudru");
       },
     });
     const response = await handleVoice(speak(), deps);
@@ -304,9 +312,9 @@ describe("listening", () => {
     let release: () => void = () => {};
     const { deps, costs, settled } = setup({
       loadReply: async () => ({ content: long, conversationId: CONVERSATION }),
-      speak: async (_part, onAudio) => {
+      speak: async (_part, _voice, onAudio) => {
         asked += 1;
-        onAudio(new Uint8Array(48000));
+        onAudio(new Uint8Array(48000), "cloudru");
         await new Promise<void>((resolve) => { release = resolve; });
       },
     });
@@ -398,5 +406,92 @@ describe("a reading that does not fit into the minutes left", () => {
       assert.equal((await handleVoice(speak(), deps)).status, 200);
       await settled();
     }
+  });
+});
+
+describe("the voice of Stacy (03.12.2026)", () => {
+  const choose = (voice: unknown, token = "good") => call("set_voice", JSON.stringify({ voice }), token);
+
+  it("lets the premium plan choose among the list, keeps the choice, and says so in the status", async () => {
+    const { deps, chosen } = setup();
+    const response = await handleVoice(choose("warm"), deps);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { voice: "warm" });
+    assert.deepEqual(chosen, ["warm"]);
+    assert.deepEqual((await (await handleVoice(call("status"), deps)).json()).voice, { canChoose: true, current: "warm" });
+  });
+
+  it("does not let the other plans choose, and never takes a voice that is not in the list", async () => {
+    for (const allowanceIs of [BASIC, FREE]) {
+      const { deps, chosen } = setup({ allowanceIs });
+      assert.equal((await handleVoice(choose("warm"), deps)).status, 403);
+      assert.deepEqual(chosen, []);
+    }
+    const { deps, chosen } = setup();
+    for (const bad of ["Bab-Energetic", "", "x'; drop", 7, null, undefined]) assert.equal((await handleVoice(choose(bad), deps)).status, 400, String(bad));
+    assert.equal((await handleVoice(call("set_voice", "not json"), deps)).status, 400);
+    assert.deepEqual(chosen, []);
+  });
+
+  it("asks nobody who is not signed in or not switched on, and says «unavailable» when the choice cannot be kept", async () => {
+    const closed = setup({ switchedOn: () => false });
+    assert.equal((await handleVoice(choose("warm"), closed.deps)).status, 403);
+    assert.equal((await handleVoice(choose("warm", "bad"), setup().deps)).status, 401);
+    const broken = setup({ saveVoiceChoice: async () => false });
+    assert.equal((await handleVoice(choose("warm"), broken.deps)).status, 503);
+  });
+
+  it("reads the answer in the voice that was chosen, and in the main one when nothing is chosen or the choice cannot be read", async () => {
+    const chosenVoice = setup();
+    await handleVoice(choose("lively_male"), chosenVoice.deps);
+    await (await handleVoice(speak(), chosenVoice.deps)).arrayBuffer();
+    await chosenVoice.settled();
+    assert.deepEqual([...new Set(chosenVoice.voices)], ["lively_male"]);
+
+    const none = setup();
+    await (await handleVoice(speak(), none.deps)).arrayBuffer();
+    assert.deepEqual([...new Set(none.voices)], ["confident"]);
+
+    const unreadable = setup({ voiceChoice: async () => { throw new Error("db"); } });
+    await (await handleVoice(speak(), unreadable.deps)).arrayBuffer();
+    assert.deepEqual([...new Set(unreadable.voices)], ["confident"]);
+  });
+
+  it("writes the sound that Yandex made at the price of Yandex, a request for every part, and tells the owner", async () => {
+    const { deps, costs, reserve, settled } = setup({
+      speak: async (_part, _voice, onAudio) => { onAudio(new Uint8Array(48000), "yandex"); },
+    });
+    await (await handleVoice(speak(), deps)).arrayBuffer();
+    await settled();
+    assert.equal(costs.length, 1);
+    assert.equal(costs[0].model, "yandex/speechkit-tts");
+    assert.ok(Math.abs(costs[0].costUsd - (2 * 0.1626) / 90) < 1e-12, "two parts, two requests");
+    assert.equal(costs[0].audioSeconds, 2);
+    assert.deepEqual(reserve, ["speech"]);
+  });
+
+  it("writes two rows when one reading was made by both hosts, each at its own price", async () => {
+    let n = 0;
+    const { deps, costs, settled } = setup({
+      speak: async (_part, _voice, onAudio) => { n += 1; onAudio(new Uint8Array(48000), n === 1 ? "cloudru" : "yandex"); },
+    });
+    await (await handleVoice(speak(), deps)).arrayBuffer();
+    await settled();
+    assert.deepEqual(costs.map((c) => c.model).sort(), ["GigaChat/SaluteSpeech", "yandex/speechkit-tts"]);
+  });
+
+  it("writes the dictation that Yandex recognised at its price and tells the owner; Cloud.ru's own is not a reserve", async () => {
+    const reserved = setup({ transcribe: async () => ({ text: "Привет.", host: "yandex" }) });
+    assert.equal((await handleVoice(call("transcribe", wav(30)), reserved.deps)).status, 200);
+    await reserved.settled();
+    assert.equal(reserved.costs[0].model, "yandex/speechkit-stt");
+    assert.equal(reserved.costs[0].audioSeconds, 30);
+    assert.deepEqual(reserved.reserve, ["dictation"]);
+
+    const own = setup();
+    await handleVoice(call("transcribe", wav(30)), own.deps);
+    await own.settled();
+    assert.equal(own.costs[0].model, "GigaChat/GigaASR");
+    assert.deepEqual(own.reserve, []);
   });
 });

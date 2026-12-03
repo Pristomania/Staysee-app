@@ -3,13 +3,24 @@
  *  - the minutes of dictation and listening are shared; the database says what is left (voice_allowance);
  *  - dictation: the basic and premium plans, at most five minutes at a time and never more than what is left;
  *  - «Слушать»: the premium plan, only a saved answer of Stacy that the person may read, taken from the database by its
- *    number (a text sent by the browser is never read aloud);
- *  - every request that reached Cloud.ru and was paid for is written down with its seconds.
+ *    number (a text sent by the browser is never read aloud), in the voice the person chose (premium; the main voice otherwise);
+ *  - when Cloud.ru does not answer, its reserve on Yandex speaks and recognises (03.12.2026); every piece of sound says who made it;
+ *  - every request that was paid for is written down with its seconds, at the price of the one who did the work.
  */
 import type { PaidWork, PaidWorkKind } from "../paidWork.ts";
 import { CloudruVoiceError } from "./cloudruVoice.ts";
-import { DICTATION_MODEL, dictationCostUsd, SPEECH_MODEL, speechCostUsd } from "./pricing.ts";
+import {
+  DICTATION_MODEL,
+  dictationCostUsd,
+  SPEECH_MODEL,
+  speechCostUsd,
+  YANDEX_DICTATION_MODEL,
+  YANDEX_SPEECH_MODEL,
+  yandexDictationCostUsd,
+  yandexSpeechCostUsd,
+} from "./pricing.ts";
 import { halveForSpeech, speechTextOf, splitForSpeech } from "./speechText.ts";
+import { DEFAULT_VOICE_ID, isVoiceId, voiceOption, type VoiceHost, type VoiceOption } from "./voiceCatalog.ts";
 import { wavSeconds } from "./wav.ts";
 
 export const MAX_DICTATION_SECONDS = 300;
@@ -62,8 +73,16 @@ export interface VoiceDeps {
   /** The safety ceiling of an account without limits (migration 120); null when it could not be asked. */
   stopped(userId: string): Promise<boolean | null>;
   loadReply(person: { userId: string; token: string }, messageId: string): Promise<{ content: string; conversationId: string } | "not_found" | "locked" | null>;
-  transcribe(recording: Uint8Array): Promise<string>;
-  speak(part: string, onAudio: (audio: Uint8Array) => void, signal: AbortSignal): Promise<void>;
+  /** The text of a recording and who recognised it: Cloud.ru, or its reserve on Yandex when Cloud.ru did not answer. */
+  transcribe(recording: Uint8Array): Promise<{ text: string; host: VoiceHost }>;
+  /** Speaks one part in the voice; every piece of sound says who made it (the reserve takes a part only before any sound of it came). */
+  speak(part: string, voice: VoiceOption, onAudio: (audio: Uint8Array, host: VoiceHost) => void, signal: AbortSignal): Promise<void>;
+  /** The voice the person chose; null when none or when it could not be read: the main voice then. */
+  voiceChoice(userId: string): Promise<string | null>;
+  /** Keeps the choice; false when it could not be kept. */
+  saveVoiceChoice(userId: string, voice: string): Promise<boolean>;
+  /** The reserve on Yandex answered in place of Cloud.ru: the owner is told (once in half an hour). */
+  reserveUsed(kind: "dictation" | "speech"): Promise<void>;
   writeCost(cost: VoiceCost): Promise<void>;
   /** Cloud.ru refused the key or has no money: the owner is told. */
   refused(status: number): Promise<void>;
@@ -123,20 +142,23 @@ async function transcribe(req: Request, deps: VoiceDeps, userId: string, allowan
   if (seconds > Math.min(MAX_DICTATION_SECONDS, left ?? MAX_DICTATION_SECONDS) + GRACE_SECONDS) return json(413, { error: "too_long" });
 
   const started = Date.now();
-  let text: string;
+  let recognised: { text: string; host: VoiceHost };
   try {
-    text = await deps.transcribe(recording);
+    recognised = await deps.transcribe(recording);
   } catch (error) {
     reportRefusal(deps, error);
     return json(502, { error: "voice_failed" });
   }
   const conversation = req.headers.get("X-Conversation-Id") ?? "";
+  const reserve = recognised.host === "yandex";
   turn.written = deps.writeCost({
-    userId, conversationId: UUID.test(conversation) ? conversation : null, callKind: "voice_dictation", model: DICTATION_MODEL,
-    costUsd: dictationCostUsd(seconds), audioSeconds: seconds, latencyMs: Date.now() - started,
+    userId, conversationId: UUID.test(conversation) ? conversation : null, callKind: "voice_dictation",
+    model: reserve ? YANDEX_DICTATION_MODEL : DICTATION_MODEL,
+    costUsd: reserve ? yandexDictationCostUsd(seconds) : dictationCostUsd(seconds), audioSeconds: seconds, latencyMs: Date.now() - started,
   });
   deps.keepAlive(turn.written);
-  return json(200, { text, remainingSeconds: left === null ? null : Math.max(0, left - Math.ceil(seconds)) });
+  if (reserve) deps.keepAlive(deps.reserveUsed("dictation"));
+  return json(200, { text: recognised.text, remainingSeconds: left === null ? null : Math.max(0, left - Math.ceil(seconds)) });
 }
 
 async function speak(req: Request, deps: VoiceDeps, person: { userId: string; token: string }, allowance: VoiceAllowance, turn: Turn): Promise<Response> {
@@ -158,10 +180,14 @@ async function speak(req: Request, deps: VoiceDeps, person: { userId: string; to
   const left = remaining(allowance);
   if (left !== null && characters / SPEECH_CHARACTERS_PER_SECOND > left + SPEECH_GRACE_SECONDS) return json(403, { error: "minutes_used" });
 
+  const voice = voiceOption(await deps.voiceChoice(person.userId).catch(() => null));
   const started = Date.now();
   const stop = new AbortController();
-  let askedCharacters = 0;
-  let audioBytes = 0;
+  // What every host did: the signs and the parts it began to sound, and the bytes of sound it made.
+  const made: Record<VoiceHost, { characters: number; parts: number; bytes: number }> = {
+    cloudru: { characters: 0, parts: 0, bytes: 0 },
+    yandex: { characters: 0, parts: 0, bytes: 0 },
+  };
   let firstSound: (ok: boolean) => void = () => {};
   const begun = new Promise<boolean>((resolve) => { firstSound = resolve; });
   let output!: ReadableStreamDefaultController<Uint8Array>;
@@ -175,10 +201,13 @@ async function speak(req: Request, deps: VoiceDeps, person: { userId: string; to
     if (stop.signal.aborted) return;
     let heard = false;
     try {
-      await deps.speak(part, (audio) => {
-        if (!heard) askedCharacters += part.length;
+      await deps.speak(part, voice, (audio, host) => {
+        if (!heard) {
+          made[host].characters += part.length;
+          made[host].parts += 1;
+        }
         heard = true;
-        audioBytes += audio.length;
+        made[host].bytes += audio.length;
         if (!stop.signal.aborted) output.enqueue(audio);
         firstSound(true);
       }, stop.signal);
@@ -202,13 +231,18 @@ async function speak(req: Request, deps: VoiceDeps, person: { userId: string; to
         output.error(new Error("voice_failed"));
       }
     } finally {
-      // Paid for: every piece whose sound began to arrive.
-      if (askedCharacters > 0) {
+      // Paid for: every piece whose sound began to arrive, at the price of the host that made it.
+      for (const host of ["cloudru", "yandex"] as const) {
+        const done = made[host];
+        if (done.characters === 0) continue;
         await deps.writeCost({
-          userId: person.userId, conversationId: reply.conversationId, callKind: "voice_speech", model: SPEECH_MODEL,
-          costUsd: speechCostUsd(askedCharacters), audioSeconds: audioBytes / SPEECH_BYTES_PER_SECOND, latencyMs: Date.now() - started,
+          userId: person.userId, conversationId: reply.conversationId, callKind: "voice_speech",
+          model: host === "yandex" ? YANDEX_SPEECH_MODEL : SPEECH_MODEL,
+          costUsd: host === "yandex" ? yandexSpeechCostUsd(done.parts) : speechCostUsd(done.characters),
+          audioSeconds: done.bytes / SPEECH_BYTES_PER_SECOND, latencyMs: Date.now() - started,
         });
       }
+      if (made.yandex.characters > 0) deps.keepAlive(deps.reserveUsed("speech"));
     }
   })();
   turn.written = work;
@@ -226,11 +260,20 @@ async function speak(req: Request, deps: VoiceDeps, person: { userId: string; to
   });
 }
 
+/** The premium plan chooses its voice among the list of voiceCatalog.ts; the choice is checked here, never taken from the browser as it is. */
+async function setVoice(req: Request, deps: VoiceDeps, userId: string, allowance: VoiceAllowance): Promise<Response> {
+  if (allowance.tier !== "premium") return json(403, { error: "not_in_plan" });
+  const body = await req.json().catch(() => null) as { voice?: unknown } | null;
+  const voice = body?.voice;
+  if (!isVoiceId(voice)) return json(400, { error: "invalid_request" });
+  return (await deps.saveVoiceChoice(userId, voice)) ? json(200, { voice }) : json(503, { error: "unavailable" });
+}
+
 export async function handleVoice(req: Request, deps: VoiceDeps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: VOICE_CORS });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   const action = new URL(req.url).searchParams.get("action");
-  if (action !== "status" && action !== "transcribe" && action !== "speak") return json(400, { error: "invalid_request" });
+  if (action !== "status" && action !== "transcribe" && action !== "speak" && action !== "set_voice") return json(400, { error: "invalid_request" });
   const person = await deps.authenticate(req.headers.get("Authorization"));
   if (person === "unavailable") return json(503, { error: "unavailable" });
   if (!person) return json(401, { error: "unauthorized" });
@@ -245,6 +288,7 @@ export async function handleVoice(req: Request, deps: VoiceDeps): Promise<Respon
   }
   const allowance = await deps.allowance(person.userId);
   if (!allowance) return json(503, { error: "unavailable" });
+  if (action === "set_voice") return await setVoice(req, deps, person.userId, allowance);
 
   if (action === "transcribe" || action === "speak") {
     const place = await deps.claim(person.userId, action === "transcribe" ? "dictation" : "speech", allowance.unlimited);
@@ -273,6 +317,11 @@ export async function handleVoice(req: Request, deps: VoiceDeps): Promise<Respon
       maxRecordingSeconds: Math.min(MAX_DICTATION_SECONDS, left ?? MAX_DICTATION_SECONDS),
     },
     speech: { available: premium && allowance.allowed, reason: premium ? allowance.reason : "not_in_plan" },
+    // The voice of Stacy: only the premium plan chooses; the others always have the main one.
+    voice: {
+      canChoose: premium,
+      current: premium ? voiceOption(await deps.voiceChoice(person.userId).catch(() => null)).id : DEFAULT_VOICE_ID,
+    },
     // For the counter in the cabinet and the notice before the end. A plan without voice has no counter.
     minutes: allowance.limit_seconds === 0 ? null : {
       unlimited: allowance.limit_seconds === null,
