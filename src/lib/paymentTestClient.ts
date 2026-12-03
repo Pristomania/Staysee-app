@@ -321,7 +321,7 @@ export function shouldResumePayment(
     return providerFields.every(
       (name) => q.getAll(name).length === 1,
     ) && q.get("IsTest") === "1" && q.get("Shp_mode") === "test" &&
-      q.get("Shp_shop") === "StayseeAI" && !!attempt.invoiceId &&
+      q.get("Shp_shop") === "StaySee_AI" && !!attempt.invoiceId &&
       q.get("InvId") === attempt.invoiceId;
   } catch {
     return false;

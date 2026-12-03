@@ -248,8 +248,12 @@ test("return flags grant nothing; only own saved attempt resumes, never password
   // Robokassa GET return URLs cannot contain our own query parameters.
   // Provider parameters are navigation hints only, never evidence of payment.
   const providerReturn =
-    "?OutSum=1990.00&InvId=1000000000000&Shp_mode=test&Shp_shop=StayseeAI&IsTest=1";
+    "?OutSum=1990.00&InvId=1000000000000&Shp_mode=test&Shp_shop=StaySee_AI&IsTest=1";
   assert.equal(shouldResumePayment(providerReturn, user, false, saved), true);
+  assert.equal(
+    shouldResumePayment(providerReturn.replace('StaySee_AI', 'StayseeAI'), user, false, saved),
+    false,
+  );
   assert.equal(
     shouldResumePayment(providerReturn, "other", false, saved),
     false,
@@ -284,7 +288,7 @@ test("return flags grant nothing; only own saved attempt resumes, never password
   );
   assert.equal(
     shouldResumePayment(
-      providerReturn.replace("StayseeAI", "other"),
+      providerReturn.replace("StaySee_AI", "other"),
       user,
       false,
       saved,
