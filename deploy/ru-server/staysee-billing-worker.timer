@@ -1,0 +1,11 @@
+[Unit]
+Description=StaySee prepared billing schedule (enable only after accepted live payment test)
+
+[Timer]
+OnCalendar=*-*-* *:00,15,30,45:00 UTC
+RandomizedDelaySec=15s
+Persistent=false
+Unit=staysee-billing-worker.service
+
+[Install]
+WantedBy=timers.target

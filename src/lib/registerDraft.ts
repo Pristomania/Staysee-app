@@ -10,6 +10,7 @@ export interface RegisterDraft {
   confirmedAge18: boolean;
   acceptedTerms: boolean;
   acceptedPd: boolean;
+  acceptedMarketing?: boolean;
 }
 
 export const REGISTER_DRAFT_TTL_MS = 15 * 60 * 1000;

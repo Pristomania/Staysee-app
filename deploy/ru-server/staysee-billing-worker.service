@@ -1,0 +1,18 @@
+[Unit]
+Description=StaySee guarded subscription reconciliation and notifications
+After=docker.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/staysee-billing/worker-approved
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 /opt/staysee-billing/billing-worker-run.py --run
+TimeoutStartSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/staysee-billing
+UMask=0077
+# Deliberately no Restart: an uncertain provider outcome must be reconciled, not blindly charged again.

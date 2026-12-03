@@ -1,6 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {useTheme} from '../../context/ThemeContext';
 import {BillingAttemptController,type BillingAttemptState,type BillingOrderApi,type BillingStorage} from '../../lib/billingAttempt';
+import {createBillingPoller} from '../../lib/billingPolling';
+import {billingCheckoutCanResume,transitionBillingCheckout} from '../../lib/billingTransition';
 import type {BillingCart,BillingCheckout,BillingProduct,SubscriptionState} from '../../lib/billingClient';
 import {billingProductAvailable} from '../../lib/billingClient';
 import {paymentStatusCopy} from '../../lib/livePaymentStatus';
@@ -21,7 +23,8 @@ function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheck
  const [state,setState]=useState<BillingAttemptState>({phase:'loading'});
  const [subscription,setSubscription]=useState<SubscriptionState|null>(null),[subState,setSubState]=useState<'loading'|'ready'|'error'>('loading');
  const [revision,setRevision]=useState(0),[cancelBusy,setCancelBusy]=useState(false),[cancelError,setCancelError]=useState(false),[pollExhausted,setPollExhausted]=useState(false);
- const life=useRef(new AbortController()),cancelPending=useRef(false),refreshed=useRef<string|null>(null),pollCount=useRef(0);
+ const [transitionError,setTransitionError]=useState(false),[transitionBusy,setTransitionBusy]=useState(false);
+ const life=useRef(new AbortController()),cancelPending=useRef(false),refreshed=useRef<string|null>(null),pollBudget=useRef({used:0}),pollOrder=useRef<string|null>(null),transitionPending=useRef(false);
  const region=useRef<HTMLDivElement>(null);
  useEffect(()=>{const abort=new AbortController();life.current=abort;return()=>abort.abort();},[]);
  useEffect(()=>{const model=new BillingAttemptController(userId,api,storage,()=>crypto.randomUUID(),enabled);setController(model);setState(model.state);const off=model.subscribe(setState);void model.init();return()=>{off();model.dispose();};},[userId,api,storage,enabled]);
@@ -34,21 +37,28 @@ function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheck
  // Sequential, visibility-aware and bounded. Manual checking remains available after the budget.
  useEffect(()=>{
   if(!controller||!state.attempt?.orderId||state.result?.order.status==='applied'||state.result?.order.status==='paid_unfulfilled')return;
-  let stopped=false,timer:ReturnType<typeof setTimeout>|undefined;
-  const tick=async()=>{if(stopped||document.visibilityState!=='visible')return;if(pollCount.current>=20){setPollExhausted(true);return;}pollCount.current++;await controller.check();if(!stopped)timer=setTimeout(()=>void tick(),2500);};
-  const visible=()=>{clearTimeout(timer);if(document.visibilityState==='visible')timer=setTimeout(()=>void tick(),2500);};
-  visible();document.addEventListener('visibilitychange',visible);return()=>{stopped=true;clearTimeout(timer);document.removeEventListener('visibilitychange',visible);};
+  if(pollOrder.current!==state.attempt.orderId){pollOrder.current=state.attempt.orderId;pollBudget.current.used=0;setPollExhausted(false);}
+  const poller=createBillingPoller({check:()=>controller.check(),isVisible:()=>document.visibilityState==='visible',budget:pollBudget.current,onExhausted:()=>setPollExhausted(true),schedule:(fn,delay)=>setTimeout(fn,delay),cancel:timer=>clearTimeout(timer as ReturnType<typeof setTimeout>)});
+  const visible=()=>poller.visibilityChanged();poller.start();document.addEventListener('visibilitychange',visible);
+  return()=>{poller.dispose();document.removeEventListener('visibilitychange',visible);};
  },[controller,state.attempt?.orderId,state.result?.order.status]);
  const cancel=async(id:string)=>{
   if(cancelPending.current)return false;cancelPending.current=true;setCancelBusy(true);setCancelError(false);
   try{const ok=await api.cancel(id,life.current.signal);if(life.current.signal.aborted)return false;if(ok!==true)throw Error();setSubscription(s=>s?{...s,autoRenew:false,nextChargeAt:null,pendingSubscriptions:s.pendingSubscriptions.map(p=>({...p,autoRenew:false}))}:s);setRevision(v=>v+1);return true;}
   catch{if(!life.current.signal.aborted)setCancelError(true);return false;}finally{cancelPending.current=false;if(!life.current.signal.aborted)setCancelBusy(false);}
  };
- const pay=async(cart:BillingCart)=>{const checkout=await controller?.start(cart);if(!checkout)throw Error('not_confirmed');await onCheckout(cart,checkout,life.current.signal);};
- const retry=async()=>{const checkout=await controller?.retry();if(checkout&&controller?.state.attempt)await onCheckout(controller.state.attempt.cart,checkout,life.current.signal);};
+ const handOff=async(cart:BillingCart,checkout:BillingCheckout)=>{
+  if(transitionPending.current||life.current.signal.aborted)return 'cancelled';
+  transitionPending.current=true;setTransitionBusy(true);setTransitionError(false);
+  try{const result=await transitionBillingCheckout(cart,checkout,life.current.signal,onCheckout);if(!life.current.signal.aborted)setTransitionError(result==='failed');return result;}
+  finally{transitionPending.current=false;if(!life.current.signal.aborted)setTransitionBusy(false);}
+ };
+ const pay=async(cart:BillingCart)=>{const checkout=await controller?.start(cart);if(!checkout)throw Error('not_confirmed');if(await handOff(cart,checkout)==='failed')throw Error('checkout_transition_failed');};
+ const retry=async()=>{try{const checkout=await controller?.retry();if(checkout&&controller?.state.attempt)await handOff(controller.state.attempt.cart,checkout);}catch{if(!life.current.signal.aborted)setTransitionError(true);}};
  const button=`min-h-11 rounded-xl border px-4 py-3 text-sm ${theme.btnBg} ${theme.btnText} ${theme.btnBorder}`;
  const result=state.result?paymentStatusCopy(state.result):null;
  const eligible=productId!==null&&billingProductAvailable(productId,currentTier);
+ const canResume=billingCheckoutCanResume(enabled,state);
  return <div ref={region} tabIndex={-1} className={`space-y-5 outline-none ${theme.textPrimary}`}>
   {!state.attempt&&state.phase==='ready'&&state.error&&<p role="alert" className="text-sm">Заказ не создан: условия или доступность покупки изменились. Вернитесь к тарифам и примите актуальные условия заново.</p>}
   {state.phase==='loading'&&<p role="status">Загружаем состояние оплаты…</p>}
@@ -59,10 +69,11 @@ function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheck
    {!!result?.benefits.length&&<ul className="list-disc space-y-2 pl-5 text-sm">{result.benefits.map(text=><li key={text}>{text}</li>)}</ul>}
    {state.attempt?.orderId&&<p className="break-all text-xs">Номер заказа: {state.attempt.orderId}</p>}
    {state.error&&<p role="alert" className="text-sm">{state.error==='storage'?'Не удалось безопасно сохранить или прочитать заказ. Не оплачивайте повторно; обратитесь в поддержку.':'Не удалось подтвердить состояние. Если деньги списаны, повторно платить не нужно.'}</p>}
+   {transitionError&&canResume&&<p role="alert" className="text-sm">Не удалось открыть страницу оплаты. Заказ сохранён. Можно повторить переход к тому же заказу; новый заказ не создаётся.</p>}
    {pollExhausted&&<p className="text-sm">Автоматическая проверка приостановлена. Можно проверить ещё раз вручную.</p>}
    <div className="flex flex-wrap gap-3">
-    {state.attempt?.orderId&&<button className={button} disabled={state.phase==='creating'} onClick={()=>{pollCount.current=0;setPollExhausted(false);void controller?.check();}}>Проверить оплату</button>}
-    {enabled&&state.attempt&&(!state.attempt.orderId||state.result?.order.status==='pending'&&state.phase==='pending')&&state.error!=='storage'&&<button className={button} disabled={state.phase==='creating'} onClick={()=>void retry().catch(()=>{})}>Продолжить прежнюю оплату</button>}
+    {state.attempt?.orderId&&<button className={button} disabled={state.phase==='creating'||transitionBusy} onClick={()=>{void controller?.check();}}>Проверить оплату</button>}
+    {canResume&&<button className={button} disabled={state.phase==='creating'||transitionBusy} onClick={()=>void retry()}>Продолжить прежнюю оплату</button>}
     {state.result?.order.status==='applied'&&<button className={button} onClick={()=>{controller?.finish();onClose();}}>Вернуться к тарифам</button>}
     <button className={button} onClick={onConversations}>К беседам</button>
    </div>
