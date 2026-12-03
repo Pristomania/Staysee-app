@@ -25,6 +25,7 @@ import { DynamicsReadyIndicator } from '../DynamicsReadyBell';
 import { useDynamicsReady } from '../../hooks/useDynamicsReady';
 import { EmergencyHelpButton } from '../EmergencyHelpButton';
 import { MobileChatActions } from '../chat/MobileChatActions';
+import { InterfaceSizePicker } from '../InterfaceSizePicker';
 import type { Message } from '../../types';
 import { dedupeMessages, mergeFetchedWithPending } from '../../lib/messages';
 import {
@@ -1506,6 +1507,7 @@ ${built.message}` : built.message));
             }}
             memorySaved={captureNudge?.kind === 'memory_saved'} notesNudge={captureNudge?.kind === 'notes'} voice={voiceMenu} />
           <div className="ml-auto hidden sm:flex shrink-0 items-center gap-1 sm:gap-3">
+          <InterfaceSizePicker compact />
           <button
             type="button"
             onClick={() => (searchOpen ? closeSearch() : openSearch())}
