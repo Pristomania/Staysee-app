@@ -7,21 +7,19 @@ import { VoiceError } from '../../lib/voice/voiceClient';
 import { VOICE_CHOICE_COPY, voiceChoiceFailureText, voiceSampleUrl, type VoiceChoiceView } from '../../lib/voice/voiceChoiceView';
 import { LockedFeaturePanel } from '../LockedPanels';
 
-type Note = { kind: 'saving' | 'saved' | 'failed'; text: string } | null;
+type Note = { kind: 'saving' | 'failed'; text: string } | null;
 
 /**
  * The voice of «Слушать» in ONE conversation (owner, 03.12.2026), opened from the menu of the conversation and from «Выбрать» at the first
  * «Слушать». The premium plan sees the list with a short sample of each voice and chooses by a touch (kept at once); the other plans see the
  * offer with the button «Повысить». The voices have no names: there is one name, «Стейси».
  */
-export function VoiceChoiceSheet({ view, onChoose, onClose, onDone }: {
+export function VoiceChoiceSheet({ view, onChoose, onClose }: {
   view: Exclude<VoiceChoiceView, { kind: 'hidden' }>;
   /** Keeps the voice for this conversation; gives back the voice the server kept, throws a VoiceError when it could not. */
   onChoose(id: string): Promise<string>;
-  /** The list is put away without «Готово» (the cross, Escape, a touch outside). */
+  /** The list is put away (the cross, Escape, a touch outside): there is no button to confirm, a voice is kept at the touch. */
   onClose(): void;
-  /** «Готово»: the chat goes on with what the person came for (reading the answer they pressed «Слушать» on). */
-  onDone(): void;
 }) {
   const { theme } = useTheme();
   const [selected, setSelected] = useState<string | null>(view.kind === 'choose' ? view.current : null);
@@ -45,7 +43,7 @@ export function VoiceChoiceSheet({ view, onChoose, onClose, onDone }: {
   }
 
   // What is ticked is what is used: whatever way the list is put away, a voice that was only shown as the main one is kept as it is, so that
-  // the question at «Слушать» does not come back (the owner pressed «Готово» without touching a voice and was asked again, 03.12.2026).
+  // the question at «Слушать» does not come back (the owner closed the list without touching a voice and was asked again, 03.12.2026).
   const keepTicked = () => {
     if (view.kind === 'choose' && !keptRef.current && selectedRef.current) {
       setKept(true);
@@ -91,7 +89,7 @@ export function VoiceChoiceSheet({ view, onChoose, onClose, onDone }: {
       if (request !== requestRef.current) return;
       setSelected(keptVoice);
       setKept(true);
-      setNote({ kind: 'saved', text: VOICE_CHOICE_COPY.saved });
+      setNote(null);
     } catch (error) {
       if (request !== requestRef.current) return;
       setSelected(before);
@@ -102,7 +100,8 @@ export function VoiceChoiceSheet({ view, onChoose, onClose, onDone }: {
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center"
-      onPointerDown={(event) => { if (event.target === event.currentTarget) closeRef.current(); }}
+      // A click, not a touch-down: the click that follows a touch must not fall through onto the chat under the list.
+      onClick={(event) => { if (event.target === event.currentTarget) closeRef.current(); }}
     >
       <div
         ref={panelRef}
@@ -152,7 +151,15 @@ export function VoiceChoiceSheet({ view, onChoose, onClose, onDone }: {
                         {active && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className={`${theme.textPrimary} block text-sm font-light`}>{voice.label}</span>
+                        <span className="flex items-baseline gap-2">
+                          <span className={`${theme.textPrimary} text-sm font-light`}>{voice.label}</span>
+                          {/* The word that tells the touch took: «Выбран» (or «Сохраняю…» for a moment). */}
+                          {active && (
+                            <span role="status" className="text-xs font-light text-[#c9a96e]">
+                              {note?.kind === 'saving' ? VOICE_CHOICE_COPY.saving : VOICE_CHOICE_COPY.chosen}
+                            </span>
+                          )}
+                        </span>
                         <span className={`${theme.textSecondary} mt-0.5 block text-xs font-light leading-relaxed`}>{voice.description}</span>
                       </span>
                     </button>
@@ -170,16 +177,9 @@ export function VoiceChoiceSheet({ view, onChoose, onClose, onDone }: {
                 );
               })}
             </div>
-            <p role="status" aria-live="polite" className={`mt-2 min-h-[1rem] pl-1 text-xs font-light ${note?.kind === 'failed' ? 'text-red-400' : theme.textMuted}`}>
-              {note?.text ?? ''}
-            </p>
-            <button
-              type="button"
-              onClick={() => { keepTicked(); onDone(); }}
-              className={`mt-2 w-full rounded-lg border px-4 py-2 text-sm font-light transition-all duration-200 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`}
-            >
-              {VOICE_CHOICE_COPY.close}
-            </button>
+            {note?.kind === 'failed' && (
+              <p role="alert" className="mt-2 pl-1 text-xs font-light text-red-400">{note.text}</p>
+            )}
           </>
         )}
       </div>

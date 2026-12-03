@@ -60,20 +60,20 @@ describe('the choice of the voice', () => {
     assert.match(sheet, /<LockedFeaturePanel hint=\{VOICE_CHOICE_COPY\.lockedHint\} \/>/);
   });
 
-  it('shows the voices as squares with a tick on the chosen one, and keeps what is ticked however the list is put away', () => {
+  it('shows the voices as squares with a tick and the word «Выбран» on the chosen one, with no «Готово»: a touch keeps the voice', () => {
     const sheet = read('src/components/chat/VoiceChoiceSheet.tsx');
     assert.match(sheet, /\{active && <Check /);
     assert.match(sheet, /role="radio"/);
+    assert.match(sheet, /VOICE_CHOICE_COPY\.chosen/);
+    assert.match(read('src/lib/voice/voiceChoiceView.ts'), /chosen: 'Выбран',/);
+    assert.doesNotMatch(sheet, /onDone|Готово/, 'the owner: why the button, a touch is enough (03.12.2026)');
     assert.match(sheet, /if \(view\.kind !== 'choose' \|\| \(id === selected && kept\)\) return;/, 'a voice shown ticked but not kept is kept at a touch');
-    assert.match(sheet, /closeRef\.current = \(\) => \{ keepTicked\(\); onClose\(\); \};/, 'the cross, Escape and the touch outside keep it');
-    assert.match(sheet, /onClick=\{\(\) => \{ keepTicked\(\); onDone\(\); \}\}/, '«Готово» keeps it and goes on');
+    assert.match(sheet, /closeRef\.current = \(\) => \{ keepTicked\(\); onClose\(\); \};/, 'the cross, Escape and the touch outside keep what is ticked');
   });
 
-  it('reads the answer the person pressed «Слушать» on when they close the list with «Готово»', () => {
+  it('does not read anything by itself when the list is closed', () => {
     const chat = read('src/components/screens/ChatScreen.tsx');
-    assert.match(chat, /pendingListenRef\.current = firstListenFor;/);
-    assert.match(chat, /if \(messageId\) cloudVoice\.toggleListen\(messageId\);/);
-    assert.match(chat, /onDone=\{finishVoiceSheet\}/);
+    assert.doesNotMatch(chat, /pendingListenRef|finishVoiceSheet/);
   });
 
   it('tells the money of the voice from its minutes: the support button and the words, in the chat and under the answer', () => {
