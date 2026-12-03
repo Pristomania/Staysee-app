@@ -16,6 +16,10 @@ interface Allowance {
   reason: string | null;
   limit_seconds: number | null;
   used_seconds: number;
+  pack_seconds_left?: number;
+  /** Migration 158: what the voice cost this period and the most it may cost (null for an account without limits). */
+  voice_spent_usd?: number;
+  voice_cap_usd?: number | null;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -64,7 +68,10 @@ describe("voice allowance on the real database", () => {
 
   it("gives each paid plan the minutes of the tariff constructor (migration 150)", async () => {
     await plan("basic");
-    assert.deepEqual(await allowance(), { tier: "basic", unlimited: false, allowed: true, reason: null, limit_seconds: BASIC, used_seconds: 0, pack_seconds_left: 0 });
+    const { voice_spent_usd: spent, voice_cap_usd: cap, ...basic } = await allowance();
+    assert.deepEqual(basic, { tier: "basic", unlimited: false, allowed: true, reason: null, limit_seconds: BASIC, used_seconds: 0, pack_seconds_left: 0 });
+    assert.equal(spent, 0);
+    assert.ok(Math.abs(Number(cap) - BASIC * (0.01 / 90) * 1.1) < 1e-9, "the cap of the money of the voice (migration 158)");
     await plan("premium");
     assert.equal((await allowance()).limit_seconds, PLANS.premium.voiceMinutes * 60);
   });
@@ -113,7 +120,10 @@ describe("voice allowance on the real database", () => {
   it("does not limit an unlimited account, and still counts", async () => {
     await plan("premium", { unlimited_usage: true });
     await spend(9000, { cost: 1000 });
-    assert.deepEqual(await allowance(), { tier: "premium", unlimited: true, allowed: true, reason: null, limit_seconds: null, used_seconds: 9000, pack_seconds_left: 0 });
+    const { voice_spent_usd: spent, voice_cap_usd: cap, ...premium } = await allowance();
+    assert.deepEqual(premium, { tier: "premium", unlimited: true, allowed: true, reason: null, limit_seconds: null, used_seconds: 9000, pack_seconds_left: 0 });
+    assert.equal(Number(spent), 1000, "it still counts");
+    assert.equal(cap, null, "and has no cap");
   });
 
   it("cannot be asked with the public key", { skip: !process.env.SUPABASE_ANON_KEY }, async () => {
