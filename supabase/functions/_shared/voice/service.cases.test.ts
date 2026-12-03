@@ -19,6 +19,7 @@ function wav(seconds: number): Uint8Array {
 
 const MESSAGE = "11111111-1111-4111-8111-111111111111";
 const CONVERSATION = "22222222-2222-4222-8222-222222222222";
+const OTHER_CONVERSATION = "33333333-3333-4333-8333-333333333333";
 const PREMIUM: VoiceAllowance = { tier: "premium", unlimited: true, allowed: true, reason: null, limit_seconds: null, used_seconds: 10 };
 const BASIC: VoiceAllowance = { tier: "basic", unlimited: false, allowed: true, reason: null, limit_seconds: 3600, used_seconds: 3590 };
 const FREE: VoiceAllowance = { tier: "free", unlimited: false, allowed: false, reason: "no_voice_in_plan", limit_seconds: 0, used_seconds: 0 };
@@ -29,7 +30,8 @@ function setup(options: Partial<VoiceDeps> & { allowanceIs?: VoiceAllowance | nu
   const spoken: string[] = [];
   const transcribed: number[] = [];
   const voices: string[] = [];
-  const chosen: string[] = [];
+  /** conversation → the voice kept for it */
+  const chosen = new Map<string, string>();
   const reserve: string[] = [];
   const waiting: Promise<unknown>[] = [];
   const { allowanceIs, ...overrides } = options;
@@ -42,8 +44,8 @@ function setup(options: Partial<VoiceDeps> & { allowanceIs?: VoiceAllowance | nu
     loadReply: async () => ({ content: "**Первое** предложение. 🌿 Второе.", conversationId: CONVERSATION }),
     transcribe: async (recording) => { transcribed.push(recording.length); return { text: "Привет.", host: "cloudru" }; },
     speak: async (part, voice, onAudio) => { spoken.push(part); voices.push(voice.id); onAudio(new Uint8Array(48000), "cloudru"); },
-    voiceChoice: async () => chosen.at(-1) ?? null,
-    saveVoiceChoice: async (_user, voice) => { chosen.push(voice); return true; },
+    voiceChoice: async (_user, conversation) => chosen.get(conversation) ?? null,
+    saveVoiceChoice: async (_user, conversation, voice) => { chosen.set(conversation, voice); return "saved"; },
     reserveUsed: async (kind) => { reserve.push(kind); },
     writeCost: async (cost) => { costs.push(cost); },
     refused: async (status) => { alerts.push(status); },
@@ -85,7 +87,7 @@ describe("who gets the voice", () => {
     assert.deepEqual(await (await handleVoice(call("status"), deps)).json(), {
       dictation: { available: true, reason: null, remainingSeconds: null, maxRecordingSeconds: 300 },
       speech: { available: true, reason: null },
-      voice: { canChoose: true, current: "confident" },
+      voice: { canChoose: true, current: "confident", chosen: false },
       minutes: { unlimited: true, limitSeconds: null, planSecondsLeft: null, packSecondsLeft: 0 },
     });
   });
@@ -95,7 +97,7 @@ describe("who gets the voice", () => {
     assert.deepEqual(await (await handleVoice(call("status"), deps)).json(), {
       dictation: { available: true, reason: null, remainingSeconds: 10, maxRecordingSeconds: 10 },
       speech: { available: false, reason: "not_in_plan" },
-      voice: { canChoose: false, current: "confident" },
+      voice: { canChoose: false, current: "confident", chosen: false },
       minutes: { unlimited: false, limitSeconds: 3600, planSecondsLeft: 10, packSecondsLeft: 0 },
     });
   });
@@ -409,44 +411,82 @@ describe("a reading that does not fit into the minutes left", () => {
   });
 });
 
-describe("the voice of Stacy (03.12.2026)", () => {
-  const choose = (voice: unknown, token = "good") => call("set_voice", JSON.stringify({ voice }), token);
+describe("the voice of Stacy, one for each conversation (03.12.2026)", () => {
+  const choose = (voice: unknown, token = "good", conversationId: unknown = CONVERSATION) => call("set_voice", JSON.stringify({ voice, conversationId }), token);
+  const statusOf = async (deps: VoiceDeps, conversation: string = CONVERSATION) => (await (await handleVoice(call(`status&conversation=${conversation}`), deps)).json()).voice;
 
-  it("lets the premium plan choose among the list, keeps the choice, and says so in the status", async () => {
+  it("lets the premium plan choose among the list for a conversation, keeps it, and says so in the status of that conversation", async () => {
     const { deps, chosen } = setup();
+    assert.deepEqual(await statusOf(deps), { canChoose: true, current: "confident", chosen: false }, "nothing is chosen yet: the app asks at the first «Слушать»");
     const response = await handleVoice(choose("warm"), deps);
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { voice: "warm" });
-    assert.deepEqual(chosen, ["warm"]);
-    assert.deepEqual((await (await handleVoice(call("status"), deps)).json()).voice, { canChoose: true, current: "warm" });
+    assert.deepEqual(await response.json(), { voice: "warm", conversationId: CONVERSATION });
+    assert.deepEqual([...chosen], [[CONVERSATION, "warm"]]);
+    assert.deepEqual(await statusOf(deps), { canChoose: true, current: "warm", chosen: true });
   });
 
-  it("does not let the other plans choose, and never takes a voice that is not in the list", async () => {
+  it("keeps a voice for each conversation apart: the choice of one does not touch another", async () => {
+    const { deps } = setup();
+    await handleVoice(choose("warm"), deps);
+    await handleVoice(choose("lively_male", "good", OTHER_CONVERSATION), deps);
+    assert.deepEqual(await statusOf(deps), { canChoose: true, current: "warm", chosen: true });
+    assert.deepEqual(await statusOf(deps, OTHER_CONVERSATION), { canChoose: true, current: "lively_male", chosen: true });
+    const third = "44444444-4444-4444-8444-444444444444";
+    assert.deepEqual(await statusOf(deps, third), { canChoose: true, current: "confident", chosen: false });
+    assert.deepEqual((await (await handleVoice(call("status"), deps)).json()).voice, { canChoose: true, current: "confident", chosen: false }, "no conversation asked: nothing is chosen");
+    assert.deepEqual((await (await handleVoice(call("status&conversation=not-an-id"), deps)).json()).voice, { canChoose: true, current: "confident", chosen: false });
+  });
+
+  it("can change the voice of a conversation again (the three dots)", async () => {
+    const { deps } = setup();
+    await handleVoice(choose("warm"), deps);
+    await handleVoice(choose("young"), deps);
+    assert.deepEqual(await statusOf(deps), { canChoose: true, current: "young", chosen: true });
+  });
+
+  it("does not let the other plans choose, never shows them a kept voice, and never takes a voice that is not in the list", async () => {
     for (const allowanceIs of [BASIC, FREE]) {
-      const { deps, chosen } = setup({ allowanceIs });
+      const { deps, chosen } = setup({ allowanceIs, voiceChoice: async () => "warm" });
       assert.equal((await handleVoice(choose("warm"), deps)).status, 403);
-      assert.deepEqual(chosen, []);
+      assert.deepEqual([...chosen], []);
+      assert.deepEqual(await statusOf(deps), { canChoose: false, current: "confident", chosen: false }, "a voice kept before going down is not used");
     }
     const { deps, chosen } = setup();
     for (const bad of ["Bab-Energetic", "", "x'; drop", 7, null, undefined]) assert.equal((await handleVoice(choose(bad), deps)).status, 400, String(bad));
+    for (const bad of [null, "", "not-an-id", 7, "22222222-2222-4222-8222-22222222222"]) assert.equal((await handleVoice(choose("warm", "good", bad), deps)).status, 400, String(bad));
+    assert.equal((await handleVoice(call("set_voice", JSON.stringify({ voice: "warm" })), deps)).status, 400, "no conversation at all");
     assert.equal((await handleVoice(call("set_voice", "not json"), deps)).status, 400);
-    assert.deepEqual(chosen, []);
+    assert.deepEqual([...chosen], []);
+  });
+
+  it("does not give a voice to a conversation that is not the person's own", async () => {
+    const { deps, chosen } = setup({ saveVoiceChoice: async () => "not_found" });
+    const response = await handleVoice(choose("warm"), deps);
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "not_found" });
+    assert.deepEqual([...chosen], []);
   });
 
   it("asks nobody who is not signed in or not switched on, and says «unavailable» when the choice cannot be kept", async () => {
     const closed = setup({ switchedOn: () => false });
     assert.equal((await handleVoice(choose("warm"), closed.deps)).status, 403);
     assert.equal((await handleVoice(choose("warm", "bad"), setup().deps)).status, 401);
-    const broken = setup({ saveVoiceChoice: async () => false });
+    const broken = setup({ saveVoiceChoice: async () => "failed" });
     assert.equal((await handleVoice(choose("warm"), broken.deps)).status, 503);
   });
 
-  it("reads the answer in the voice that was chosen, and in the main one when nothing is chosen or the choice cannot be read", async () => {
+  it("reads the answer in the voice of ITS conversation, and in the main one when nothing is chosen or the choice cannot be read", async () => {
     const chosenVoice = setup();
     await handleVoice(choose("lively_male"), chosenVoice.deps);
     await (await handleVoice(speak(), chosenVoice.deps)).arrayBuffer();
     await chosenVoice.settled();
     assert.deepEqual([...new Set(chosenVoice.voices)], ["lively_male"]);
+
+    const apart = setup({ loadReply: async () => ({ content: "Ответ из другой беседы.", conversationId: OTHER_CONVERSATION }) });
+    await handleVoice(choose("lively_male"), apart.deps);
+    await (await handleVoice(speak(), apart.deps)).arrayBuffer();
+    await apart.settled();
+    assert.deepEqual([...new Set(apart.voices)], ["confident"], "the voice chosen in another conversation is not used here");
 
     const none = setup();
     await (await handleVoice(speak(), none.deps)).arrayBuffer();

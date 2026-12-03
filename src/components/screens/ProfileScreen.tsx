@@ -21,7 +21,6 @@ import { ThemePicker } from '../ThemePicker';
 import { usePlan } from '../../context/PlanContext';
 import { counterLine, renewalLine } from '../../lib/messageCounter';
 import { VoiceMinutesLine } from '../VoiceMinutesLine';
-import { VoiceChoicePanel } from '../VoiceChoicePanel';
 import { BillingCheckNotice } from '../payments/BillingCheckNotice';
 import { ROOM_COPY } from '../../lib/roomCopy';
 import { DeleteAccountDataSection } from '../DeleteAccountDataSection';
@@ -127,7 +126,6 @@ export function ProfileScreen() {
           <VoiceMinutesLine userId={user?.id ?? null} className={`${theme.textMuted} mt-1.5 pl-7 text-xs font-light opacity-85`} />
         </div>
       )}
-      <VoiceChoicePanel userId={user?.id ?? null} />
 
       <section className="mb-6 space-y-1.5" aria-label="Разделы и настройки">
           <CabinetRow

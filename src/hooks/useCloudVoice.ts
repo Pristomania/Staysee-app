@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createSpeechPlayer, type PlayerAudioContext } from '../lib/voice/speechPlayer';
-import type { VoiceStatus } from '../lib/voice/voiceClient';
+import { VoiceError, type VoiceStatus } from '../lib/voice/voiceClient';
+import { voiceChoiceView, voiceNeedsChoice } from '../lib/voice/voiceChoiceView';
 import { afterDictation } from '../lib/voice/voiceMinutes';
 import { browserVoiceClient } from '../lib/voice/voiceClientDeps';
 
@@ -11,6 +12,11 @@ import { browserVoiceClient } from '../lib/voice/voiceClientDeps';
 export function useCloudVoice(userId: string | null, conversationId: string | null) {
   const client = useMemo(() => browserVoiceClient(), []);
   const [status, setStatus] = useState<VoiceStatus | null>(null);
+  /** The conversation the status was asked for: the voice is the conversation's own, so it is not shown under another one. */
+  const [statusFor, setStatusFor] = useState<string | null>(null);
+  const statusForRef = useRef<string | null>(null);
+  statusForRef.current = statusFor;
+  const askedRef = useRef(0);
   /** The server could not recognise a recording: the device takes over until the app is opened again. */
   const failedRef = useRef(false);
   const statusRef = useRef<VoiceStatus | null>(null);
@@ -20,10 +26,19 @@ export function useCloudVoice(userId: string | null, conversationId: string | nu
 
   const refresh = useCallback(() => {
     if (!userId) {
+      askedRef.current += 1;
       setStatus(null);
+      setStatusFor(null);
       return;
     }
-    void client.status().then(setStatus);
+    const conversation = conversationRef.current;
+    const asked = ++askedRef.current;
+    void client.status(conversation).then((next) => {
+      // An answer to an older question (another conversation, or an earlier try) is not shown.
+      if (asked !== askedRef.current) return;
+      setStatus(next);
+      setStatusFor(conversation);
+    });
   }, [client, userId]);
   // Asked again with each conversation: the minutes may have run out meanwhile.
   useEffect(() => refresh(), [refresh, conversationId]);
@@ -78,8 +93,25 @@ export function useCloudVoice(userId: string | null, conversationId: string | nu
     return () => clearTimeout(timer);
   }, [listening, refresh]);
 
+  const voice = useMemo(() => voiceChoiceView(statusFor === conversationId ? status : null), [status, statusFor, conversationId]);
+  /** Keeps the voice of the conversation on the server and in what is shown; throws a VoiceError when it could not. */
+  const chooseVoice = useCallback(async (id: string): Promise<string> => {
+    const conversation = conversationRef.current;
+    if (!conversation) throw new VoiceError('invalid_request');
+    const kept = await client.chooseVoice(conversation, id);
+    setStatus((before) => (before && statusForRef.current === conversation
+      ? { ...before, voice: { canChoose: true, current: kept, chosen: true } }
+      : before));
+    return kept;
+  }, [client]);
+
   return {
     dictation,
+    /** The voice of this conversation: hidden (no voice for this account), locked (offer to go up) or open to choose (premium). */
+    voice,
+    /** The first «Слушать» of this conversation: the person is asked which voice to read in. */
+    voiceNeedsChoice: voiceNeedsChoice(voice),
+    chooseVoice,
     /** Whether the next recording goes to the server. */
     dictationOnServer: !failedRef.current && status?.dictation.available === true,
     remainingSeconds: status?.dictation.remainingSeconds ?? null,

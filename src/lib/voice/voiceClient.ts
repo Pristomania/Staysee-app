@@ -6,8 +6,11 @@ export interface VoiceStatus {
   minutes?: VoiceMinutes | null;
   dictation: { available: boolean; reason: string | null; remainingSeconds: number | null; maxRecordingSeconds: number };
   speech: { available: boolean; reason: string | null };
-  /** The voice of «Слушать»: only the premium plan chooses. Absent from an older server and for an account without the voice. */
-  voice?: { canChoose: boolean; current: string };
+  /**
+   * The voice of «Слушать» in the conversation asked about: only the premium plan chooses, for each conversation. `chosen` is false until the
+   * person decided (or put it off) in that conversation. Absent from an older server and for an account without the voice.
+   */
+  voice?: { canChoose: boolean; current: string; chosen: boolean };
 }
 
 export class VoiceError extends Error {
@@ -19,13 +22,13 @@ export class VoiceError extends Error {
 }
 
 export interface VoiceClient {
-  /** null when the state cannot be had: the app then behaves as without the server voice. */
-  status(): Promise<VoiceStatus | null>;
+  /** null when the state cannot be had: the app then behaves as without the server voice. The voice is the one of the conversation asked about. */
+  status(conversationId?: string | null): Promise<VoiceStatus | null>;
   transcribe(wav: Uint8Array, conversationId: string | null, signal?: AbortSignal): Promise<{ text: string; remainingSeconds: number | null }>;
   /** The sound of a saved answer: 16-bit mono at 24 kHz, as it is made. */
   speak(messageId: string, signal: AbortSignal): Promise<Response>;
-  /** Saves the voice for «Слушать» (premium only); gives back the voice the server kept. */
-  chooseVoice(voice: string): Promise<string>;
+  /** Saves the voice for «Слушать» in ONE conversation (premium only); gives back the voice the server kept. */
+  chooseVoice(conversationId: string, voice: string): Promise<string>;
 }
 
 export function createVoiceClient(deps: {
@@ -34,10 +37,11 @@ export function createVoiceClient(deps: {
   getToken(): Promise<string | null>;
   fetch: typeof fetch;
 }): VoiceClient {
-  async function send(action: string, init: { headers?: Record<string, string>; body?: BodyInit; signal?: AbortSignal }): Promise<Response> {
+  async function send(action: string, init: { headers?: Record<string, string>; body?: BodyInit; signal?: AbortSignal; conversationId?: string | null }): Promise<Response> {
     const token = await deps.getToken();
     if (!token) throw new VoiceError('no_session');
-    return deps.fetch(`${deps.url}/functions/v1/voice?action=${action}`, {
+    const conversation = init.conversationId ? `&conversation=${encodeURIComponent(init.conversationId)}` : '';
+    return deps.fetch(`${deps.url}/functions/v1/voice?action=${action}${conversation}`, {
       method: 'POST',
       headers: { apikey: deps.anonKey, Authorization: `Bearer ${token}`, ...init.headers },
       ...(init.body !== undefined ? { body: init.body } : {}),
@@ -50,9 +54,9 @@ export function createVoiceClient(deps: {
   }
 
   return {
-    async status() {
+    async status(conversationId) {
       try {
-        const response = await send('status', {});
+        const response = await send('status', { conversationId });
         if (!response.ok) return null;
         const data = await response.json() as VoiceStatus;
         if (typeof data?.dictation?.available !== 'boolean' || typeof data.speech?.available !== 'boolean') return null;
@@ -91,8 +95,8 @@ export function createVoiceClient(deps: {
       if (!response.ok || !response.body) throw await refusal(response);
       return response;
     },
-    async chooseVoice(voice) {
-      const response = await send('set_voice', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voice }) });
+    async chooseVoice(conversationId, voice) {
+      const response = await send('set_voice', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voice, conversationId }) });
       if (!response.ok) throw await refusal(response);
       const data = await response.json().catch(() => null) as { voice?: unknown } | null;
       if (typeof data?.voice !== 'string') throw new VoiceError('voice_failed');

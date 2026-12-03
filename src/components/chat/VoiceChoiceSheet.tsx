@@ -1,0 +1,162 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Play, Square, X } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
+import { VOICE_CHOICES } from '../../lib/voiceCatalog';
+import { VoiceError } from '../../lib/voice/voiceClient';
+import { VOICE_CHOICE_COPY, voiceChoiceFailureText, voiceSampleUrl, type VoiceChoiceView } from '../../lib/voice/voiceChoiceView';
+import { LockedFeaturePanel } from '../LockedPanels';
+
+type Note = { kind: 'saving' | 'saved' | 'failed'; text: string } | null;
+
+/**
+ * The voice of «Слушать» in ONE conversation (owner, 03.12.2026), opened from the menu of the conversation and from «Выбрать» at the first
+ * «Слушать». The premium plan sees the list with a short sample of each voice and chooses by a touch (kept at once); the other plans see the
+ * offer with the button «Повысить». The voices have no names: there is one name, «Стейси».
+ */
+export function VoiceChoiceSheet({ view, onChoose, onClose }: {
+  view: Exclude<VoiceChoiceView, { kind: 'hidden' }>;
+  /** Keeps the voice for this conversation; gives back the voice the server kept, throws a VoiceError when it could not. */
+  onChoose(id: string): Promise<string>;
+  onClose(): void;
+}) {
+  const { theme } = useTheme();
+  const [selected, setSelected] = useState<string | null>(view.kind === 'choose' ? view.current : null);
+  const [note, setNote] = useState<Note>(null);
+  const [playing, setPlaying] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  /** The newest request wins: a slow answer to an older choice must not undo a newer one. */
+  const requestRef = useRef(0);
+
+  function stopSample() {
+    audioRef.current?.pause();
+    audioRef.current = null;
+    setPlaying(null);
+  }
+
+  // The latest «close» without restarting the effect: a new function on each render of the chat must not stop a sample that is playing.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    panelRef.current?.focus();
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') closeRef.current(); };
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('keydown', escape);
+      audioRef.current?.pause();
+    };
+  }, []);
+
+  function toggleSample(id: string) {
+    if (playing === id) {
+      stopSample();
+      return;
+    }
+    stopSample();
+    const audio = new Audio(voiceSampleUrl(id));
+    audioRef.current = audio;
+    audio.onended = () => { if (audioRef.current === audio) stopSample(); };
+    audio.onerror = () => { if (audioRef.current === audio) stopSample(); };
+    setPlaying(id);
+    void audio.play().catch(() => { if (audioRef.current === audio) stopSample(); });
+  }
+
+  async function choose(id: string) {
+    if (view.kind !== 'choose' || id === selected) return;
+    const before = selected;
+    const request = ++requestRef.current;
+    setSelected(id);
+    setNote({ kind: 'saving', text: VOICE_CHOICE_COPY.saving });
+    try {
+      const kept = await onChoose(id);
+      if (request !== requestRef.current) return;
+      setSelected(kept);
+      setNote({ kind: 'saved', text: VOICE_CHOICE_COPY.saved });
+    } catch (error) {
+      if (request !== requestRef.current) return;
+      setSelected(before);
+      setNote({ kind: 'failed', text: voiceChoiceFailureText(error instanceof VoiceError ? error.code : null) });
+    }
+  }
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center"
+      onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={VOICE_CHOICE_COPY.title}
+        tabIndex={-1}
+        className={`max-h-[88vh] w-full max-w-md overflow-y-auto rounded-t-2xl border px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 shadow-xl outline-none sm:rounded-2xl ${theme.bg} ${theme.border}`}
+      >
+        <div className="flex items-start gap-3">
+          <p className={`${theme.textPrimary} flex-1 text-sm font-light`}>{VOICE_CHOICE_COPY.title}</p>
+          <button type="button" onClick={onClose} aria-label={VOICE_CHOICE_COPY.close} className={`shrink-0 rounded-lg p-1 ${theme.surfaceHover} ${theme.textSecondary}`}>
+            <X className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+          </button>
+        </div>
+
+        {view.kind === 'locked' ? (
+          <div
+            className="mt-3"
+            onClick={(event) => { if (event.target instanceof Element && event.target.closest('button')) onClose(); }}
+          >
+            <LockedFeaturePanel hint={VOICE_CHOICE_COPY.lockedHint} />
+          </div>
+        ) : (
+          <>
+            <p className={`${theme.textMuted} mt-1 text-xs font-light`}>{VOICE_CHOICE_COPY.lead}</p>
+            <div role="radiogroup" aria-label={VOICE_CHOICE_COPY.title} className="mt-3 space-y-1.5">
+              {VOICE_CHOICES.map((voice) => {
+                const active = voice.id === selected;
+                const isPlaying = playing === voice.id;
+                return (
+                  <div
+                    key={voice.id}
+                    className={`flex items-stretch gap-1 rounded-lg border transition-colors ${active ? 'border-[#c9a96e]/50 bg-[#c9a96e]/[0.08]' : `${theme.border} ${theme.surfaceHover}`}`}
+                  >
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => void choose(voice.id)}
+                      className="min-w-0 flex-1 px-3 py-2.5 text-left"
+                    >
+                      <span className={`${theme.textPrimary} block text-sm font-light`}>{voice.label}</span>
+                      <span className={`${theme.textSecondary} mt-0.5 block text-xs font-light leading-relaxed`}>{voice.description}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleSample(voice.id)}
+                      aria-pressed={isPlaying}
+                      aria-label={`${isPlaying ? VOICE_CHOICE_COPY.stop : VOICE_CHOICE_COPY.listen}: ${voice.label}`}
+                      className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-light ${theme.btnText}`}
+                    >
+                      {isPlaying ? <Square className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> : <Play className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />}
+                      <span>{isPlaying ? VOICE_CHOICE_COPY.stop : VOICE_CHOICE_COPY.listen}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <p role="status" aria-live="polite" className={`mt-2 min-h-[1rem] pl-1 text-xs font-light ${note?.kind === 'failed' ? 'text-red-400' : theme.textMuted}`}>
+              {note?.text ?? ''}
+            </p>
+            <button
+              type="button"
+              onClick={onClose}
+              className={`mt-2 w-full rounded-lg border px-4 py-2 text-sm font-light transition-all duration-200 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`}
+            >
+              {VOICE_CHOICE_COPY.close}
+            </button>
+          </>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}
