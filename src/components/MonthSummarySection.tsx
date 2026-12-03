@@ -4,6 +4,7 @@ import type { MonthSummaryDeps } from '../lib/monthSummaryDeps';
 import { monthNote, type MonthAnswer } from '../lib/monthSummaryView';
 import type { ProgressEntry } from '../lib/progressDiary';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
+import { UpgradeButton } from './UpgradeButton';
 import { SummaryText } from './SummaryText';
 import { ReviewCard } from './ReviewCard';
 import { useDeadlineReached } from '../lib/useDeadlineReached';
@@ -47,7 +48,7 @@ export function MonthSummarySection({ userId, conversationId, deps }: { userId: 
         const found = await deps.ask(conversationId, userId, 'status');
         if (!here) return;
         // A request that did not get through says nothing about the work: ask again.
-        if (found.state === 'running' || found.state === 'refused') return askAgain();
+        if (found.state === 'running' || found.state === 'refused' || found.state === 'unavailable') return askAgain();
         await readEntries();
         if (!here) return;
         setOpenId(undefined);
@@ -93,6 +94,7 @@ export function MonthSummarySection({ userId, conversationId, deps }: { userId: 
         </button>
         {!answer && <p role="status" className={`mt-2 text-xs ${theme.textSecondary}`}>Проверяю доступность обзора…</p>}
         {!waiting && note?.text && <p role="status" className={`mt-2 text-xs leading-relaxed ${theme.textSecondary}`}>{note.text}</p>}
+        {note?.upgrade && <div className="mt-3"><UpgradeButton /></div>}
       </div>
       <div className="mb-4"><h2 className={`text-base ${theme.textPrimary}`}>Взгляд StaySee на месяц</h2>
         {!entries.length && <p className={`mt-1 text-xs ${theme.textSecondary}`}>Последние 30 дней этой беседы</p>}

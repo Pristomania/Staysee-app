@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 import { REFLECTION_ENTRY_LABELS } from './reflectionCopy';
 import type { SelfNoteKind } from './reflectionCopy';
 import { requestWeeklyReflection } from './weeklyReflection';
+import { isWeeklyNotInPlan, isWeeklyUnavailable } from './featureUnavailable';
 
 export type ProgressEntryType =
   | 'insight'
@@ -285,7 +286,7 @@ export async function buildWeeklySnapshotForConversation(
 
 export type SaveWeeklyResult =
   | { ok: true; entry: ProgressEntry }
-  | { ok: false; reason: 'cooldown' | 'failed'; nextAvailableAt?: string | null };
+  | { ok: false; reason: 'cooldown' | 'failed' | 'unavailable' | 'not_in_plan'; nextAvailableAt?: string | null };
 
 export async function saveWeeklyDynamics(
   userId: string,
@@ -302,6 +303,10 @@ export async function saveWeeklyDynamics(
   }
 
   const ai = await requestWeeklyReflection(conversationId, userId);
+  // The model cannot be asked now, or the plan does not have it: nothing is saved and the weekly pause is not spent (03.12.2026).
+  // Before this the canned text of the server, or a plain count of the week, was saved in place of the reflection.
+  if (!ai.text && isWeeklyNotInPlan(ai.error)) return { ok: false, reason: 'not_in_plan' };
+  if (!ai.text && isWeeklyUnavailable(ai.error)) return { ok: false, reason: 'unavailable' };
   const snap = ai.text
     ? { text: ai.text, activeDays: 0, messageCount: 0 }
     : await buildWeeklySnapshotForConversation(

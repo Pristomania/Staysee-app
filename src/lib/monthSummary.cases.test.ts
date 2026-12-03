@@ -4,6 +4,7 @@
  * Run: npx tsx src/lib/monthSummary.cases.test.ts
  */
 import { conversationsFileText, parseConversationExport } from './conversationDownload';
+import { FEATURE_UNAVAILABLE_TEXT, NOT_IN_PLAN_TEXT } from './featureUnavailable';
 import { monthNote, parseMonthAnswer, summaryBlocks } from './monthSummaryView';
 import { freeIsOver, isLastFreeMessage, showsTrialReport } from './trialReportView';
 
@@ -19,9 +20,14 @@ same(parseMonthAnswer(200, { state: 'available' }), { state: 'available' });
 same(parseMonthAnswer(202, { state: 'running' }), { state: 'running' });
 same(parseMonthAnswer(200, { state: 'wait', nextAt: '2026-12-30T10:00:00Z' }), { state: 'wait', nextAt: '2026-12-30T10:00:00Z' });
 same(parseMonthAnswer(200, { state: 'too_little', needed: 10 }), { state: 'too_little', needed: 10 });
-for (const [status, body] of [[429, { error: 'rate_limit' }], [403, { error: 'not_in_plan' }], [503, { error: 'unavailable' }], [200, {}], [200, { state: 'claimed' }], [200, { state: 'wait' }], [200, null]] as const) {
+for (const [status, body] of [[429, { error: 'rate_limit' }], [403, { error: 'forbidden' }], [404, {}], [200, {}], [200, { state: 'claimed' }], [200, { state: 'wait' }], [200, null]] as const) {
   same(parseMonthAnswer(status, body), { state: 'refused' }, `${status} ${JSON.stringify(body)}`);
 }
+// A trouble of the server is «not available now»; a refusal by the plan is an offer to go up (03.12.2026).
+for (const [status, body] of [[503, { error: 'unavailable' }], [500, { error: 'internal' }], [502, {}], [504, null]] as const) {
+  same(parseMonthAnswer(status, body), { state: 'unavailable' }, `${status} ${JSON.stringify(body)}`);
+}
+same(parseMonthAnswer(403, { error: 'not_in_plan' }), { state: 'not_in_plan' });
 
 const button = (answer: Parameters<typeof monthNote>[0]) => monthNote(answer, 'Europe/Moscow');
 same(button({ state: 'available' }), { canStart: true, text: null });
@@ -29,7 +35,9 @@ same(button({ state: 'running' }).canStart, false);
 assert(/экран можно закрыть/.test(button({ state: 'running' }).text ?? ''));
 same(button({ state: 'wait', nextAt: '2026-12-30T22:30:00Z' }), { canStart: false, text: 'Следующие итоги можно сделать с 31 декабря.' });
 assert(/хотя бы 10 ваших сообщений/.test(button({ state: 'too_little', needed: 10 }).text ?? ''));
-same(button({ state: 'failed' }), { canStart: true, text: 'Не получилось сделать итоги. Попробуйте ещё раз.' });
+same(button({ state: 'failed' }), { canStart: true, text: FEATURE_UNAVAILABLE_TEXT });
+same(button({ state: 'unavailable' }), { canStart: true, text: FEATURE_UNAVAILABLE_TEXT });
+same(button({ state: 'not_in_plan' }), { canStart: false, text: NOT_IN_PLAN_TEXT, upgrade: true });
 same(button({ state: 'too_many' }), { canStart: false, text: 'Сегодня сделать итоги больше не получится. Попробуйте завтра.' });
 same(button({ state: 'refused' }), { canStart: true, text: 'Сейчас не получается. Попробуйте позже.' });
 

@@ -1,16 +1,23 @@
 /** «Итоги месяца» on the screen, without the network: the meaning of the server's answers, the words, the layout. */
 
+import { FEATURE_UNAVAILABLE_TEXT, NOT_IN_PLAN_TEXT } from './featureUnavailable';
+
 export type MonthAnswer =
-  | { state: 'available' | 'running' | 'failed' | 'too_many' | 'refused' | 'done' | 'not_due' }
+  | { state: 'available' | 'running' | 'failed' | 'too_many' | 'refused' | 'done' | 'not_due' | 'unavailable' | 'not_in_plan' }
   | { state: 'wait'; nextAt: string }
   | { state: 'too_little'; needed: number };
 
 // 'done' and 'not_due' belong to the report at the end of the free messages.
 const PLAIN = ['available', 'running', 'failed', 'too_many', 'done', 'not_due'] as const;
 
-/** Anything the screen does not know is «refused»: it never shows a summary as being made when nothing is. */
+/**
+ * Anything the screen does not know is «refused»: it never shows a summary as being made when nothing is. A trouble of the server (5xx) is
+ * «unavailable» and a refusal by the plan (403 not_in_plan) is «not_in_plan» (03.12.2026): they have their own words.
+ */
 export function parseMonthAnswer(status: number, body: unknown): MonthAnswer {
   const row = body && typeof body === 'object' ? body as Record<string, unknown> : {};
+  if (status >= 500) return { state: 'unavailable' };
+  if (status === 403 && row.error === 'not_in_plan') return { state: 'not_in_plan' };
   if (status === 200 || status === 202) {
     const plain = PLAIN.find((state) => state === row.state);
     if (plain) return { state: plain };
@@ -20,7 +27,8 @@ export function parseMonthAnswer(status: number, body: unknown): MonthAnswer {
   return { state: 'refused' };
 }
 
-export function monthNote(answer: MonthAnswer, timeZone?: string): { canStart: boolean; text: string | null } {
+/** `upgrade`: the screen adds the button «Повысить» that takes to the tariffs. */
+export function monthNote(answer: MonthAnswer, timeZone?: string): { canStart: boolean; text: string | null; upgrade?: true } {
   switch (answer.state) {
     case 'available':
       return { canStart: true, text: null };
@@ -33,7 +41,10 @@ export function monthNote(answer: MonthAnswer, timeZone?: string): { canStart: b
     case 'too_little':
       return { canStart: false, text: `Пока мало материала. Итоги появятся, когда за 30 дней в этой беседе наберётся хотя бы ${answer.needed} ваших сообщений.` };
     case 'failed':
-      return { canStart: true, text: 'Не получилось сделать итоги. Попробуйте ещё раз.' };
+    case 'unavailable':
+      return { canStart: true, text: FEATURE_UNAVAILABLE_TEXT };
+    case 'not_in_plan':
+      return { canStart: false, text: NOT_IN_PLAN_TEXT, upgrade: true };
     case 'too_many':
       return { canStart: false, text: 'Сегодня сделать итоги больше не получится. Попробуйте завтра.' };
     default:

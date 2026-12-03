@@ -7,6 +7,8 @@ import { DYNAMICS_FEEDBACK_COPY, DYNAMICS_FEEDBACK_GROUP_LABEL } from '../../lib
 import { supabaseDynamicsFeedbackDeps } from '../../lib/dynamicsFeedbackClient';
 import { ConversationHubNav } from '../ConversationHubNav';
 import { LockedFeaturePanel } from '../LockedPanels';
+import { UpgradeButton } from '../UpgradeButton';
+import { FEATURE_UNAVAILABLE_TEXT, NOT_IN_PLAN_TEXT } from '../../lib/featureUnavailable';
 import { ReviewCard } from '../ReviewCard';
 import { SummaryText } from '../SummaryText';
 import { useDeadlineReached } from '../../lib/useDeadlineReached';
@@ -173,6 +175,8 @@ export function ConversationDynamicsScreen() {
   const [weeklyBusy, setWeeklyBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A calm notice, not an alarm: the model is not available now, or the plan does not have the reflection (03.12.2026).
+  const [notice, setNotice] = useState<{ text: string; upgrade: boolean } | null>(null);
   const loadGeneration = useRef(0);
   const [loadedConvId, setLoadedConvId] = useState<string | null>(null);
   const conversationsRef = useRef(conversations);
@@ -305,9 +309,14 @@ export function ConversationDynamicsScreen() {
     if (!user || !convId || !weeklyAllowed) return;
     setWeeklyBusy(true);
     setError(null);
+    setNotice(null);
     const result = await saveWeeklyDynamics(user.id, convId, convTitle);
     if (result.ok) {
       await load();
+    } else if (result.reason === 'unavailable') {
+      setNotice({ text: FEATURE_UNAVAILABLE_TEXT, upgrade: false });
+    } else if (result.reason === 'not_in_plan') {
+      setNotice({ text: NOT_IN_PLAN_TEXT, upgrade: true });
     } else if (result.reason === 'cooldown') {
       setError(
         `${REFLECTION_COPY.weeklyCooldown}: ${formatNextAvailable(result.nextAvailableAt ?? '')}`,
@@ -381,6 +390,10 @@ export function ConversationDynamicsScreen() {
         loading || loadedConvId !== convId ? <p className={`${theme.textMuted} text-sm`}>{DYNAMICS_COPY.loading}</p> :
         <div className="pb-6">
           {error && <p role="alert" className="mb-4 text-sm text-red-400">{error}</p>}
+          {notice && <div role="status" className="mb-4">
+            <p className={`text-sm leading-relaxed ${theme.textSecondary}`}>{notice.text}</p>
+            {notice.upgrade && <div className="mt-3"><UpgradeButton /></div>}
+          </div>}
           <section>
             <button type="button" disabled={weeklyDisabled}
               onClick={() => void handleWeekly()}

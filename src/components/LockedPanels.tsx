@@ -1,6 +1,7 @@
 import { Link2 } from 'lucide-react';
 import { ConfirmedDelete } from './ConfirmedDelete';
 import { LockedBadge } from './LockedBadge';
+import { UpgradeButton } from './UpgradeButton';
 import { useAuth } from '../context/AuthContext';
 import { deleteAllMemory } from '../lib/deleteAccountData';
 import { supabaseAccountDataDeps } from '../lib/deleteAccountDataDeps';
@@ -80,12 +81,11 @@ export function LockedMemoryPanel({ cardBase, onMemoryDeleted }: { cardBase: str
 }
 
 /**
- * A section of a plan that does not have it: what it is, and the "after payment" button. The name is given only where
- * the screen does not already say it in its own header.
+ * A section of a plan that does not have it: what it is, and the button «Повысить» that takes to the tariffs (owner, 03.12.2026).
+ * The name is given only where the screen does not already say it in its own header.
  */
 export function LockedFeaturePanel({ title, hint }: { title?: string; hint: string }) {
   const { theme } = useTheme();
-  const { openPaywall } = usePaywall();
   const {loaded,checking,verificationError,refresh}=usePlan();
   if(!loaded)return <BillingCheckNotice checking={checking} error={verificationError} onRetry={()=>void refresh()} />;
   return (
@@ -94,7 +94,7 @@ export function LockedFeaturePanel({ title, hint }: { title?: string; hint: stri
         {title && <p className={`${theme.textPrimary} text-sm font-light`}>{title}</p>}
         <p className={`${theme.textSecondary} text-xs font-light leading-relaxed`}>{hint}</p>
       </div>
-      <LockedBadge onClick={openPaywall} />
+      <UpgradeButton />
     </div>
   );
 }
