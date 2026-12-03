@@ -26,6 +26,7 @@ import { ROOM_COPY } from '../../lib/roomCopy';
 import { DeleteAccountDataSection } from '../DeleteAccountDataSection';
 import { DeleteRoomSection } from '../DeleteRoomSection';
 import { AppLockSection } from '../appLock/AppLockSection';
+import { HomeScreenInstall } from '../HomeScreenInstall';
 import { EmailMarketingPreferences } from '../marketing/EmailMarketingPreferences';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
 
@@ -210,6 +211,8 @@ export function ProfileScreen() {
           />
         </div>
       )}
+
+      <HomeScreenInstall variant="card" cardClass={card} />
       </section>
 
       <section className="space-y-1.5" aria-label="Управление комнатой">

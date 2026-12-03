@@ -5,6 +5,7 @@ import { UpdateNotice } from './components/UpdateNotice.tsx';
 import { isAdminPath } from './lib/admin/adminPath.ts';
 import { AppErrorBoundary } from './components/AppErrorBoundary.tsx';
 import { startClientErrorReporting } from './lib/clientErrorReporter.ts';
+import { captureInstallPrompt } from './lib/homeScreenInstall.ts';
 import { resolveSupabasePublicConfig } from './lib/supabaseEnv.ts';
 import './index.css';
 
@@ -24,6 +25,9 @@ try {
 } catch {
   // The reporting is a help, never a condition for the app to open.
 }
+
+// Chrome offers «Добавить на экран» early, before any screen is drawn: it is kept for the button (src/components/HomeScreenInstall.tsx).
+captureInstallPrompt();
 
 const root = createRoot(document.getElementById('root')!);
 
