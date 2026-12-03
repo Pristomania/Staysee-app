@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { findingsFrom, parseAccessLine, parseSshLine } from './security-watch.mjs';
+import { findingsFrom, keyRemindersFrom, parseAccessLine, parseKeyTerms, parseSshLine } from './security-watch.mjs';
 
 const NOW = Date.parse('2026-11-30T06:00:00Z');
 const line = (ip, path, status, { method = 'POST', when = '30/Nov/2026:03:00:00 +0000' } = {}) =>
@@ -56,5 +56,59 @@ describe('reading the journals', () => {
       ssh: ['x sshd[1]: Accepted publickey for root from 1.1.1.1 port 1 ssh2: ED25519 SHA256:other', 'x sshd[2]: Accepted password for root from 1.1.1.1 port 1 ssh2'],
       keysChanged: true, bigSpenders: 2,
     }), ['flood:300', 'ssh_login:2', 'keys_changed:1', 'spend:2']);
+  });
+});
+
+describe('the terms of the keys', () => {
+  const day = 24 * 60 * 60 * 1000;
+  const terms = [{ key: 'cloudru', expires: '2026-12-26' }];
+  const at = (iso) => Date.parse(iso);
+
+  it('reads the list of terms, skips comments, unknown names and bad dates', () => {
+    assert.deepEqual(parseKeyTerms('# keys\ncloudru 2026-12-26\n\nyandex 2027-03-01 # a note\nother 2027-01-01\ncloudru 26.12.2026\n'),
+      [{ key: 'cloudru', expires: '2026-12-26' }, { key: 'yandex', expires: '2027-03-01' }]);
+    assert.deepEqual(parseKeyTerms(''), []);
+  });
+
+  it('is silent while the term is far away', () => {
+    assert.deepEqual(keyRemindersFrom({ terms, state: {}, now: at('2026-11-01T06:00:00Z') }).reminders, []);
+  });
+
+  it('tells at 30, 14, 7, 3 and 1 day, once each, and remembers what was told', () => {
+    let state = {};
+    const told = [];
+    for (let offset = 40; offset >= 0; offset -= 1) {
+      const now = at('2026-12-26T00:00:00Z') - offset * day + 6 * 3600_000;
+      const result = keyRemindersFrom({ terms, state, now });
+      for (const reminder of result.reminders) told.push(reminder.days);
+      state = result.nextState;
+    }
+    assert.deepEqual(told, [30, 14, 7, 3, 1, 0]);
+  });
+
+  it('does not repeat the same reminder when the run is repeated, and catches up a missed day', () => {
+    const now = at('2026-12-18T06:00:00Z');
+    const first = keyRemindersFrom({ terms, state: {}, now });
+    assert.deepEqual(first.reminders.map((r) => r.days), [8]);
+    assert.deepEqual(keyRemindersFrom({ terms, state: first.nextState, now }).reminders, []);
+    const later = keyRemindersFrom({ terms, state: first.nextState, now: at('2026-12-24T06:00:00Z') });
+    assert.deepEqual(later.reminders.map((r) => r.days), [2]);
+  });
+
+  it('keeps telling every day after the term is over', () => {
+    let state = {};
+    for (const iso of ['2026-12-27T06:00:00Z', '2026-12-28T06:00:00Z', '2026-12-29T06:00:00Z']) {
+      const result = keyRemindersFrom({ terms, state, now: at(iso) });
+      assert.equal(result.reminders.length, 1, iso);
+      state = result.nextState;
+    }
+    assert.deepEqual(keyRemindersFrom({ terms, state, now: at('2026-12-29T18:00:00Z') }).reminders.map((r) => r.days), [-3]);
+  });
+
+  it('starts again when the term is renewed (a new date for the key)', () => {
+    const old = keyRemindersFrom({ terms, state: {}, now: at('2026-12-20T06:00:00Z') });
+    assert.equal(old.reminders.length, 1);
+    const renewed = keyRemindersFrom({ terms: [{ key: 'cloudru', expires: '2027-11-30' }], state: old.nextState, now: at('2027-11-01T06:00:00Z') });
+    assert.deepEqual(renewed.reminders.map((r) => r.days), [29]);
   });
 });

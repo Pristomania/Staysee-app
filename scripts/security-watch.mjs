@@ -50,6 +50,47 @@ export function findingsFrom({ access, ssh, keysChanged, bigSpenders, backupFres
   ].filter((finding) => finding.count > 0);
 }
 
+// ── The terms of the keys (03.12.2026) ──────────────────────────────────────────
+// /root/key-expiry.conf: one key to a line, «name date» (cloudru 2026-12-26), «#» starts a note. The reminder comes at 30, 14, 7, 3 and 1 day
+// before the date, on the day itself and then every day until the date in the list is changed (a renewed key has a new date).
+const KEY_NAMES = new Set(['cloudru', 'yandex', 'yandex_backup']);
+const REMIND_AT = [30, 14, 7, 3, 1];
+
+export function parseKeyTerms(text) {
+  const terms = [];
+  for (const raw of String(text).split('\n')) {
+    const line = raw.replace(/#.*/, '').trim();
+    if (!line) continue;
+    const match = /^(\S+)\s+(\d{4}-\d{2}-\d{2})$/.exec(line);
+    if (!match || !KEY_NAMES.has(match[1]) || Number.isNaN(Date.parse(`${match[2]}T00:00:00Z`))) continue;
+    terms.push({ key: match[1], expires: match[2] });
+  }
+  return terms;
+}
+
+/** state: { key: { expires, sent } }, where sent is the nearest of the days already told (0 once the day came). */
+export function keyRemindersFrom({ terms, state, now }) {
+  const reminders = [];
+  const nextState = {};
+  for (const { key, expires } of terms) {
+    const days = Math.ceil((Date.parse(`${expires}T00:00:00Z`) - now) / DAY) || 0;
+    const known = state[key]?.expires === expires ? state[key] : null;
+    let sent = known ? known.sent : null;
+    if (days <= 0) {
+      reminders.push({ key, days });
+      sent = 0;
+    } else {
+      const step = REMIND_AT.filter((day) => day >= days).sort((a, b) => a - b)[0];
+      if (step !== undefined && (sent === null || step < sent)) {
+        reminders.push({ key, days });
+        sent = step;
+      }
+    }
+    nextState[key] = { expires, sent };
+  }
+  return { reminders, nextState };
+}
+
 // ── On the server ──────────────────────────────────────────────────────────────────────────────────────────
 function journalLines(path) {
   if (!existsSync(path)) return [];
@@ -109,9 +150,26 @@ async function main() {
   const backupFresh = freshCopy('/root/backups/daily', Date.now());
   const offsiteFresh = sentOutside('/root/backup-offsite', Date.now());
   const findings = findingsFrom({ access, ssh, keysChanged, bigSpenders, backupFresh, offsiteFresh, now: Date.now(), knownKeys });
+  const termsFile = '/root/key-expiry.conf';
+  const keyStateFile = '/root/.staysee-key-reminders.json';
+  let keyState = {};
+  try {
+    keyState = JSON.parse(readFileSync(keyStateFile, 'utf8'));
+  } catch {
+    keyState = {};
+  }
+  const keyResult = keyRemindersFrom({ terms: existsSync(termsFile) ? parseKeyTerms(readFileSync(termsFile, 'utf8')) : [], state: keyState, now: Date.now() });
+  console.log(`${new Date().toISOString()} key terms: ${keyResult.reminders.map((r) => `${r.key}=${r.days}d`).join(' ') || 'nothing to tell'}`);
   console.log(`${new Date().toISOString()} journals read: ${access.length} web lines; found: ${findings.map((f) => `${f.code}=${f.count}`).join(' ') || 'nothing'}`);
   if (dry) return;
+  // The reminder about a key is sent first and its state is written only when it was told: a reminder that could not be told comes the next day.
+  let keyReminderFailed = false;
+  if (keyResult.reminders.length > 0) {
+    if (await tellOwner({ keys: keyResult.reminders })) writeFileSync(keyStateFile, JSON.stringify(keyResult.nextState), { mode: 0o600 });
+    else keyReminderFailed = true;
+  }
   if (findings.length > 0 && !(await tellOwner({ findings }))) process.exit(1);
+  if (keyReminderFailed) process.exit(1);
   // Written only now: a change that could not be told is told the next day.
   writeFileSync(stampFile, `${stamp}\n`, { mode: 0o600 });
 }
