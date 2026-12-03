@@ -273,24 +273,12 @@ export function ChatScreen() {
     setVoiceSheetOpen(false);
     setFirstListenFor(null);
   }, [currentConversation?.id]);
-  /** The answer the person pressed «Слушать» on before choosing «Выбрать»: it is read when the list is closed with «Готово». */
-  const pendingListenRef = useRef<string | null>(null);
-  const closeVoiceSheet = useCallback(() => {
-    pendingListenRef.current = null;
-    setVoiceSheetOpen(false);
-  }, []);
-  const finishVoiceSheet = useCallback(() => {
-    const messageId = pendingListenRef.current;
-    pendingListenRef.current = null;
-    setVoiceSheetOpen(false);
-    // Inside the touch on «Готово», so that a phone lets the sound start.
-    if (messageId) cloudVoice.toggleListen(messageId);
-  }, [cloudVoice]);
+  const closeVoiceSheet = useCallback(() => setVoiceSheetOpen(false), []);
   // The money of the voice is spent before its minutes (migration 158): «Сообщить в поддержку» is offered, the same button as at the spending ceiling.
   useEffect(() => {
     if (cloudVoice.paused) setSupportReport((state) => (state === 'none' ? 'offer' : state));
   }, [cloudVoice.paused]);
-  const voiceMenu = cloudVoice.voice.kind === 'hidden' ? undefined : { locked: cloudVoice.voice.kind === 'locked', onOpen: () => { pendingListenRef.current = null; setVoiceSheetOpen(true); } };
+  const voiceMenu = cloudVoice.voice.kind === 'hidden' ? undefined : { locked: cloudVoice.voice.kind === 'locked', onOpen: () => setVoiceSheetOpen(true) };
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeMatchIndex, setActiveMatchIndex] = useState(0);
@@ -1891,7 +1879,6 @@ ${built.message}` : built.message));
             {firstListenFor && cloudVoice.voiceNeedsChoice && (
               <VoiceFirstListenCard
                 onChoose={() => {
-                  pendingListenRef.current = firstListenFor;
                   setFirstListenFor(null);
                   setVoiceSheetOpen(true);
                 }}
@@ -1910,7 +1897,7 @@ ${built.message}` : built.message));
             )}
 
             {voiceSheetOpen && cloudVoice.voice.kind !== 'hidden' && (
-              <VoiceChoiceSheet view={cloudVoice.voice} onChoose={cloudVoice.chooseVoice} onClose={closeVoiceSheet} onDone={finishVoiceSheet} />
+              <VoiceChoiceSheet view={cloudVoice.voice} onChoose={cloudVoice.chooseVoice} onClose={closeVoiceSheet} />
             )}
 
             {voiceConsentOpen && voiceComposer === 'compose' && (

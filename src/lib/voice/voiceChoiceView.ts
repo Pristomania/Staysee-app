@@ -40,10 +40,11 @@ export const VOICE_CHOICE_COPY = {
   lockedHint: 'Доступно только на премиуме.',
   listen: 'Послушать',
   stop: 'Остановить',
-  close: 'Готово',
+  /** Closes the list: there is no button to confirm, a voice is kept at the touch. */
   cross: 'Закрыть',
+  /** Next to the ticked voice: the word that tells the touch took. */
+  chosen: 'Выбран',
   saving: 'Сохраняю…',
-  saved: 'Сохранено',
   failed: 'Не получилось сохранить. Попробуй ещё раз.',
   notInPlan: 'Выбор голоса есть на премиуме.',
   /** The first «Слушать» of a conversation. */

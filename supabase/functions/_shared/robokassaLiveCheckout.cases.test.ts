@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {buildLiveCheckout} from './robokassaLiveCheckout.ts';
+const config={enabled:true,merchantLogin:'StaySee_AI',password1:'fixture-password-one'};
+const receipt='{"sno":"usn_income","items":[{"name":"StaySee AI: Стэйси тебя помнит, 30 дней","quantity":1,"sum":2490,"payment_method":"full_payment","payment_object":"service","tax":"none"}]}';
+const order={id:'11111111-1111-4111-8111-111111111111',invoice_id:2000000000000,merchant_login:'StaySee_AI',mode:'live',product_id:'basic',product_name:'StaySee AI: Стэйси тебя помнит, 30 дней',amount_kopecks:249000,base_amount_kopecks:249000,voice_amount_kopecks:0,status:'pending',phase:'initial',add_voice:false,receipt_json:receipt,expires_at:'2026-12-11T13:00:00Z'};
+const now=Date.parse('2026-12-11T12:00:00Z');
+test('initial subscription signs saved exact receipt, first invoice and every Shp field',async()=>{
+ const form=await buildLiveCheckout(order,config,'person@example.invalid',now);
+ assert.equal(form.action,'https://auth.robokassa.ru/Merchant/Index.aspx');assert.equal(form.fields.Recurring,'true');assert.equal(form.fields.PreviousInvoiceID,undefined);
+ assert.equal(form.fields.Receipt,encodeURIComponent(receipt));assert.equal(form.fields.InvoiceID,'2000000000000');assert.equal(form.fields.OutSum,'2490.00');
+ // Independent literal vector, not another production signer/receipt builder.
+ assert.equal(form.fields.SignatureValue,createHash('sha256').update('StaySee_AI:2490.00:2000000000000:'+encodeURIComponent(receipt)+':fixture-password-one:Shp_mode=live:Shp_shop=StaySee_AI').digest('hex'));
+ assert.equal(JSON.stringify(form).includes('fixture-password-one'),false);assert.equal(form.fields.IsTest,undefined);
+});
+test('recurring child uses parent InvoiceID, never renews bundled voice, no Recurring/ExpirationDate',async()=>{
+ const f=await buildLiveCheckout({...order,phase:'renewal'},config,'person@example.invalid',now,'1999999999999');
+ assert.equal(f.action,'https://auth.robokassa.ru/Merchant/Recurring');assert.equal(f.fields.PreviousInvoiceID,'1999999999999');assert.equal(f.fields.Recurring,undefined);assert.equal(f.fields.ExpirationDate,undefined);
+ await assert.rejects(buildLiveCheckout({...order,phase:'renewal',add_voice:true},config,'person@example.invalid',now,'1999999999999'));
+});
+test('pack is one-time and tampering, expired snapshots and test credentials cannot produce a form',async()=>{
+ const packReceipt=receipt.replace('2490','990').replace('Стэйси тебя помнит, 30 дней','100 сообщений');
+ const f=await buildLiveCheckout({...order,product_id:'pack100',amount_kopecks:99000,base_amount_kopecks:99000,product_name:'StaySee AI: 100 сообщений',receipt_json:packReceipt},config,'person@example.invalid',now);
+ assert.equal(f.fields.Recurring,undefined);
+ for(const change of [{merchant_login:'StaySeeAI'},{mode:'test'},{amount_kopecks:249001},{status:'applied'},{expires_at:'2026-12-11T11:59:59Z'},{receipt_json:receipt.replace('full_payment','full_prepayment')},{phase:'renewal'}])
+  await assert.rejects(buildLiveCheckout({...order,...change},config,'person@example.invalid',now));
+ await assert.rejects(buildLiveCheckout(order,{...config,enabled:false},'person@example.invalid',now));
+ await assert.rejects(buildLiveCheckout(order,{...config,testPasswords:['fixture-password-one']},'person@example.invalid',now));
+ await assert.rejects(buildLiveCheckout(order,config,'x\r\nInjected: yes',now));
+});

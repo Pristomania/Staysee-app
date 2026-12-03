@@ -1,0 +1,64 @@
+import {buildLiveCheckout,type LiveCheckoutConfig} from './robokassaLiveCheckout.ts';
+import {validLiveResultConfig} from './robokassaLiveResult.ts';
+export type BillingIdentity={id:string;email:string};
+export type BillingHttpDeps={config:LiveCheckoutConfig & {password2?:string;resultEnabled?:boolean};authenticate:(r:Request)=>Promise<BillingIdentity|null>;
+ create:(userId:string,body:Record<string,unknown>,signal:AbortSignal)=>Promise<Record<string,unknown>>;
+ manage:(request:Request,subscriptionId:string|null,signal:AbortSignal)=>Promise<unknown>;now?:()=>number};
+const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+class BadInput extends Error{constructor(readonly status:number){super('invalid_request');}}
+async function smallBody(req:Request,signal:AbortSignal):Promise<Record<string,unknown>>{
+ if(req.headers.get('content-type')?.split(';')[0].trim()!=='application/json')throw new BadInput(415);
+ const reader=req.body?.getReader();if(!reader)throw new BadInput(400);
+ const chunks:Uint8Array[]=[];let size=0;const cancel=()=>{void reader.cancel().catch(()=>{});};signal.addEventListener('abort',cancel,{once:true});
+ try{
+  for(;;){signal.throwIfAborted();const chunk=await reader.read();signal.throwIfAborted();if(chunk.done)break;size+=chunk.value.byteLength;if(size>8192)throw new BadInput(413);chunks.push(chunk.value);}
+  const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
+  const raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes),body=JSON.parse(raw);
+  if(!body||Array.isArray(body)||typeof body!=='object'||Object.values(body).some(v=>typeof v!=='string'&&typeof v!=='boolean'))throw new BadInput(400);
+  const keys=Array.from(raw.trim().slice(1,-1).matchAll(/(?:^|,)\s*("(?:\\.|[^"\\])*")\s*:/g),m=>JSON.parse(m[1]));
+  if(keys.length!==Object.keys(body).length||new Set(keys).size!==keys.length)throw new BadInput(400);
+  return body;
+ }catch(error){if(error instanceof BadInput)throw error;throw new BadInput(400);}
+ finally{signal.removeEventListener('abort',cancel);cancel();reader.releaseLock();}
+}
+export function createBillingHttp(deps:BillingHttpDeps,route:'create'|'subscription'):(r:Request)=>Promise<Response>{
+ return async req=>{
+  const origin=req.headers.get('origin'),allowed=['https://app.stayseeai.online','https://staysee.ru'];
+  const headers:Record<string,string>={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','vary':'Origin'};
+  if(origin&&allowed.includes(origin))Object.assign(headers,{'access-control-allow-origin':origin,'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'authorization, apikey, content-type, x-client-info'});
+  const respond=(status:number,body:unknown)=>new Response(status===204?null:JSON.stringify(body),{status,headers});
+  if(origin&&!allowed.includes(origin))return respond(403,{error:'origin_not_allowed'});
+  if(req.method==='OPTIONS')return respond(204,null);
+  if(new URL(req.url).search)return respond(400,{error:'invalid_request'});
+  const c=deps.config;
+  if(route==='create'&&(!c.enabled||c.merchantLogin!=='StaySee_AI'||!c.password1?.trim()||c.password1.length>256||/[\r\n:]/.test(c.password1)
+   ||(c.testPasswords??[]).includes(c.password1)||c.password1===c.password2||!validLiveResultConfig({enabled:c.resultEnabled===true,merchantLogin:c.merchantLogin,password2:c.password2??'',testPasswords:c.testPasswords})))return respond(503,{error:'payments_disabled'});
+  if(req.method!=='POST'&&!(route==='subscription'&&req.method==='GET'))return respond(405,{error:'method_not_allowed'});
+  const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;
+  try{
+   const deadline=new Promise<never>((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('timeout'));},12000);});
+   return await Promise.race([deadline,(async()=>{
+    const user=await deps.authenticate(req);controller.signal.throwIfAborted();
+    if(!user||!uuid(user.id))return respond(401,{error:'authentication_required'});
+    if(route==='subscription'&&req.method==='GET')return respond(200,await deps.manage(req,null,controller.signal));
+    const body=await smallBody(req,controller.signal);
+    if(route==='subscription'){
+     if(Object.keys(body).join(',')!=='subscriptionId'||!uuid(body.subscriptionId))throw new BadInput(400);
+     return respond(200,await deps.manage(req,body.subscriptionId,controller.signal));
+    }
+    if(Object.keys(body).sort().join(',')!=='addVoice,fiscalText,idempotencyKey,offerHash,productId,recurringText'
+     ||!['basic','premium','pack100','voice60'].includes(String(body.productId))||!uuid(body.idempotencyKey)||typeof body.addVoice!=='boolean'
+     ||typeof body.offerHash!=='string'||!/^[a-f0-9]{64}$/.test(body.offerHash)||typeof body.recurringText!=='string'||typeof body.fiscalText!=='string')throw new BadInput(400);
+    const order=await deps.create(user.id,body,controller.signal);controller.signal.throwIfAborted();
+    const checkout=await buildLiveCheckout(order,deps.config,user.email,deps.now?.());
+    return respond(200,{orderId:order.id,checkout});
+   })()]);
+  }catch(error){
+   if(error instanceof BadInput)return respond(error.status,{error:'invalid_request'});
+   const reason=error instanceof Error?error.message:'';
+   if(['idempotency_conflict','monthly_order_pending','consent_mismatch','monthly_plan_not_purchasable','terms_not_effective','expired_order','subscription_not_found','voice_pack_needs_plan','renewal_not_resolved'].includes(reason))return respond(409,{error:reason});
+   if(reason==='too_many_orders')return respond(429,{error:reason});
+   return respond(503,{error:'temporarily_unavailable'});
+  }finally{clearTimeout(timer);controller.abort();}
+ };
+}
