@@ -53,7 +53,7 @@ export function findingsFrom({ access, ssh, keysChanged, bigSpenders, backupFres
 // ── The terms of the keys (03.12.2026) ──────────────────────────────────────────
 // /root/key-expiry.conf: one key to a line, «name date» (cloudru 2026-12-26), «#» starts a note. The reminder comes at 30, 14, 7, 3 and 1 day
 // before the date, on the day itself and then every day until the date in the list is changed (a renewed key has a new date).
-const KEY_NAMES = new Set(['cloudru', 'yandex', 'yandex_backup']);
+const KEY_NAMES = new Set(['cloudru', 'yandex', 'yandex_backup', 'postbox']);
 const REMIND_AT = [30, 14, 7, 3, 1];
 
 export function parseKeyTerms(text) {
