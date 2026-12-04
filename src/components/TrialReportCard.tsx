@@ -4,6 +4,7 @@ import type { MonthSummaryDeps } from '../lib/monthSummaryDeps';
 import type { MonthAnswer } from '../lib/monthSummaryView';
 import { TRIAL_REPORT_COPY } from '../lib/trialReportView';
 import { SummaryText } from './SummaryText';
+import { revealInMessageList } from '../lib/chatScroll';
 
 /** How often the card asks while the report is being made. */
 const ASK_AGAIN_MS = 4_000;
@@ -61,9 +62,11 @@ export function TrialReportCard({ userId, conversationId, deps, onConnect, reply
     return () => { here = false; };
   }, [state, deps, userId, conversationId]);
 
-  // It arrived: the person is brought to its beginning.
+  // Reveal the beginning only in the message list. scrollIntoView also scrolls
+  // overflow:hidden ancestors and can hide the fixed chat header/composer.
   useEffect(() => {
-    if (content) card.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    const node=card.current;
+    if(content&&node)revealInMessageList(node.closest<HTMLElement>('[data-chat-messages]'),node);
   }, [content]);
 
   const making = replyPending || running || state === 'available';
