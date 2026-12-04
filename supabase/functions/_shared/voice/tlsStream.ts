@@ -15,7 +15,9 @@ export function openTlsStream(host: string, port = 443): Promise<ByteStream> {
       wake?.();
       wake = null;
     };
-    const socket = connect({ host, port, servername: host });
+    // The gateway of Cloud.ru drops a connection that does not name its protocol (found 04.12.2026: «no answer to the upgrade», every reading
+    // went to the reserve); the handshake of webSocket.ts is a request of HTTP/1.1, so that is the one named.
+    const socket = connect({ host, port, servername: host, ALPNProtocols: ["http/1.1"] });
     const connecting = setTimeout(() => {
       socket.destroy();
       reject(new Error("connect_timeout"));
