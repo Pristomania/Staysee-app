@@ -124,7 +124,7 @@ function setup(overrides: Partial<ReporterContext> = {}) {
     calls.push(path);
     return responses[path]();
   }) as typeof fetch;
-  const wrapped = wrapFetchForReports(original, reporter, { isOnline: () => true, reportPath: '/supabase/functions/v1/client-error-report', ownPrefix: '/supabase/', now: () => 0 });
+  const wrapped = wrapFetchForReports(original, reporter, { isOnline: () => true, isLeaving: () => false, reportPath: '/supabase/functions/v1/client-error-report', ownPrefix: '/supabase/', now: () => 0 });
   const get = (path: string) => wrapped(`https://app.stayseeai.online${path}`, { method: 'POST' });
 
   assert((await get('/supabase/rest/v1/ok')).status === 200, 'a good answer passes unchanged');
@@ -147,10 +147,25 @@ function setup(overrides: Partial<ReporterContext> = {}) {
 {
   const { reporter, sent } = setup();
   const wrapped = wrapFetchForReports((async () => { throw new TypeError('Failed to fetch'); }) as typeof fetch, reporter, {
-    isOnline: () => false, reportPath: '/r', ownPrefix: '/supabase/', now: () => 0,
+    isOnline: () => false, isLeaving: () => false, reportPath: '/r', ownPrefix: '/supabase/', now: () => 0,
   });
   try { await wrapped('https://app.stayseeai.online/supabase/rest/v1/x'); } catch { /* expected */ }
   assert(sent.length === 0, 'with no connection at all a failed request is not news');
+}
+{
+  // 04.12.2026: after a new version of the site each phone reloads the page once; the requests in flight are cut off by the browser
+  // ("Failed to fetch"), three phones in ten minutes sent the owner an alarm about a server that was fine.
+  const { reporter, sent } = setup();
+  let leaving = false;
+  const wrapped = wrapFetchForReports((async () => { throw new TypeError('Failed to fetch'); }) as typeof fetch, reporter, {
+    isOnline: () => true, isLeaving: () => leaving, reportPath: '/r', ownPrefix: '/supabase/', now: () => 0,
+  });
+  leaving = true;
+  try { await wrapped('https://app.stayseeai.online/supabase/rest/v1/x'); } catch { /* expected */ }
+  assert(sent.length === 0, 'a request cut off because the page is being reloaded or closed is not a trouble of the server');
+  leaving = false;
+  try { await wrapped('https://app.stayseeai.online/supabase/rest/v1/x'); } catch { /* expected */ }
+  assert(sent.length === 1, 'the same failure on a page that stays is still reported');
 }
 
 console.log('clientErrorReporter.cases.test.ts — all passed');

@@ -171,6 +171,8 @@ export function createClientErrorReporter(deps: ReporterDeps): ClientErrorReport
 
 export interface FetchWrapOptions {
   isOnline(): boolean;
+  /** The page is being reloaded or closed: the browser cuts off every request in flight, and that is not a trouble of the server. */
+  isLeaving(): boolean;
   /** The address the reports go to: never reported itself, so a broken report cannot make more reports. */
   reportPath: string;
   /** Only requests to our own server are of interest: others are not reported. */
@@ -180,8 +182,8 @@ export interface FetchWrapOptions {
 
 /**
  * A fetch that behaves exactly like the original and tells the reporter about trouble with our own server: a server error (5xx), no answer
- * at all while the phone has a connection, or an answer that took very long. A refusal the app expects (401, 403, 404, 409, 429) and a request the
- * app itself cancelled are not trouble.
+ * at all while the phone has a connection, or an answer that took very long. A refusal the app expects (401, 403, 404, 409, 429), a request the
+ * app itself cancelled and a request cut off because the page is being reloaded or closed are not trouble.
  */
 export function wrapFetchForReports(original: typeof fetch, reporter: ClientErrorReporter, options: FetchWrapOptions): typeof fetch {
   const wrapped = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -206,7 +208,7 @@ export function wrapFetchForReports(original: typeof fetch, reporter: ClientErro
       return response;
     } catch (error) {
       const aborted = error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError');
-      if (watched && !aborted && options.isOnline()) {
+      if (watched && !aborted && options.isOnline() && !options.isLeaving()) {
         reporter.report('request_failed', 'no answer from the server', { path, method, outcome: 'network', ms: options.now() - startedAt });
       }
       throw error;
@@ -220,6 +222,7 @@ export function wrapFetchForReports(original: typeof fetch, reporter: ClientErro
 const INSTALL_ID_KEY = 'staysee:install-id';
 let currentRoute = '';
 let started = false;
+let leavingPage = false;
 let readyHook: (() => void) | null = null;
 
 /** The app tells which screen the person is on (a word like «chat»); reports carry it. */
@@ -294,10 +297,15 @@ export function startClientErrorReporting(isSignedIn: () => boolean, target: { u
 
   window.fetch = wrapFetchForReports(window.fetch.bind(window), reporter, {
     isOnline: () => navigator.onLine !== false,
+    isLeaving: () => leavingPage,
     reportPath,
     ownPrefix: new URL(target.url, window.location.origin).pathname.replace(/\/?$/, '/'),
     now: () => performance.now(),
   });
+
+  // The page going away (a reload for a new version, a closed tab) cuts off what is in flight; a page brought back from the cache is a page again.
+  window.addEventListener('pagehide', () => { leavingPage = true; });
+  window.addEventListener('pageshow', () => { leavingPage = false; });
 
   // Capture phase: a script, style or image that did not load does not bubble up, but it passes here.
   window.addEventListener('error', (event) => {
