@@ -116,6 +116,15 @@ test("current grant uses exact server time rather than device clock for greeting
   assert.equal(copy.kind, "active");
   assert.ok(copy.benefits.length > 0);
 });
+
+test('a stored successful return stops advertising benefits after authoritative access expires, refunds or upgrades',()=>{
+ const result=parseLivePaymentStatus(dto(),uid,id);
+ for(const [tier,purchasedAccessUntil] of [['free',until],['premium',until],['basic',null],['basic','2026-12-20T12:00:00Z']] as const){
+  const copy=paymentStatusCopy(result,{tier,purchasedAccessUntil});assert.equal(copy.kind,'historical');assert.deepEqual(copy.benefits,[]);assert.doesNotMatch(copy.title,/подключён/);
+ }
+ const unknown=paymentStatusCopy(result,{tier:null,purchasedAccessUntil:null});assert.equal(unknown.benefits.length,0);assert.doesNotMatch(unknown.title,/подключён/);
+ assert.equal(paymentStatusCopy(result,{tier:'basic',purchasedAccessUntil:until}).kind,'active');
+});
 test("canonical PostgreSQL UUIDs accept uppercase caller IDs and normalize the result", () => {
   const v = dto();
   const owner = "abcdefab-abcd-4abc-8abc-abcdefabcdef",

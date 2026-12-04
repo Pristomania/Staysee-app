@@ -7,7 +7,6 @@ import type {BillingCart,BillingCheckout,BillingProduct,SubscriptionState} from 
 import {billingProductAvailable} from '../../lib/billingClient';
 import {paymentStatusCopy} from '../../lib/livePaymentStatus';
 import {canCheckPayment} from '../../lib/paymentPresentation';
-import {PLANS} from '../../lib/plans';
 import {OFFER_META} from '../../content/legal/offer';
 import {BillingPackCard} from './BillingPackCard';
 import {SubscriptionCancelAction} from './SubscriptionCancelAction';
@@ -20,10 +19,10 @@ export type BillingPanelApi=BillingOrderApi&{
  subscription:(signal:AbortSignal)=>Promise<SubscriptionState|null>;
  cancel:(id:string,signal:AbortSignal)=>Promise<boolean>;
 };
-type Props={userId:string;api:BillingPanelApi;storage:BillingStorage;enabled:boolean;productId:BillingProduct|null;currentTier:'free'|'basic'|'premium'|null;onClose:()=>void;onCheckout:(cart:BillingCart,checkout:BillingCheckout,signal:AbortSignal)=>Promise<void>;onConversations:()=>void;onRefreshPlan:()=>Promise<void>;referralApi?:ReferralApi};
+type Props={userId:string;api:BillingPanelApi;storage:BillingStorage;enabled:boolean;productId:BillingProduct|null;currentTier:'free'|'basic'|'premium'|null;purchasedAccessUntil?:string|null;onClose:()=>void;onCheckout:(cart:BillingCart,checkout:BillingCheckout,signal:AbortSignal)=>Promise<void>;onConversations:()=>void;onRefreshPlan:()=>Promise<void>;referralApi?:ReferralApi};
 /** Changing the owner synchronously discards all prior screen state. */
 export function BillingPaymentPanel(props:Props){return <Panel key={props.userId} {...props}/>;}
-function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheckout,onConversations,onRefreshPlan,referralApi}:Props){
+function Panel({userId,api,storage,enabled,productId,currentTier,purchasedAccessUntil=null,onClose,onCheckout,onConversations,onRefreshPlan,referralApi}:Props){
  const {theme}=useTheme();
  const [controller,setController]=useState<BillingAttemptController|null>(null);
  const [state,setState]=useState<BillingAttemptState>({phase:'loading'});
@@ -62,7 +61,7 @@ function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheck
  const pay=async(cart:BillingCart)=>{const checkout=await controller?.start(cart);if(!checkout)throw Error('not_confirmed');if(await handOff(cart,checkout)==='failed')throw Error('checkout_transition_failed');};
  const retry=async()=>{try{const checkout=await controller?.retry();if(checkout&&controller?.state.attempt)await handOff(controller.state.attempt.cart,checkout);}catch{if(!life.current.signal.aborted)setTransitionError(true);}};
  const button=`min-h-11 rounded-xl border px-4 py-3 text-sm ${theme.btnBg} ${theme.btnText} ${theme.btnBorder}`;
- const result=state.result?paymentStatusCopy(state.result):null;
+ const result=state.result?paymentStatusCopy(state.result,{tier:currentTier,purchasedAccessUntil}):null;
  const eligible=productId!==null&&billingProductAvailable(productId,currentTier);
  const canResume=billingCheckoutCanResume(enabled,state);
  const purchase=(quote:ReferralQuote|null=null,ready=true,useBonuses=false,bonusControl?:ReactNode)=>{
@@ -100,10 +99,8 @@ function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheck
    {referralApi&&<ReferralWallet key={revision} api={referralApi}/>}
    {subState==='loading'&&<p role="status" className={`text-sm ${theme.textSecondary}`}>Загружаем подписку…</p>}
    {subState==='error'&&<div role="alert"><p className="text-sm">Не удалось подтвердить состояние подписки.</p><button className={button} onClick={()=>setRevision(v=>v+1)}>Обновить подписку</button></div>}
-   {subState==='ready'&&subscription?.accessUntil&&subscription.status!=='failed'&&<SubscriptionManageCard subscription={{...subscription,accessUntil:subscription.accessUntil}} showNextPrice={!referralApi} renewalControl={referralApi&&subscription.status==='active'&&subscription.autoRenew?<ReferralRenewalChoice api={referralApi} subscriptionId={subscription.id} onChanged={()=>setRevision(v=>v+1)}/>:undefined} otherAutoRenew={subscription.pendingSubscriptions.some(p=>p.autoRenew)} onDisable={()=>cancel(subscription.id)}/>}
-   {subState==='ready'&&subscription?.status==='failed'&&<p role="status" className="text-sm">Не удалось завершить оплату или продление этой подписки. Её автопродление отключено. Текущий доступ проверяйте в кабинете; если деньги списаны, обратитесь в поддержку с номером заказа.</p>}
-   {subState==='ready'&&subscription&&subscription.status!=='failed'&&!subscription.accessUntil&&!subscription.autoRenew&&<p role="status" className="text-sm">Автопродление этой подписки отключено. Оплаченный доступ ещё не подтверждён.</p>}
-   {subState==='ready'&&subscription?.pendingSubscriptions.some(p=>p.autoRenew)&&<section className={`space-y-3 rounded-xl border p-5 ${theme.border}`}><h2>Ожидает подтверждения оплаты</h2><p className="text-sm">Этот заказ ещё не подтверждает оплаченный доступ. Можно заранее отключить автопродление текущей и ожидающих подписок; это не отменяет сам платёж.</p><SubscriptionCancelAction paidUntil={subscription.accessUntil} planLabel={PLANS[subscription.planId].label} otherAutoRenew onDisable={()=>cancel(subscription.id)}/></section>}
+   {subState==='ready'&&subscription&&<SubscriptionManageCard subscription={subscription} currentTier={currentTier} purchasedAccessUntil={purchasedAccessUntil} showNextPrice={!referralApi} renewalControl={referralApi&&subscription.status==='active'&&subscription.autoRenew?<ReferralRenewalChoice api={referralApi} subscriptionId={subscription.id} onChanged={()=>setRevision(v=>v+1)}/>:undefined} otherAutoRenew={subscription.pendingSubscriptions.some(p=>p.autoRenew&&p.id!==subscription.id)} onDisable={()=>cancel(subscription.id)}/>}
+   {subState==='ready'&&subscription?.pendingSubscriptions.some(p=>p.autoRenew&&p.id!==subscription.id)&&<section className={`space-y-3 rounded-xl border p-5 ${theme.border}`}><h2>Ожидает подтверждения оплаты</h2><p className="text-sm">Этот заказ ещё не подтверждает оплаченный доступ. Можно заранее отключить автопродление текущей и ожидающих подписок; это не отменяет сам платёж.</p><SubscriptionCancelAction otherAutoRenew onDisable={()=>cancel(subscription.id)}/></section>}
    {cancelError&&<p role="alert" className="text-sm">Отключение не подтверждено сервером. Обновите состояние или попробуйте ещё раз.</p>}
   </>}
  </div>;

@@ -13,7 +13,7 @@ function Fixture(){
  return <main className={`min-h-[100dvh] px-4 py-6 ${theme.bg} ${theme.textPrimary}`}><div className="mx-auto max-w-xl">
   <p data-preview-label className={`mb-4 text-sm ${theme.textSecondary}`}>Предрелизный стенд · вымышленные данные · деньги не списываются</p><p className="mb-5 text-lg">StaySee AI</p>
   {view==='checkout'?<SubscriptionCheckoutCard planId={plan} paymentEnabled onConfirm={async (acceptance:unknown)=>{calls.push(acceptance);setOut(JSON.stringify(calls));await wait();}}/>:
-   <SubscriptionManageCard subscription={{id:'fictional-subscription',planId:plan,autoRenew:true,accessUntil:'2026-12-31T12:00:00Z',nextChargeAt:'2026-12-31T12:00:00Z',nextAmountRub:plan==='basic'?2490:4900}} onDisable={async()=>{setCancelCalls(x=>x+1);await wait();return mode!=='negative';}}/>}
+   <SubscriptionManageCard currentTier={plan} purchasedAccessUntil="2026-12-31T12:00:00Z" subscription={{id:'fictional-subscription',planId:plan,autoRenew:true,accessUntil:'2026-12-31T12:00:00Z',nextChargeAt:'2026-12-31T12:00:00Z',nextAmountRub:plan==='basic'?2490:4900}} onDisable={async()=>{setCancelCalls(x=>x+1);await wait();return mode!=='negative';}}/>}
  </div><aside id="tools" className={`mx-auto mt-8 max-w-xl space-x-2 border-t pt-4 text-sm ${theme.border}`}>
   <p>Локальная проверка</p><button id="checkout-tab" onClick={()=>setView('checkout')}>Оформление</button><button id="manage-tab" onClick={()=>setView('manage')}>Управление</button>
   <button id="basic" onClick={()=>setPlan('basic')}>Помнит</button><button id="premium" onClick={()=>setPlan('premium')}>Знает</button>
