@@ -102,9 +102,7 @@ describe("what the audit found", () => {
     assert.doesNotMatch(main, /hasUnlimitedRooms/);
   });
 
-  it("the pay button cannot silently become a dead one: it stays closed while no payment is connected", () => {
-    const payments = src("lib/payments.ts");
-    assert.match(payments, /PAYMENT_AVAILABLE = false/, "flip this only together with a real handler on the button");
+  it("the checkout stays wired to the real handler and the independent sales gate", () => {
     const tariffs = src("components/screens/TariffsScreen.tsx");
     assert.equal((tariffs.match(/disabled=\{!loaded/g)??[]).length,3,'navigation to checkout requires verified current tier');
     assert.equal((tariffs.match(/onClick=\{\(\)=>\{if\(loaded/g)??[]).length,3,'opening checkout is navigation, not a money request');
