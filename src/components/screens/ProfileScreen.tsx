@@ -25,6 +25,7 @@ import { DeleteRoomSection } from '../DeleteRoomSection';
 import { AppLockSection } from '../appLock/AppLockSection';
 import { CabinetRow } from '../CabinetRow';
 import { HomeScreenInstall } from '../HomeScreenInstall';
+import { AndroidAppDownload } from '../AndroidAppDownload';
 import { LeaveRoomSection } from '../LeaveRoomSection';
 import { EmailMarketingPreferences } from '../marketing/EmailMarketingPreferences';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
@@ -183,6 +184,7 @@ export function ProfileScreen() {
       )}
 
       <HomeScreenInstall variant="card" cardClass={card} />
+      <AndroidAppDownload variant="card" cardClass={card} />
       </section>
 
       <section className="space-y-1.5" aria-label="Управление комнатой">

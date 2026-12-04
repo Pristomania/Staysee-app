@@ -100,6 +100,32 @@ jobs:
       - name: Smoke-test built site
         run: npm run smoke:bundle
 
+      # The Android app (android-app/) is built apart (android-apk.yml); the site only hands out the finished file from the release
+      # android-latest, with a small description next to it (src/lib/androidDownload.ts). No file yet, or a file that does not match the sum
+      # written in its release notes: the site goes out without it and the download button stays hidden. This step never stops a deploy.
+      - name: Take the Android app file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          mkdir -p dist/downloads
+          if ! gh release download android-latest --repo "$GITHUB_REPOSITORY" --pattern staysee-android.apk --dir dist/downloads --clobber; then
+            echo "No Android file in the release yet: the site goes out without it."
+            exit 0
+          fi
+          notes=$(gh release view android-latest --repo "$GITHUB_REPOSITORY" --json body --jq .body || true)
+          want=$(printf '%s' "$notes" | grep -oE 'sha256 [0-9a-f]{64}' | head -1 | awk '{print $2}')
+          version=$(printf '%s' "$notes" | grep -oE 'build [0-9]+\.[0-9]+\.[0-9]+' | head -1 | awk '{print $2}')
+          have=$(sha256sum dist/downloads/staysee-android.apk | awk '{print $1}')
+          if [ -z "$want" ] || [ "$want" != "$have" ] || [ -z "$version" ]; then
+            echo "The Android file does not match its release notes: the site goes out without it."
+            rm -f dist/downloads/staysee-android.apk dist/downloads/android.json
+            exit 0
+          fi
+          size=$(stat -c %s dist/downloads/staysee-android.apk)
+          printf '{"version":"%s","size":%s}\n' "$version" "$size" > dist/downloads/android.json
+          echo "Android file ${version}, ${size} bytes, taken from the release."
+
       # Only the site's files are sent. The web server's settings belong to root and are applied by hand (29.11.2026):
       # a deploy key that could hand root a settings file could become root.
       - name: Upload the site
