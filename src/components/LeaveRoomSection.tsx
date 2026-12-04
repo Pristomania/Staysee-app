@@ -29,10 +29,11 @@ export function LeaveRoomSection({ cardClass }: { cardClass: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`${cardClass} w-full flex items-center gap-3 px-4 py-3.5 ${theme.surfaceHover}`}
+        // The accent colour of the theme for the words and the icon (the owner found the row lost among the others, 04.12.2026).
+        className={`${cardClass} w-full flex items-center gap-3 px-4 py-3.5 ${theme.surfaceHover} ${theme.btnBorderHover} transition-colors`}
       >
-        <LogOut className={`w-4 h-4 ${theme.textSecondary} opacity-75`} strokeWidth={1.5} />
-        <span className={`${theme.textSecondary} text-sm font-light`}>{ROOM_COPY.leaveRoom}</span>
+        <LogOut className={`w-4 h-4 ${theme.btnText}`} strokeWidth={1.5} />
+        <span className={`${theme.btnText} text-sm font-normal`}>{ROOM_COPY.leaveRoom}</span>
       </button>
     );
   }

@@ -26,6 +26,15 @@ describe('leaving the room', () => {
     assert.doesNotMatch(section, /signOut\(\)/, 'a press never leaves without a scope');
   });
 
+  it('shows the closed row brighter than its neighbours: the accent colour of the theme for the words and the icon (owner, 04.12.2026)', () => {
+    const section = read('src/components/LeaveRoomSection.tsx');
+    const closed = section.slice(section.indexOf('if (!open)'), section.indexOf('const plain'));
+    assert.ok(closed.includes('<LogOut className={`w-4 h-4 ${theme.btnText}`}'), 'the icon in the accent colour, not faded');
+    assert.ok(closed.includes('<span className={`${theme.btnText} text-sm font-normal`}>{ROOM_COPY.leaveRoom}</span>'), 'the words in the accent colour');
+    assert.ok(closed.includes('${theme.btnBorderHover}'), 'the edge answers a hover like the other main buttons');
+    assert.doesNotMatch(closed, /textSecondary/, 'no dim words in the closed row');
+  });
+
   it('is the one way to leave in the cabinet, in the same place as the old button', () => {
     const profile = read('src/components/screens/ProfileScreen.tsx');
     assert.match(profile, /<LeaveRoomSection cardClass=\{card\} \/>/);
