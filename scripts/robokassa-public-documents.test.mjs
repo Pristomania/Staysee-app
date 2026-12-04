@@ -25,11 +25,11 @@ describe('documents for the public storefront', () => {
     assert.doesNotMatch(offer, /\{\{[^}]+\}\}/);
   });
 
-  it('keeps application documents separate from the waitlist and names the app address', () => {
+  it('links to the application policy without obsolete waitlist documents', () => {
     for (const html of Object.values(pages)) {
       assert.match(html, /href="https:\/\/app\.stayseeai\.online\/?"/);
       assert.match(html, /href="https:\/\/t\.me\/StaySee_AI"/);
-      assert.match(html, /href="\/privacy\.html"/);
+      assert.doesNotMatch(html, /href="\/privacy\.html"|лист[а-яё]*\s+ожидан|waitlist/i);
       assert.match(html, /href="\/app-privacy\.html"/);
     }
   });
