@@ -5,18 +5,16 @@ import {ownerChannels} from './providerAlert.ts';
 import {sendPostboxMail} from './postboxMail.ts';
 import {billingNotificationText} from './robokassaBillingMail.ts';
 import {matureBillingReferralRewards} from './referralWorker.ts';
+import {deliverCustomerBillingMail} from './billingCustomerMail.ts';
 
 async function deliver(row:Record<string,unknown>,session:BillingSession):Promise<boolean>{
  const text=billingNotificationText(row);
  if(row.channel==='owner_email')return await ownerAlertMailer()?.(text)??false;
  if(row.channel==='owner_telegram')return await ownerChannels(text,{mailer:null})[0]?.()??false;
- if(row.channel!=='customer_email'||typeof row.user_id!=='string')return false;
- const email=(await session.query('SELECT email FROM auth.users WHERE id=$1',[row.user_id])).rows[0]?.email;
- if(typeof email!=='string'||!/^[^\s@<>,;"\r\n]{1,64}@[^\s@<>,;"\r\n]{1,190}\.[A-Za-z]{2,24}$/.test(email))return false;
- const user=Deno.env.get('POSTBOX_SMTP_USER'),password=Deno.env.get('POSTBOX_SMTP_PASSWORD');if(!user||!password)return false;
- await sendPostboxMail({user,password,from:'"StaySee AI" <no-reply@staysee.ru>',to:email,
-  subject:row.event==='price_change'?'Изменение цены подписки — StaySee AI':row.event==='renewal_failed'?'Подписка не продлилась — StaySee AI':'Скоро продление подписки — StaySee AI',text});
- return true;
+ return await deliverCustomerBillingMail(row,session,async mail=>{
+  const user=Deno.env.get('POSTBOX_SMTP_USER'),password=Deno.env.get('POSTBOX_SMTP_PASSWORD');if(!user||!password)return false;
+  await sendPostboxMail({user,password,from:'"StaySee AI" <no-reply@staysee.ru>',...mail});return true;
+ });
 }
 export function serveBillingWorker():void{
  const operational=Deno.env.get('ROBOKASSA_BILLING_WORKER_ENABLED')==='1'&&Deno.env.get('ROBOKASSA_MODE')==='live';

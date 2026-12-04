@@ -58,3 +58,11 @@ test('only documented precreation rejection releases the journal for a fresh con
  const c=new lib.BillingAttemptController(uid,api,s,()=>key,true);await c.init();await c.start(cart);assert.equal(s.getItem('staysee:billing:'+uid),null);assert.equal(c.state.phase,'ready');
  const unknown=new lib.BillingAttemptController(uid,{...api,create:async()=>{throw Error('consent_mismatch');}},s,()=>key,true);await unknown.init();await unknown.start(cart);assert.ok(s.getItem('staysee:billing:'+uid),'untrusted/plain errors cannot release unknown attempt');
 });
+
+test('a late failed status read cannot resurrect an authoritatively closed local order',async()=>{
+ const s=storage();s.setItem('staysee:billing:'+uid,JSON.stringify({cart,idempotencyKey:key,orderId:key,invoiceId:'2000000000001'}));
+ let rejectRead:(e:Error)=>void=()=>{};
+ const c=new lib.BillingAttemptController(uid,{create:async()=>{throw Error('must not create');},status:()=>new Promise((_r,reject)=>{rejectRead=reject;})},s,()=>key,true);
+ const init=c.init();c.forgetClosedOrder(key);rejectRead(Error('late network failure'));await init;
+ assert.equal(c.state.phase,'ready');assert.equal(c.state.attempt,undefined);assert.equal(s.getItem('staysee:billing:'+uid),null);
+});
