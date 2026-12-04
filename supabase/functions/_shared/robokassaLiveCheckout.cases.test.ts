@@ -25,11 +25,23 @@ test('initial checkout signs a fixed return to its approved initiating origin, w
   const form=await buildLiveCheckout(order,{...config,returnOrigin:origin},'person@example.invalid',now);
   assert.equal(form.fields.SuccessUrl2,origin+'/');assert.equal(form.fields.FailUrl2,origin+'/');
   assert.equal(form.fields.SuccessUrl2Method,'GET');assert.equal(form.fields.FailUrl2Method,'GET');
-  const encoded=encodeURIComponent(origin+'/');
-  const vector='StaySee_AI:2490.00:2000000000000:'+encodeURIComponent(receipt)+':'+encoded+':GET:'+encoded+':GET:fixture-password-one:Shp_mode=live:Shp_shop=StaySee_AI';
+  const destination=origin+'/';
+  const vector='StaySee_AI:2490.00:2000000000000:'+encodeURIComponent(receipt)+':'+destination+':GET:'+destination+':GET:fixture-password-one:Shp_mode=live:Shp_shop=StaySee_AI';
   assert.equal(form.fields.SignatureValue,createHash('sha256').update(vector).digest('hex'));
  }
  await assert.rejects(buildLiveCheckout(order,{...config,returnOrigin:'https://unrelated.example.invalid'},'person@example.invalid',now),/invalid_return_origin/);
+});
+
+test('checkout signature matches the decoded POST fields, not another encoding of return URLs',async()=>{
+ for(const origin of ['https://staysee.ru','https://app.stayseeai.online']){
+  const form=await buildLiveCheckout({...order,amount_kopecks:236550,base_amount_kopecks:236550,receipt_json:receipt.replace('2490','2365.5')},{...config,returnOrigin:origin},'person@example.invalid',now);
+  // Independent transport boundary: browser form encoding, then HTTP decoding.
+  // Receipt is already an encoded field; URLs are raw field values.
+  const wire=new URLSearchParams(new URLSearchParams(form.fields).toString());
+  const canonical=['MerchantLogin','OutSum','InvoiceID','Receipt','SuccessUrl2','SuccessUrl2Method','FailUrl2','FailUrl2Method'].map(k=>wire.get(k)).concat('fixture-password-one',['Shp_mode','Shp_shop'].map(k=>k+'='+wire.get(k))).join(':');
+  assert.equal(wire.get('OutSum'),'2365.50');assert.equal(wire.get('Receipt'),encodeURIComponent(receipt.replace('2490','2365.5')));
+  assert.equal(wire.get('SignatureValue'),createHash('sha256').update(canonical).digest('hex'));
+ }
 });
 
 test('renewal dispatch never acquires browser return fields even when a caller has an origin',async()=>{

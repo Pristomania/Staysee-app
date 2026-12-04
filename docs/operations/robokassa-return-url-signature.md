@@ -1,0 +1,7 @@
+# Initial checkout ReturnURL signature (2026-12-04)
+
+Initial POST checkout must sign the ReturnURL strings exactly as carried by the decoded form fields. `SuccessUrl2` and `FailUrl2` stay raw approved-origin URLs; the browser handles form transport encoding. Do not separately encode only their signature values. `Receipt` is different: it remains the explicitly encoded field built from exact saved JSON bytes, not reserialized or normalized.
+
+An existing unpaid invoice was diagnosed without entering card details or paying: same merchant/password, amount, receipt and invoice; encoded ReturnURL values only in the SHA256 input returned Robokassa error29; the raw values matching the POST fields opened the provider form. Repeating the old variant after opening the form still returned29, excluding a cached-success explanation. Removing return overrides also opened the form, confirming the problem was the ReturnURL modifiers rather than password1.
+
+Regression coverage uses an independent URLSearchParams form-encoding/HTTP-decoding boundary, both approved origins and a discounted amount. Initial checkout without return overrides and recurring children retain their existing signature protocol. Return destinations stay signed and strictly allowlisted. Password2 callback verification, amount/currency/receipt checks, fulfillment and idempotency are unchanged. Opening a form is not a successful-payment test or proof of settlement.

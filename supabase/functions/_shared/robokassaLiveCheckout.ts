@@ -28,9 +28,10 @@ export async function buildLiveCheckout(snapshot:Record<string,unknown>,config:L
  const amount=(snapshot.amount_kopecks/100).toFixed(2),receipt=encodeURIComponent(snapshot.receipt_json);
  const returnUrl=phase==='initial'&&config.returnOrigin?config.returnOrigin+'/':null;
  if(returnUrl&&!['https://staysee.ru/','https://app.stayseeai.online/'].includes(returnUrl))throw Error('invalid_return_origin');
- // Official ReturnURL protocol: URL-encoded destinations enter the signature;
- // the form carries raw URLs (its normal form encoding applies once).
- const destinations=returnUrl?`:${encodeURIComponent(returnUrl)}:GET:${encodeURIComponent(returnUrl)}:GET`:'';
+ // Sign the same ReturnURL values the provider receives after POST decoding.
+ // The browser applies transport encoding; encoding URLs only in the hash
+ // causes error29. Receipt remains its explicitly encoded saved field.
+ const destinations=returnUrl?`:${returnUrl}:GET:${returnUrl}:GET`:'';
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${config.merchantLogin}:${amount}:${invoice}:${receipt}${destinations}:${config.password1}:Shp_mode=live:Shp_shop=${config.merchantLogin}`));
  const fields:Record<string,string>={MerchantLogin:config.merchantLogin,InvoiceID:invoice,OutSum:amount,Description:snapshot.product_name,
   Receipt:receipt,Email:email,Culture:'ru',Encoding:'utf-8',Shp_mode:'live',Shp_shop:config.merchantLogin,
