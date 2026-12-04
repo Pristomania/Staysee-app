@@ -31,7 +31,7 @@ const main = read('src/main.tsx');
 assert(/<UpdateNotice \/>/.test(main), 'the notice (and the watcher in it) is on every screen');
 
 const notice = read('src/components/UpdateNotice.tsx');
-assert(/startAppUpdateWatcher\(/.test(notice) && /window\.location\.reload\(\)/.test(notice), 'the notice starts the watcher and its button reloads');
+assert(/startAppUpdateWatcher\(/.test(notice) && /onClick=\{\(\) => reloadPage\(\)\}/.test(notice), 'the notice starts the watcher and its button reloads (through the one door that says «leaving» first, reload-wiring.cases.test.mjs)');
 
 const watcher = read('src/lib/appUpdateWatcher.ts');
 assert(/visibilitychange/.test(watcher), 'it checks when the person comes back to the page');
