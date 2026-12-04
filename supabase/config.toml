@@ -59,3 +59,7 @@ verify_jwt = false
 # Error reports from the app on the person's phone or computer (migration 154). The public key is enough: the function cleans, limits and counts.
 [functions.client-error-report]
 verify_jwt = true
+
+# Prepared referral wallet and quotes: authenticated owner only, default disabled in runtime and DB.
+[functions.robokassa-referral]
+verify_jwt = true

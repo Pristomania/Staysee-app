@@ -5,10 +5,10 @@ import {packRows,voicePackRows} from '../../lib/planCopy';
 import {OFFER_META} from '../../content/legal/offer';
 import {PublicDocumentLink} from '../legal/PublicLegalLinks';
 import {FISCAL_ACCESS_NOTICE} from './SubscriptionApprovalCards';
-export function BillingPackCard({productId,enabled,onConfirm}:{productId:'pack100'|'voice60';enabled:boolean;onConfirm:()=>Promise<void>}){
+export function BillingPackCard({productId,enabled,onConfirm,payableKopecks}:{productId:'pack100'|'voice60';enabled:boolean;onConfirm:()=>Promise<void>;payableKopecks?:number}){
  const {theme}=useTheme(),heading=useId(),pending=useRef(false);
  const [accepted,setAccepted]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false);
- const voice=productId==='voice60',price=voice?VOICE_PACK.priceRub:PACK.priceRub;
+ const voice=productId==='voice60',price=payableKopecks!==undefined?payableKopecks/100:voice?VOICE_PACK.priceRub:PACK.priceRub;
  return <section aria-labelledby={heading} className={`space-y-5 rounded-2xl border p-5 sm:p-7 ${theme.surface} ${theme.border} ${theme.textPrimary}`}>
   <header><p className={`text-sm ${theme.textSecondary}`}>Разовая покупка</p><h1 id={heading} className="mt-2 text-2xl">{voice?`${VOICE_PACK.seconds/60} минут голоса`:`${PACK.messages} сообщений`}</h1></header>
   <p className="text-xl">{price.toLocaleString('ru-RU')} ₽</p>

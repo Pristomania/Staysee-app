@@ -16,6 +16,7 @@ import { hasAuthCallbackNotice } from './lib/authCallbackNotice';
 import { markAppReady, reloadPage, setReportRoute } from './lib/clientErrorReporter';
 import { hasRoomDeletedNotice } from './lib/roomDeletedNotice';
 import {readCheckoutEntry,checkoutEntryDecision,clearCheckoutEntryUrl} from './lib/checkoutEntry';
+import {captureReferralInvitation} from './lib/referralViewModel';
 import {
   WelcomeScreen,
   LoginScreen,
@@ -42,6 +43,7 @@ const PUBLIC_SCREENS = ['welcome', 'login', 'register', 'terms', 'privacy', 'pol
 const AUTH_ENTRY_SCREENS = ['welcome', 'login', 'register'] as const;
 
 function AppContent() {
+  useEffect(()=>{captureReferralInvitation(window.location.search,window.sessionStorage);},[]);
   const { has: planHas, loaded: planLoaded } = usePlan();
   const { user, loading, passwordRecoveryPending, emergencyResetAuth } = useAuth();
   const {

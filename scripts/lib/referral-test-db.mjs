@@ -7,6 +7,12 @@ export async function referralDatabase(){
  await db.exec(readFileSync(new URL('../../supabase/migrations/20261204170000_163_manual_billing_refunds.sql',import.meta.url),'utf8'));
  const file=new URL('../../supabase/migrations/20261204190000_164_referral_bonuses.sql',import.meta.url);
  if(existsSync(file))await db.exec(readFileSync(file,'utf8'));
+ const checkout=new URL('../../supabase/migrations/20261204191000_165_referral_checkout.sql',import.meta.url);
+ if(existsSync(checkout))await db.exec(readFileSync(checkout,'utf8'));
+ const renewal=new URL('../../supabase/migrations/20261204192000_166_referral_renewal.sql',import.meta.url);
+ if(existsSync(renewal))await db.exec(readFileSync(renewal,'utf8'));
+ const admin=new URL('../../supabase/migrations/20261204193000_167_referral_admin.sql',import.meta.url);
+ if(existsSync(admin))await db.exec(readFileSync(admin,'utf8'));
  return db;
 }
 export async function referralQuote(db,product='basic',use=false,user='11111111-1111-4111-8111-111111111111'){

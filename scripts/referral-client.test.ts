@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {createReferralApi,parseReferralQuote} from '../src/lib/referralClient';
+import {validBillingCart,validateBillingCheckout,createBillingApi} from '../src/lib/billingClient';
+const id='11111111-1111-4111-8111-111111111111',order='22222222-2222-4222-8222-222222222222';
+const quote={id,productId:'basic' as const,addVoice:false,grossKopecks:249000,welcomeDiscountKopecks:12450,bonusDiscountKopecks:0,payableKopecks:236550,expiresAt:'2099-12-01T00:00:00Z',renewalPriceKopecks:249000};
+const cart={productId:'basic' as const,addVoice:false,offerHash:'a'.repeat(64),recurringText:'consent',fiscalText:'fiscal',referral:{quote,useBonuses:false}};
+function form(){return {action:'https://auth.robokassa.ru/Merchant/Index.aspx',method:'POST',fields:{MerchantLogin:'StaySee_AI',InvoiceID:'2000000000001',OutSum:'2365.50',Description:'StaySee basic',Receipt:encodeURIComponent(JSON.stringify({sno:'usn_income',items:[{name:'StaySee basic',quantity:1,sum:2365.5,payment_method:'full_payment',payment_object:'service',tax:'none'}]})),Email:'fictional@example.invalid',Culture:'ru',Encoding:'utf-8',Shp_mode:'live',Shp_shop:'StaySee_AI',SignatureValue:'b'.repeat(64),ExpirationDate:'2099-12-01T00:00:00Z',Recurring:'true'}};}
+test('discounted checkout requires the exact validated quote, not an arbitrary cheaper amount',()=>{
+ assert.equal(validBillingCart(cart),true);assert.equal(validateBillingCheckout(form(),cart).fields.OutSum,'2365.50');
+ assert.throws(()=>validateBillingCheckout({...form(),fields:{...form().fields,OutSum:'1.00'}},cart));
+ for(const patch of [{payableKopecks:1},{bonusDiscountKopecks:100000},{grossKopecks:1.5},{welcomeDiscountKopecks:12449}])assert.throws(()=>parseReferralQuote({...quote,...patch}));
+ assert.equal(validBillingCart({...cart,referral:{quote:{...quote,productId:'premium'},useBonuses:false}}),false);
+});
+test('version2 creates only the frozen quote and checks returned snapshot',async()=>{
+ let header:string|null=null;let sent:Record<string,unknown>={};
+ const api=createBillingApi({baseUrl:'https://example.invalid/supabase',anonKey:'public',userId:id,session:async()=>({userId:id,token:'fictional'}),enabled:true,fetch:async(_url,init)=>{header=new Headers(init?.headers).get('x-staysee-billing-version');sent=JSON.parse(String(init?.body));return Response.json({orderId:order,checkout:form(),pricing:quote});}});
+ const created=await api.create(cart,order,new AbortController().signal);assert.equal(created.orderId,order);assert.equal(header,'2');assert.equal(sent.quoteId,id);assert.equal('payableKopecks' in sent,false);assert.equal('referral' in sent,false);
+});
+test('referral writes never replay when the session changes',async()=>{
+ let count=0,sessions=0;const api=createReferralApi({baseUrl:'https://example.invalid/supabase',anonKey:'public',userId:id,session:async()=>({userId:++sessions===1?id:order,token:'fictional'}),fetch:async()=>{count++;return Response.json({claimed:true,duplicate:false});}});
+ await assert.rejects(api.claim('a'.repeat(32),new AbortController().signal),/session_changed/);assert.equal(count,1);
+});

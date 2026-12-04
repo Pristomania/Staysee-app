@@ -13,15 +13,15 @@ export const FISCAL_ACCESS_NOTICE='При получении успешной о
 const rub=(value:number)=>value.toLocaleString('ru-RU')+' ₽';
 
 /** UI only: caller must authenticate, independently price and persist the accepted terms on the server. */
-export function SubscriptionCheckoutCard(props:{planId:PlanId;paymentEnabled?:boolean;onConfirm:(value:SubscriptionAcceptance)=>Promise<void>}){
+export function SubscriptionCheckoutCard(props:{planId:PlanId;paymentEnabled?:boolean;onConfirm:(value:SubscriptionAcceptance)=>Promise<void>;payableKopecks?:number}){
  return <Checkout key={`${props.planId}:${OFFER_META.sha256}`} {...props}/>;
 }
-function Checkout({planId,onConfirm,paymentEnabled=false}:{planId:PlanId;paymentEnabled?:boolean;onConfirm:(value:SubscriptionAcceptance)=>Promise<void>}){
+function Checkout({planId,onConfirm,paymentEnabled=false,payableKopecks}:{planId:PlanId;paymentEnabled?:boolean;onConfirm:(value:SubscriptionAcceptance)=>Promise<void>;payableKopecks?:number}){
  const {theme}=useTheme();
  const [accepted,setAccepted]=React.useState(false),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(false);
  const pending=React.useRef(false),heading=React.useId();
  if(planId!=='basic'&&planId!=='premium')throw Error('invalid_subscription_plan');
- const plan=PLANS[planId],recurringText=subscriptionConsent(plan),deal=betaDiscount(plan);
+ const plan=PLANS[planId],recurringText=subscriptionConsent(plan),deal=betaDiscount(plan),firstPrice=payableKopecks===undefined?plan.priceRub:payableKopecks/100;
  const confirm=async()=>{
   if(!paymentEnabled||!accepted||pending.current)return;
   pending.current=true;setBusy(true);setError(false);
@@ -32,10 +32,10 @@ function Checkout({planId,onConfirm,paymentEnabled=false}:{planId:PlanId;payment
   <header><p className={`text-sm ${theme.textSecondary}`}>Оформление подписки</p><h1 id={heading} className="mt-3" style={{fontFamily:"Georgia, 'Times New Roman', serif",fontSize:'clamp(1.75rem, 5vw, 2.25rem)',fontWeight:400,lineHeight:1.2,letterSpacing:'-0.025em'}}>{plan.label}</h1></header>
   {deal&&<p data-beta-discount className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-[#e6cd95] to-[#c9a96e] px-3 py-1 text-xs font-semibold text-[#16120a]"><Gift aria-hidden="true" size={14} strokeWidth={1.6}/>{deal.badge}</p>}
   <div className="space-y-3">
-   <div className="flex flex-wrap items-baseline gap-4"><p data-current-price className="text-4xl font-medium tracking-tight">{rub(plan.priceRub)}</p>{deal&&<s data-regular-price className={`relative inline-block text-lg ${theme.textPrimary}`} style={{opacity:0.8,textDecoration:'none'}}>{deal.oldPrice}<svg aria-hidden="true" viewBox="0 0 100 24" preserveAspectRatio="none" style={{position:'absolute',inset:0,width:'100%',height:'100%',overflow:'visible',pointerEvents:'none'}}><path d="M 1 21 L 99 3" fill="none" stroke="#c9a96e" strokeWidth="2.2" strokeLinecap="round"/></svg></s>}</div>
+   <div className="flex flex-wrap items-baseline gap-4"><p data-current-price className="text-4xl font-medium tracking-tight">{rub(firstPrice)}</p>{deal&&<s data-regular-price className={`relative inline-block text-lg ${theme.textPrimary}`} style={{opacity:0.8,textDecoration:'none'}}>{deal.oldPrice}<svg aria-hidden="true" viewBox="0 0 100 24" preserveAspectRatio="none" style={{position:'absolute',inset:0,width:'100%',height:'100%',overflow:'visible',pointerEvents:'none'}}><path d="M 1 21 L 99 3" fill="none" stroke="#c9a96e" strokeWidth="2.2" strokeLinecap="round"/></svg></s>}</div>
    <p data-plan-volume className={`text-sm leading-relaxed ${theme.textSecondary}`}>{plan.periodDays} дней · {plan.messages} сообщений · {plan.voiceMinutes} минут голоса</p>
   </div>
-  <dl className={`space-y-3 rounded-xl p-4 ${theme.bg}`}><div><dt className={`text-sm ${theme.textSecondary}`}>Первый платёж</dt><dd data-first-payment className="mt-1 text-2xl">{rub(plan.priceRub)}</dd></div><div><dt className={`text-sm ${theme.textSecondary}`}>Далее, каждые {plan.periodDays} дней во время беты</dt><dd data-recurring-payment className="mt-1 text-lg">{rub(plan.priceRub)}</dd></div></dl>
+  <dl className={`space-y-3 rounded-xl p-4 ${theme.bg}`}><div><dt className={`text-sm ${theme.textSecondary}`}>Первый платёж</dt><dd data-first-payment className="mt-1 text-2xl">{rub(firstPrice)}</dd></div><div><dt className={`text-sm ${theme.textSecondary}`}>Далее, каждые {plan.periodDays} дней во время беты</dt><dd data-recurring-payment className="mt-1 text-lg">{rub(plan.priceRub)}</dd></div></dl>
   <p className={`text-sm leading-relaxed ${theme.textSecondary}`}>Дата и время следующего списания по Москве появятся в «Тарифах» после оплаты.</p>
   <p className={`text-sm leading-relaxed ${theme.textSecondary}`}>Вы можете в любой момент отменить подписку в личном кабинете. Оплаченный доступ сохранится до конца периода.</p>
   <label className="flex min-h-11 cursor-pointer items-start gap-3"><input data-recurring-consent type="checkbox" checked={accepted} disabled={busy} onChange={event=>setAccepted(event.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[#c9a96e]"/><span className="min-w-0 text-sm leading-relaxed">{recurringText} <PublicDocumentLink document="terms" pinned className="underline underline-offset-4">Оферта, редакция {OFFER_META.version}</PublicDocumentLink></span></label>
@@ -46,13 +46,13 @@ function Checkout({planId,onConfirm,paymentEnabled=false}:{planId:PlanId;payment
 }
 
 /** onDisable must resolve true only after authoritative server confirmation. Never cancels anything itself. */
-export function SubscriptionManageCard(props:{subscription:ManagedSubscription;otherAutoRenew?:boolean;onDisable:()=>Promise<boolean>}){
+export function SubscriptionManageCard(props:{subscription:ManagedSubscription;otherAutoRenew?:boolean;onDisable:()=>Promise<boolean>;showNextPrice?:boolean}){
  return <Manage key={`${props.subscription.id}:${props.subscription.planId}`} {...props}/>;
 }
 export function subscriptionRenewalCopy(off:boolean,otherAutoRenew:boolean){
  return {status:off?(otherAutoRenew?'Автопродление этого тарифа отключено':'Автопродление отключено'):'Автопродление включено',body:off?(otherAutoRenew?'У этого тарифа автосписания отключены, но есть ожидающая подписка с включённым автопродлением. Её можно отключить ниже.':'Следующих автоматических списаний не будет. Оплаченный тариф действует до указанного срока.'):'Отключение остановит следующие автоматические списания и использование привязанной карты для них. Оплаченный тариф сохранится до конца срока.'};
 }
-function Manage({subscription:s,onDisable,otherAutoRenew=false}:{subscription:ManagedSubscription;otherAutoRenew?:boolean;onDisable:()=>Promise<boolean>}){
+function Manage({subscription:s,onDisable,otherAutoRenew=false,showNextPrice=true}:{subscription:ManagedSubscription;otherAutoRenew?:boolean;onDisable:()=>Promise<boolean>;showNextPrice?:boolean}){
  const {theme}=useTheme();
  const [cancelled,setCancelled]=React.useState(false);
  const heading=React.useId();
@@ -65,7 +65,7 @@ function Manage({subscription:s,onDisable,otherAutoRenew=false}:{subscription:Ma
  return <section aria-labelledby={heading} className={`space-y-5 rounded-2xl border p-5 sm:p-7 ${theme.surface} ${theme.border} ${theme.textPrimary}`}>
   <header><p className={`text-sm ${theme.textSecondary}`}>Управление подпиской</p><h1 id={heading} className="mt-2 text-2xl">{PLANS[s.planId].label}</h1></header>
   <p>Доступ оплачен до <strong className="font-medium">{date(s.accessUntil)}</strong>.</p>
-  {!off&&<p data-next-charge className={`text-sm leading-relaxed ${theme.textSecondary}`}>Следующее списание: {date(s.nextChargeAt!)} · {rub(s.nextAmountRub)}. Затем — каждые 30 дней, пока подписка включена.</p>}
+  {!off&&<p data-next-charge className={`text-sm leading-relaxed ${theme.textSecondary}`}>Следующее списание: {date(s.nextChargeAt!)}{showNextPrice?` · ${rub(s.nextAmountRub)}`:''}. Затем — каждые 30 дней, пока подписка включена.</p>}
   {off&&<p className={`text-sm leading-relaxed ${theme.textSecondary}`}>{renewalCopy.body}</p>}
   <div className="space-y-1">
    <p role="status" className={`text-sm ${theme.textSecondary}`}>{renewalCopy.status}</p>

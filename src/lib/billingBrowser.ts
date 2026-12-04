@@ -4,11 +4,14 @@ import {createBillingApi,validateBillingCheckout,type BillingCart,type BillingCh
 import {createLivePaymentStatusApi} from './livePaymentStatus';
 import {PAYMENT_AVAILABLE} from './payments';
 import type {BillingStorage} from './billingAttempt';
+import {createReferralApi} from './referralClient';
+export const REFERRALS_AVAILABLE=import.meta.env.VITE_STAYSEE_REFERRALS_ENABLED==='1';
 const session=async()=>{
  const {data,error}=await supabase.auth.getSession();
  return error||!data.session?null:{userId:data.session.user.id,token:data.session.access_token};
 };
 export const billingStorage:BillingStorage={getItem:k=>window.sessionStorage.getItem(k),setItem:(k,v)=>window.sessionStorage.setItem(k,v),removeItem:k=>window.sessionStorage.removeItem(k)};
+export function browserReferralApi(userId:string){const {url,anonKey}=resolveSupabasePublicConfig();return createReferralApi({baseUrl:url,anonKey,userId,session});}
 export function browserBillingApi(userId:string){
  const {url,anonKey}=resolveSupabasePublicConfig();
  const api=createBillingApi({baseUrl:url,anonKey,userId,session,enabled:PAYMENT_AVAILABLE});

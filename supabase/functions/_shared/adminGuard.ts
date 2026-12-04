@@ -85,9 +85,9 @@ export function decideAdminAccess(input: {
 
 // ── The request ──────────────────────────────────────────────────────────────────────────────────────────
 
-export type AdminAction = "overview" | "people" | "person" | "usage" | "costs" | "feedback" | "errors" | "labels" | "set_label" | "restore_resource" | "grant_messages" | "billing_orders" | "confirm_full_refund";
+export type AdminAction = "overview" | "people" | "person" | "usage" | "costs" | "feedback" | "errors" | "labels" | "set_label" | "restore_resource" | "grant_messages" | "billing_orders" | "confirm_full_refund" | "referral_report" | "referral_adjust" | "referral_reconcile_refund";
 
-const ACTIONS: readonly AdminAction[] = ["overview", "people", "person", "usage", "costs", "feedback", "errors", "labels", "set_label", "restore_resource", "grant_messages", "billing_orders", "confirm_full_refund"];
+const ACTIONS: readonly AdminAction[] = ["overview", "people", "person", "usage", "costs", "feedback", "errors", "labels", "set_label", "restore_resource", "grant_messages", "billing_orders", "confirm_full_refund", "referral_report", "referral_adjust", "referral_reconcile_refund"];
 
 export type AdminRequestResult =
   | { ok: true; action: AdminAction; params: Record<string, unknown> }
@@ -120,6 +120,19 @@ export function parseAdminRequest(body: unknown, nowMs: number = Date.now()): Ad
   const raw: Record<string, unknown> = isRecord(body.params) ? body.params : {};
 
   switch (action) {
+    case "referral_report": {
+      const since=isoOr(raw.since,new Date(nowMs-30*DAY_MS).toISOString()),until=isoOr(raw.until,new Date(nowMs).toISOString()),limit=intIn(raw.limit,50,1,100),offset=intIn(raw.offset,0,0,100000);
+      if(since===null||until===null||Date.parse(until)<=Date.parse(since)||limit===null||offset===null||(raw.search!==undefined&&(typeof raw.search!=="string"||raw.search.length>100)))return BAD;
+      return {ok:true,action,params:{since,until,limit,offset,search:raw.search??''}};
+    }
+    case "referral_adjust": {
+      if(typeof raw.user_id!=="string"||!UUID_RE.test(raw.user_id)||typeof raw.request_id!=="string"||!UUID_RE.test(raw.request_id)||typeof raw.amount_kopecks!=="number"||!Number.isSafeInteger(raw.amount_kopecks)||raw.amount_kopecks===0||Math.abs(raw.amount_kopecks)>1e9||typeof raw.reason!=="string"||raw.reason.trim().length<8||raw.reason.length>300)return BAD;
+      return {ok:true,action,params:{user_id:raw.user_id,request_id:raw.request_id,amount_kopecks:raw.amount_kopecks,reason:raw.reason.trim()}};
+    }
+    case "referral_reconcile_refund": {
+      if(typeof raw.order_id!=="string"||!UUID_RE.test(raw.order_id)||!(raw.user_id===null||typeof raw.user_id==="string"&&UUID_RE.test(raw.user_id))||typeof raw.invoice_id!=="string"||!/^[1-9][0-9]{0,15}$/.test(raw.invoice_id)||typeof raw.amount_kopecks!=="number"||!Number.isSafeInteger(raw.amount_kopecks)||raw.amount_kopecks<0||raw.amount_kopecks>1e9||typeof raw.request_id!=="string"||!UUID_RE.test(raw.request_id))return BAD;
+      return {ok:true,action,params:{order_id:raw.order_id,user_id:raw.user_id,invoice_id:raw.invoice_id,amount_kopecks:raw.amount_kopecks,request_id:raw.request_id}};
+    }
     case "billing_orders": {
       const limit=intIn(raw.limit,50,1,100),offset=intIn(raw.offset,0,0,100000);
       if(limit===null||offset===null||(raw.search!==undefined&&(typeof raw.search!=="string"||raw.search.length>100)))return BAD;
@@ -213,6 +226,9 @@ export function adminRpcCall(
   adminId: string,
 ): { name: string; args: Record<string, unknown> } {
   switch (action) {
+    case "referral_report":return {name:"admin_referral_report",args:{p_admin_id:adminId,p_since:params.since,p_until:params.until,p_search:params.search,p_limit:params.limit,p_offset:params.offset}};
+    case "referral_adjust":return {name:"admin_referral_adjust",args:{p_admin_id:adminId,p_user_id:params.user_id,p_amount_kopecks:params.amount_kopecks,p_reason:params.reason,p_request_id:params.request_id}};
+    case "referral_reconcile_refund":return {name:"admin_referral_reconcile_refund",args:{p_admin_id:adminId,p_order_id:params.order_id,p_expected_user:params.user_id,p_expected_invoice:params.invoice_id,p_amount_kopecks:params.amount_kopecks,p_request_id:params.request_id}};
     case "billing_orders":
       return {name:"admin_billing_orders",args:{p_admin_id:adminId,p_search:params.search??'',p_limit:params.limit??50,p_offset:params.offset??0}};
     case "confirm_full_refund":

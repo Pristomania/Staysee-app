@@ -4,6 +4,7 @@ import {ownerAlertMailer} from './ownerAlert.ts';
 import {ownerChannels} from './providerAlert.ts';
 import {sendPostboxMail} from './postboxMail.ts';
 import {billingNotificationText} from './robokassaBillingMail.ts';
+import {matureBillingReferralRewards} from './referralWorker.ts';
 
 async function deliver(row:Record<string,unknown>,session:BillingSession):Promise<boolean>{
  const text=billingNotificationText(row);
@@ -39,6 +40,7 @@ export function serveBillingWorker():void{
    const session:BillingSession={query:async(sql,args=[])=>({rows:await conn.unsafe(sql,args as never[]) as unknown as Record<string,unknown>[]})};
    let cycleFailed=config.enabled&&!credentialsValid;
    try{
+    await matureBillingReferralRewards(session,Deno.env.get('STAYSEE_REFERRALS_ENABLED')==='1');
     await session.query('SELECT public.queue_billing_notices()');
     // An expired initial checkout may have money in flight too. Only authoritative absence after its cutoff closes it.
     const unresolved=await session.query("SELECT o.id,o.invoice_id FROM public.billing_live_orders o JOIN public.billing_checkout_details d ON d.order_id=o.id WHERE o.status='pending' AND ((d.phase='renewal' AND d.dispatch_state NOT IN ('failed','not_sent') AND d.dispatch_at<clock_timestamp()-interval '10 minutes') OR (d.phase='initial' AND d.dispatch_state IS DISTINCT FROM 'failed' AND o.expires_at<clock_timestamp()-interval '15 minutes')) AND (d.reconcile_checked_at IS NULL OR d.reconcile_checked_at<clock_timestamp()-interval '30 minutes') ORDER BY coalesce(d.dispatch_at,o.expires_at) LIMIT 2");
