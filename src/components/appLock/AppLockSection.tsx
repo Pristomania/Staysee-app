@@ -1,8 +1,9 @@
-import { useState, useSyncExternalStore } from 'react';
-import { ChevronDown, Lock } from 'lucide-react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { ChevronDown, Fingerprint, Lock } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
-import { checkAppCode, hasAppCode, removeAppCode, skipAppCodeOffer } from '../../lib/appLock';
+import { checkAppCode, hasAppCode, hasFingerprint, removeAppCode, setFingerprint, skipAppCodeOffer } from '../../lib/appLock';
 import { appLockSession, rememberAppCodeNotice } from '../../lib/appLockSession';
+import { askFingerprint, fingerprintAvailable, nativeBridge } from '../../lib/nativeBiometric';
 import { CodePad } from './CodePad';
 import { NewCode } from './NewCode';
 
@@ -19,6 +20,44 @@ export function AppLockSection({ userId, cardClass, onPassword }: { userId: stri
   useSyncExternalStore(appLockSession.subscribe, appLockSession.version);
   const on = hasAppCode(window.localStorage, userId);
   const open = step.name !== 'closed';
+  // The fingerprint row exists only in the Android app, on a phone that has a fingerprint enrolled, and only while there is a code.
+  const [phoneHasFingerprint, setPhoneHasFingerprint] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const bridge = nativeBridge();
+    if (on && bridge) {
+      void fingerprintAvailable(bridge).then((available) => {
+        if (alive) setPhoneHasFingerprint(available);
+      });
+    } else {
+      setPhoneHasFingerprint(false);
+    }
+    return () => {
+      alive = false;
+    };
+  }, [on]);
+  const fingerprintOn = hasFingerprint(window.localStorage, userId);
+
+  async function switchFingerprint() {
+    if (busy) return;
+    if (fingerprintOn) {
+      setFingerprint(window.localStorage, userId, false);
+      appLockSession.codeSaved();
+      setNote('Отпечаток выключен.');
+      return;
+    }
+    setBusy(true);
+    const answer = await askFingerprint(nativeBridge(), 'Приложите палец, чтобы открывать приложение отпечатком.');
+    setBusy(false);
+    if (answer === 'ok') {
+      setNote(setFingerprint(window.localStorage, userId, true) ? 'Отпечаток включён.' : 'Не получилось сохранить выбор: браузер не даёт ничего запоминать.');
+      appLockSession.codeSaved();
+    } else if (answer === 'unavailable') {
+      setNote('Отпечаток сейчас недоступен на этом телефоне.');
+    } else if (answer === 'failed') {
+      setNote('Отпечаток не подошёл. Попробуйте ещё раз.');
+    }
+  }
 
   async function current(code: string, then: 'change' | 'off') {
     if (busy) return;
@@ -71,6 +110,18 @@ export function AppLockSection({ userId, cardClass, onPassword }: { userId: stri
           <button type="button" onClick={() => { setNote(null); setStep({ name: 'current', then: 'change' }); }} className={action}>Сменить код</button>
           <button type="button" onClick={() => { setNote(null); setStep({ name: 'current', then: 'off' }); }} className={action}>Выключить код</button>
         </div>
+      )}
+      {on && phoneHasFingerprint && (step.name === 'closed' || step.name === 'menu') && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void switchFingerprint()}
+          className={`${cardClass} mt-1.5 w-full flex items-center gap-3 px-4 py-3 text-left ${theme.surfaceHover} transition-colors`}
+        >
+          <Fingerprint className={`w-4 h-4 ${theme.textSecondary} shrink-0 opacity-75`} strokeWidth={1.5} />
+          <span className={`${theme.textPrimary} text-sm font-light flex-1`}>Открывать отпечатком</span>
+          <span className={`${theme.textMuted} text-xs font-light`}>{fingerprintOn ? 'включено' : 'выключено'}</span>
+        </button>
       )}
       {step.name === 'current' && (
         <div className={`${cardClass} mt-1.5 px-4 py-4`}>

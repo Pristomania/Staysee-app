@@ -1,7 +1,9 @@
+import { Fingerprint } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTheme } from '../../context/ThemeContext';
-import { AWAY_LOCK_MS, checkAppCode, hasAppCode, shouldAskAfterAway, shouldOfferAppCode, skipAppCodeOffer } from '../../lib/appLock';
+import { AWAY_LOCK_MS, checkAppCode, hasAppCode, hasFingerprint, shouldAskAfterAway, shouldOfferAppCode, skipAppCodeOffer } from '../../lib/appLock';
 import { appLockSession, rememberAppCodeNotice } from '../../lib/appLockSession';
+import { askFingerprint, nativeBridge } from '../../lib/nativeBiometric';
 import { CodePad } from './CodePad';
 import { NewCode } from './NewCode';
 
@@ -32,6 +34,10 @@ export function AppLockGate(props: {
   const offering = !!userId && offer && !locked && gaveUp !== userId && shouldOfferAppCode(window.localStorage, userId);
   const covered = locked || offering;
   const under = useRef<HTMLDivElement>(null);
+  // The fingerprint (Android app only, and only for a person who switched it on in the cabinet): a quicker way to the same lock.
+  const touchable = locked && !!userId && hasFingerprint(window.localStorage, userId) && nativeBridge() !== null;
+  const touching = useRef(false);
+  const askedOnce = useRef(false);
 
   useEffect(() => {
     const element = under.current;
@@ -80,6 +86,37 @@ export function AppLockGate(props: {
     };
   }, [userId, locked]);
 
+  async function withFingerprint() {
+    if (!userId || touching.current) return;
+    touching.current = true;
+    try {
+      const answer = await askFingerprint(nativeBridge(), 'Приложение закрыто кодом.');
+      if (answer === 'ok') {
+        appLockSession.open(userId);
+      } else if (answer === 'unavailable') {
+        setProblem('Отпечаток сейчас не работает. Введите код.');
+      } else if (answer === 'failed') {
+        setProblem('Отпечаток не подошёл. Введите код.');
+      }
+    } finally {
+      touching.current = false;
+    }
+  }
+
+  // The window is asked for once when the lock closes over the app (a cancel leaves the code and the button), not again and again.
+  useEffect(() => {
+    if (!locked) {
+      askedOnce.current = false;
+      return;
+    }
+    if (touchable && !askedOnce.current) {
+      askedOnce.current = true;
+      void withFingerprint();
+    }
+    // withFingerprint reads only refs and the user; it is made anew on every render on purpose.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locked, touchable]);
+
   /** «Пропустить», or a code that could not be kept. */
   function noCode(user: string) {
     skipAppCodeOffer(window.localStorage, user);
@@ -126,6 +163,12 @@ export function AppLockGate(props: {
             {problem ?? ''}
           </p>
           <CodePad onCode={(code) => void enter(code)} busy={busy} />
+          {touchable && (
+            <button type="button" disabled={busy} onClick={() => void withFingerprint()} className={`mt-6 flex items-center gap-2 text-sm font-light ${theme.btnText}`}>
+              <Fingerprint className="w-5 h-5 shrink-0" strokeWidth={1.5} />
+              Открыть отпечатком
+            </button>
+          )}
           <button type="button" disabled={busy} onClick={() => void withPassword()} className={`mt-7 text-xs font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}>
             Забыли код? Войти с паролем
           </button>

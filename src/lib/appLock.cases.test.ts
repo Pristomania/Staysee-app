@@ -1,5 +1,5 @@
 /** The code on the app against other people's eyes (owner's request of 29.11.2026). Run: npx tsx src/lib/appLock.cases.test.ts */
-import { AWAY_LOCK_MS, checkAppCode, hasAppCode, isAppCode, removeAppCode, saveAppCode, shouldAskAfterAway, shouldOfferAppCode, skipAppCodeOffer, WRONG_CODE_LIMIT } from './appLock.ts';
+import { AWAY_LOCK_MS, checkAppCode, hasAppCode, hasFingerprint, isAppCode, removeAppCode, saveAppCode, setFingerprint, shouldAskAfterAway, shouldOfferAppCode, skipAppCodeOffer, WRONG_CODE_LIMIT } from './appLock.ts';
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -62,6 +62,21 @@ async function main() {
   skipAppCodeOffer(fresh, 'anna');
   assert(!shouldOfferAppCode(fresh, 'anna') && shouldOfferAppCode(fresh, 'boris'), 'skipped by one account only');
   assert(!shouldOfferAppCode(broken, 'anna'), 'not offered where nothing is kept');
+
+  // The fingerprint (Android app, 04.12.2026): a choice of one account on one device, always behind a code.
+  const finger = memory();
+  assert(!hasFingerprint(finger, 'anna'), 'off at first');
+  assert(!setFingerprint(finger, 'anna', true), 'cannot be on without a code (it is only a quicker way to the same lock)');
+  await saveAppCode(finger, 'anna', '4821');
+  assert(setFingerprint(finger, 'anna', true) && hasFingerprint(finger, 'anna') && !hasFingerprint(finger, 'boris'), 'on for one account');
+  await saveAppCode(finger, 'anna', '1357');
+  assert(hasFingerprint(finger, 'anna'), 'a changed code keeps the fingerprint');
+  assert(setFingerprint(finger, 'anna', false) && !hasFingerprint(finger, 'anna'), 'switched off');
+  setFingerprint(finger, 'anna', true);
+  removeAppCode(finger, 'anna');
+  assert(!hasFingerprint(finger, 'anna'), 'the fingerprint goes with the code (no code, nothing to open quicker)');
+  assert(![...finger.values.keys()].some((key) => key.includes('fingerprint')), 'and leaves nothing behind');
+  assert(!hasFingerprint(broken, 'anna') && !setFingerprint(broken, 'anna', true), 'a browser that keeps nothing has no fingerprint, and says so');
 
   console.log('appLock OK');
 }
