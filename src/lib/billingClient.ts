@@ -1,6 +1,7 @@
 import {PACK,PLANS,VOICE_PACK} from './plans';
 import {parseReferralQuote} from './referralParsing';
 import type {ReferralQuote} from './referralTypes';
+import {parseRecoveryOrder,parseRecoveredCheckout} from './billingRecovery';
 
 export type BillingProduct='basic'|'premium'|'pack100'|'voice60';
 export type BillingCart={productId:BillingProduct;addVoice:boolean;offerHash:string;recurringText:string;fiscalText:string;referral?:{quote:ReferralQuote;useBonuses:boolean}};
@@ -103,6 +104,17 @@ export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:s
   try{return await Promise.race([work(),deadline]);}finally{clearTimeout(timer);signal.removeEventListener('abort',cancel);abort.abort();}
  };
  return {
+  async recoveries(signal:AbortSignal,orderId?:string){
+   if(orderId!==undefined&&!isBillingUuid(orderId))return bad();
+   const raw=await request('robokassa-subscription','POST',{operation:'list-checkouts',...(orderId?{orderId}:{})},signal);
+   if(!object(raw)||!exact(raw,['orders'])||!Array.isArray(raw.orders)||raw.orders.length>20)return bad();
+   const orders=raw.orders.map(parseRecoveryOrder);if(new Set(orders.map(o=>o.orderId)).size!==orders.length)return bad();return orders;
+  },
+  async resumeCheckout(orderId:string,signal:AbortSignal){
+   if(!options.enabled||!isBillingUuid(orderId))throw Error('payments_disabled');
+   const raw=await request('robokassa-subscription','POST',{operation:'resume-checkout',orderId},signal);
+   const result=parseRecoveredCheckout(raw);if(result.order.orderId!==orderId)return bad();return result;
+  },
   async create(cart:BillingCart,key:string,signal:AbortSignal):Promise<BillingCreated>{
    if(!options.enabled)throw Error('payments_disabled');
    if(!validBillingCart(cart)||!isBillingUuid(key))throw Error('invalid_cart');

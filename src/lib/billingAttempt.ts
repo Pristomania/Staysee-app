@@ -1,5 +1,6 @@
 import {BillingClientError,BillingPrecreationError,isBillingUuid,validBillingCart,type BillingCart,type BillingCheckout,type BillingCreated} from './billingClient';
 import type {LivePaymentStatus} from './livePaymentStatus';
+import {readRecoveryReference,recoveryLinkOrder} from './billingRecovery';
 export type BillingStorage=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 export type BillingAttempt={cart:BillingCart;idempotencyKey:string;orderId?:string;invoiceId?:string};
 export type BillingAttemptState={phase:'loading'|'ready'|'creating'|'pending'|'result'|'error';attempt?:BillingAttempt;result?:LivePaymentStatus;error?:string};
@@ -15,10 +16,11 @@ export function readBillingAttempt(userId:string,storage:BillingStorage):Billing
 }
 export function shouldResumeBillingReturn(search:string,userId:string,recovery:boolean,storage:BillingStorage):boolean{
  if(recovery)return false;
+ if(recoveryLinkOrder(search))return true; // Opens tariffs only; the server still verifies the order owner.
  try{
   const q=new URLSearchParams(search),names=['InvId','InvoiceID','Shp_mode','Shp_shop','IsTest'];
   if(names.some(k=>q.getAll(k).length>1)||q.has('InvId')&&q.has('InvoiceID')||q.get('Shp_mode')!=='live'||q.get('Shp_shop')!=='StaySee_AI'||q.has('IsTest')&&q.get('IsTest')!=='0')return false;
-  const own=readBillingAttempt(userId,storage);return !!own?.orderId&&!!own.invoiceId&&(q.get('InvId')??q.get('InvoiceID'))===own.invoiceId;
+  const own=readBillingAttempt(userId,storage)??readRecoveryReference(storage,userId);return !!own?.orderId&&!!own.invoiceId&&(q.get('InvId')??q.get('InvoiceID'))===own.invoiceId;
  }catch{return false;}
 }
 export class BillingAttemptController{
@@ -66,11 +68,15 @@ export class BillingAttemptController{
  async check(){
   if(this.disposed||this.busy||!this.state.attempt?.orderId)return;
   this.busy=true;const previous=this.state,attempt=previous.attempt!;
-  try{const result=await this.api.status(attempt.orderId!,this.abort.signal);this.update({phase:result.order.status==='pending'?'pending':'result',attempt,result});}
-  catch{this.update({...previous,phase:'error',error:'status_unavailable'});}finally{this.busy=false;}
+  try{const result=await this.api.status(attempt.orderId!,this.abort.signal);if(this.state.attempt?.orderId!==attempt.orderId)return;this.update({phase:result.order.status==='pending'?'pending':'result',attempt,result});}
+  catch{if(this.state.attempt?.orderId===attempt.orderId)this.update({...previous,phase:'error',error:'status_unavailable'});}finally{this.busy=false;}
  }
  finish(){
   if(this.disposed||this.busy||this.state.result?.order.status!=='applied')return;
+  try{this.storage.removeItem(storageKey(this.userId));this.update({phase:'ready'});}catch{this.update({...this.state,error:'storage'});}
+ }
+ forgetClosedOrder(id:string){
+  if(this.disposed||this.state.phase==='creating'||this.state.attempt?.orderId!==id)return;
   try{this.storage.removeItem(storageKey(this.userId));this.update({phase:'ready'});}catch{this.update({...this.state,error:'storage'});}
  }
 }
