@@ -50,7 +50,8 @@ describe("every page carries what a buyer and the payment service must see", () 
       assert.match(html, new RegExp(`<link rel="canonical" href="https://stayseeai\\.online/${file.replace(".", "\\.")}">`));
       assert.ok(html.includes(SELLER.inn) && html.includes(SELLER.ogrnip), "ИНН and ОГРНИП in the footer");
       assert.ok(html.includes(SELLER.email));
-      for (const link of ["/pricing.html", "/offer.html", "/app-privacy.html", "/consent.html", "/contacts.html", "/privacy.html"]) {
+      assert.doesNotMatch(html, /лист[а-яё]*\s+ожидан|waitlist|href="\/privacy\.html"/i);
+      for (const link of ["/pricing.html", "/offer.html", "/app-privacy.html", "/consent.html", "/contacts.html"]) {
         assert.ok(html.includes(`href="${link}"`), `${file} links to ${link}`);
       }
     });

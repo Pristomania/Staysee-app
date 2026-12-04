@@ -1,5 +1,5 @@
 // Pages for the public site (https://stayseeai.online): tariffs, the offer, the app's privacy policy, the consent and
-// the contacts. The application is at app.stayseeai.online; the public storefront and its waitlist remain here.
+// the contacts. The application is at app.stayseeai.online; the public storefront remains here.
 // The legal pages are rendered from the same documents the app shows (docs/legal), so the two never drift apart.
 // The look copies the site's existing document page (privacy.html). Authored copy follows the site's rule: no long dash.
 
@@ -254,7 +254,6 @@ function layout({ file, title, description, eyebrow, body }) {
           <a href="/offer.html">Договор-оферта</a>
           <a href="/app-privacy.html">Политика обработки персональных данных приложения</a>
           <a href="/consent.html">Согласие на обработку персональных данных</a>
-          <a href="/privacy.html">Политика обработки данных листа ожидания</a>
           <a href="/contacts.html">Контакты и реквизиты</a>
         </div>
         <div>
