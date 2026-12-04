@@ -64,8 +64,36 @@ export async function saveAppCode(store: CodeStore, userId: string, code: string
 export function removeAppCode(store: CodeStore, userId: string): void {
   try {
     store.removeItem(keyOf(userId));
+    // The fingerprint is only a quicker way to the same lock: with no code there is nothing for it to open.
+    store.removeItem(fingerprintKeyOf(userId));
   } catch {
     // Nothing was kept.
+  }
+}
+
+const fingerprintKeyOf = (userId: string) => `staysee-app-fingerprint:${userId}`;
+
+/** «Открывать отпечатком» (Android app, 04.12.2026): the person's choice on this device, kept next to the code and gone with it. */
+export function hasFingerprint(store: CodeStore, userId: string): boolean {
+  try {
+    return store.getItem(fingerprintKeyOf(userId)) === '1' && read(store, userId) !== 'none';
+  } catch {
+    return false;
+  }
+}
+
+/** false when it could not be kept, or when there is no code to open quicker (it is never on by itself). */
+export function setFingerprint(store: CodeStore, userId: string, on: boolean): boolean {
+  try {
+    if (!on) {
+      store.removeItem(fingerprintKeyOf(userId));
+      return true;
+    }
+    if (read(store, userId) === 'none') return false;
+    store.setItem(fingerprintKeyOf(userId), '1');
+    return store.getItem(fingerprintKeyOf(userId)) === '1';
+  } catch {
+    return false;
   }
 }
 
