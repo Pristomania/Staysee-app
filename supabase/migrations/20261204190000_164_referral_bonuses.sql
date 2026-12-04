@@ -1,5 +1,7 @@
 -- Prepared referral program; never enables payments, signup, or the program.
-CREATE TABLE public.referral_settings(singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),enabled boolean NOT NULL DEFAULT false);
+CREATE TABLE public.referral_settings(
+ singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),enabled boolean NOT NULL DEFAULT false
+);
 INSERT INTO public.referral_settings DEFAULT VALUES;
 CREATE TABLE public.referral_wallets(
  user_id uuid PRIMARY KEY REFERENCES auth.users ON DELETE CASCADE,
@@ -7,7 +9,9 @@ CREATE TABLE public.referral_wallets(
  pending_kopecks bigint NOT NULL DEFAULT 0 CHECK(pending_kopecks>=0),
  reserved_kopecks bigint NOT NULL DEFAULT 0 CHECK(reserved_kopecks>=0)
 );
-CREATE TABLE public.referral_codes(user_id uuid PRIMARY KEY REFERENCES auth.users ON DELETE CASCADE,code text NOT NULL UNIQUE CHECK(code~'^[a-f0-9]{32}$'));
+CREATE TABLE public.referral_codes(
+ user_id uuid PRIMARY KEY REFERENCES auth.users ON DELETE CASCADE,code text NOT NULL UNIQUE CHECK(code~'^[a-f0-9]{32}$')
+);
 CREATE TABLE public.referral_links(
  user_id uuid PRIMARY KEY REFERENCES auth.users ON DELETE CASCADE,
  inviter_id uuid REFERENCES auth.users ON DELETE SET NULL,

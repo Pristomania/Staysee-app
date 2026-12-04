@@ -6,6 +6,16 @@ const enabled=async db=>db.exec('update referral_settings set enabled=true');
 const wallet=(db,user=uid)=>rpc(db,'get_my_referral_wallet',[],user);
 const seed=(db,user,amount,key='fixture-credit')=>scalar(db,'select referral_write($1,$2,$3,0,0,$4,null) as value',[user,key,amount,'adjustment']);
 
+test('deleting Auth removes invitation credentials and wallet, but anonymizes the financial journal',async()=>{
+ const db=await referralDatabase();try{
+  await enabled(db);await wallet(db,other);await seed(db,other,10000);
+  await db.query('delete from auth.users where id=$1',[other]);
+  assert.equal(await scalar(db,'select count(*)::int as value from referral_codes where user_id=$1',[other]),0);
+  assert.equal(await scalar(db,'select count(*)::int as value from referral_wallets where user_id=$1',[other]),0);
+  assert.equal(await scalar(db,'select user_id as value from referral_ledger where source_key=$1',['fixture-credit']),null);
+ }finally{await db.close();}
+});
+
 test('off mode exposes no usable invitation and cannot create a referral',async()=>{
  const db=await referralDatabase();try{
   const w=await wallet(db);assert.equal(w.enabled,false);assert.equal(w.code,null);assert.equal(w.availableKopecks,0);
