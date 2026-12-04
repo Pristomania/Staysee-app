@@ -20,8 +20,8 @@ import {
 } from "../_shared/voice/cloudruVoice.ts";
 import { YANDEX_SPEECH_KEY_ENV, speakPartOnYandex, transcribeOnYandex } from "../_shared/voice/yandexVoice.ts";
 import type { VoiceOption } from "../_shared/voice/voiceCatalog.ts";
-import { isHostFailure } from "../_shared/yandexRoute.ts";
 import { handleVoice, type VoiceAllowance, type VoiceDeps, voiceSwitchedOn } from "../_shared/voice/service.ts";
+import { hostTrouble } from "../_shared/voice/cloudruTrouble.ts";
 import { describeVoiceFailure } from "../_shared/voice/failureNote.ts";
 import { openWithOneMoreTry } from "../_shared/voice/socketRetry.ts";
 import { openTlsStream } from "../_shared/voice/tlsStream.ts";
@@ -57,12 +57,6 @@ let cloudruLeftUntil = 0;
 
 const speechKey = (): string | null => Deno.env.get(YANDEX_SPEECH_KEY_ENV) || null;
 const cloudruLeftAlone = (): boolean => Date.now() < cloudruLeftUntil && speechKey() !== null;
-
-/** Whether a failure is the host's: then the reserve is asked. A bad recording or a bad request (4xx) is not. */
-function hostTrouble(error: unknown): boolean {
-  if (error instanceof CloudruVoiceError) return isHostFailure(error.status === undefined ? { networkError: true } : { status: error.status });
-  return true;
-}
 
 async function noteCloudruTrouble(error: unknown): Promise<void> {
   cloudruLeftUntil = Date.now() + CLOUDRU_LEFT_ALONE_MS;

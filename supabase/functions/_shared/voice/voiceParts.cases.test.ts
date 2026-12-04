@@ -227,4 +227,16 @@ describe("the two requests to Cloud.ru", () => {
       await assert.rejects(speakPart(far.socket, "т", "Bab-Energetic", () => {}), CloudruVoiceError);
     }
   });
+
+  it("tells a refusal of the text itself («Speech synthesis failed», 04.12.2026) from the other errors, and names the kind of the error without any text", async () => {
+    const refusal = events({ type: "error", error: { type: "server_error", code: "upstream_error", message: "Speech synthesis failed" } });
+    await assert.rejects(speakPart(refusal.socket, "т", "Bab-Energetic", () => {}), (e: CloudruVoiceError) =>
+      e.textRefused === true && e.message === "speech refused (server_error/upstream_error)" && e.status === undefined);
+    const busy = events({ type: "error", error: { type: "rate_limit_error", code: "rate_limit_exceeded", message: "slow down" } });
+    await assert.rejects(speakPart(busy.socket, "т", "Bab-Energetic", () => {}), (e: CloudruVoiceError) =>
+      e.textRefused === false && e.message === "speech refused (rate_limit_error/rate_limit_exceeded)");
+    const bare = events({ type: "error" }, { type: "error", error: { type: "Ёлки текст!", code: 7 } });
+    await assert.rejects(speakPart(bare.socket, "т", "Bab-Energetic", () => {}), (e: CloudruVoiceError) => e.textRefused === false && e.message === "speech refused");
+    await assert.rejects(speakPart(events({ type: "error", error: { type: "Ёлки текст!", code: 7 } }).socket, "т", "Bab-Energetic", () => {}), (e: CloudruVoiceError) => e.message === "speech refused");
+  });
 });

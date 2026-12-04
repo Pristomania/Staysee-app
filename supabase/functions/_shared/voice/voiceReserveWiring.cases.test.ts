@@ -13,7 +13,8 @@ const migration = read("../../../migrations/20261203100000_157_conversation_voic
 
 describe("the reserve in the function", () => {
   it("asks Yandex only after a failure of the host of Cloud.ru, never for a recording or a request that is itself at fault", () => {
-    assert.match(index, /function hostTrouble\(error: unknown\): boolean \{\n\s+if \(error instanceof CloudruVoiceError\) return isHostFailure\(/);
+    // The judgement itself lives in cloudruTrouble.ts (cloudruTrouble.cases.test.ts).
+    assert.match(index, /import \{ hostTrouble \} from "\.\.\/_shared\/voice\/cloudruTrouble\.ts";/);
     assert.match(index, /if \(!key \|\| !hostTrouble\(error\)\) throw error;/, "dictation");
     assert.match(index, /if \(heard \|\| signal\.aborted \|\| !speechKey\(\) \|\| !hostTrouble\(error\)\) throw error;/, "listening: never after a sound of the part, never after a stop");
   });
