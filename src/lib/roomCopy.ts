@@ -7,6 +7,8 @@ export const ROOM_COPY = {
   createRoom: 'Создать комнату',
   alreadyHaveRoom: 'У меня уже есть комната',
   leaveRoom: 'Выйти из комнаты',
+  // At the top of the cabinet: which address this room is signed in with (the owner switches between accounts).
+  signedInAs: 'Вы вошли как',
   // After the press: where to leave. «Only here» keeps the room open on the other phones and computers of the person.
   leaveRoomWhere: 'Где выйти?',
   leaveRoomHere: 'Только на этом устройстве',

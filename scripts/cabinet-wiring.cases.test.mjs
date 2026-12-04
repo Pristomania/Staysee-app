@@ -1,0 +1,33 @@
+// The cabinet («Контекст») after the owner's remarks of 04.12.2026: the list of documents stays open after a document is read, and the
+// screen says which address is signed in (she switches between accounts and could not tell them apart).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r/g, '');
+const profile = read('src/components/screens/ProfileScreen.tsx');
+
+describe('the list of documents in the cabinet', () => {
+  it('comes back open after a document is read, so the others can be read too', () => {
+    assert.match(profile, /const \[legalOpen, setLegalOpen\] = useState\(\(\) => documentsOpenOnReturn\(\)\);/);
+    assert.match(profile, /keepDocuments\.current = true;\n\s+navigateTo\(screen, \{ legalReturnScreen: 'profile' \}\);/, 'the press of a document says it before leaving');
+  });
+
+  it('closes by itself when the person goes anywhere else, and the memory is kept only while a document is being read', () => {
+    assert.match(profile, /const keepDocuments = useRef\(false\);/);
+    assert.match(profile, /useEffect\(\(\) => \(\) => \{ setDocumentsOpenOnReturn\(keepDocuments\.current\); \}, \[\]\);/, 'leaving the cabinet for anything but a document forgets it');
+    assert.match(read('src/lib/cabinetDocuments.ts'), /export function setDocumentsOpenOnReturn\(open: boolean\): void/);
+  });
+});
+
+describe('the address in the cabinet', () => {
+  it('is shown at the top, before the plan card, in plain words', () => {
+    assert.match(read('src/lib/roomCopy.ts'), /signedInAs: 'Вы вошли как'/);
+    const at = profile.indexOf('ROOM_COPY.signedInAs');
+    assert.ok(at > 0, 'the line is there');
+    assert.ok(at < profile.indexOf('{counter && ('), 'above the plan card');
+    assert.match(profile, /\{user\?\.email && \(/);
+    assert.match(profile, /\{user\.email\}/);
+    assert.match(profile, /break-all/, 'a long address wraps instead of leaving the screen');
+  });
+});
