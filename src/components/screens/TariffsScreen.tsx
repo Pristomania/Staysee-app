@@ -10,14 +10,13 @@ import { PAYMENT_AVAILABLE } from '../../lib/payments';
 import { counterLine, renewalLine } from '../../lib/messageCounter';
 import { betaDiscount, BETA_NOTE, PACK_TITLE, PAYMENT_STATUS_LINE, VOICE_PACK_TITLE, packPriceLine, packRows, priceLine, voicePackPriceLine, voicePackRows } from '../../lib/planCopy';
 import { planCard, VOLUME_TITLE } from '../../lib/planCards';
-import { PLANS, type PlanId } from '../../lib/plans';
+import { PLANS } from '../../lib/plans';
+import { tariffSectionOrder } from '../../lib/paymentPresentation';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
 import { PaymentTestEntry } from '../payments/PaymentTestEntry';
 import { BillingCheckNotice } from '../payments/BillingCheckNotice';
 import { VoiceMinutesLine } from '../VoiceMinutesLine';
 import { useAuth } from '../../context/AuthContext';
-
-const ORDER: PlanId[] = ['free', 'basic', 'premium'];
 
 /**
  * The tariffs inside the cabinet: what each plan gives, the person's own counter, and the way to payment. Every closed
@@ -69,7 +68,20 @@ export function TariffsScreen() {
         <BillingPaymentEntry productId={product} onClose={()=>setProduct(null)}/>
         {!product&&<>
         <PaymentTestEntry />
-        {ORDER.map((id) => {
+        {tariffSectionOrder(tier, loaded).map((id) => {
+          if(id==='pack100')return <section key={id} data-pack className={`${card} px-5 py-5`}>
+            <p className={`${theme.textPrimary} mb-1 text-base font-light`}>{PACK_TITLE}</p>
+            <p className={`${theme.textSecondary} mb-4 text-sm font-light`}>{packPriceLine()}</p>
+            <ul className="mb-4 space-y-2">{packRows().map(has)}</ul>
+            <button type="button" disabled={!loaded} onClick={()=>{if(loaded)setProduct('pack100');}} className={`w-full rounded-xl border py-3 text-sm font-light transition-all disabled:opacity-50 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnText}`}>Перейти к покупке</button>
+          </section>;
+          if(id==='voice60')return <section key={id} data-pack-voice className={`${card} px-5 py-5`}>
+            <p className={`${theme.textPrimary} mb-1 text-base font-light`}>{VOICE_PACK_TITLE}</p>
+            <p className={`${theme.textSecondary} mb-4 text-sm font-light`}>{voicePackPriceLine()}</p>
+            <ul className="mb-4 space-y-2">{voicePackRows().map(has)}</ul>
+            {loaded&&tier==='free'&&<p className={`${theme.textMuted} mb-3 text-xs`}>Доступно на платных тарифах.</p>}
+            <button type="button" disabled={!loaded || tier==='free'} onClick={()=>{if(loaded&&tier!=='free')setProduct('voice60');}} className={`w-full rounded-xl border py-3 text-sm font-light transition-all disabled:opacity-50 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnText}`}>Перейти к покупке</button>
+          </section>;
           const plan = PLANS[id];
           const isCurrent = loaded && id === tier;
           const deal = betaDiscount(plan);
@@ -140,36 +152,6 @@ export function TariffsScreen() {
             </section>
           );
         })}
-        {/* Bought messages: for any plan, spent after the plan's own. Like the plans' buttons, this cannot take money yet. */}
-        <section data-pack className={`${card} px-5 py-5`}>
-          <p className={`${theme.textPrimary} mb-1 text-base font-light`}>{PACK_TITLE}</p>
-          <p className={`${theme.textSecondary} mb-4 text-sm font-light`}>{packPriceLine()}</p>
-          <ul className="mb-4 space-y-2">
-            {packRows().map((text) => (
-              <li key={text} className="flex items-start gap-2.5">
-                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#c9a96e]" strokeWidth={1.8} />
-                <span className={`${theme.textSecondary} text-sm font-light`}>{text}</span>
-              </li>
-            ))}
-          </ul>
-          <button
-            type="button"
-            disabled={!loaded}
-            onClick={()=>{if(loaded)setProduct('pack100');}}
-            className={`w-full rounded-xl border py-3 text-sm font-light transition-all duration-200 disabled:opacity-50 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`}
-          >
-            Перейти к покупке
-          </button>
-        </section>
-        <section data-pack-voice className={`${card} px-5 py-5`}>
-          <p className={`${theme.textPrimary} mb-1 text-base font-light`}>{VOICE_PACK_TITLE}</p>
-          <p className={`${theme.textSecondary} mb-4 text-sm font-light`}>{voicePackPriceLine()}</p>
-          <ul className="mb-4 space-y-2">{voicePackRows().map(has)}</ul>
-          {loaded&&tier==='free'&&<p className={`${theme.textMuted} mb-3 text-xs`}>Доступно на платных тарифах.</p>}
-          <button type="button" disabled={!loaded || tier==='free'} onClick={()=>{if(loaded&&tier!=='free')setProduct('voice60');}} className={`w-full rounded-xl border py-3 text-sm font-light transition-all disabled:opacity-50 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnText}`}>
-            Перейти к покупке
-          </button>
-        </section>
         {!PAYMENT_AVAILABLE && (
           <p className={`${theme.textSecondary} text-center text-xs font-light`}>{PAYMENT_STATUS_LINE}</p>
         )}

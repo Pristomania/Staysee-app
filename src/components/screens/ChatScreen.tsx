@@ -83,6 +83,8 @@ import {readIfCurrent,commitIfCurrent,requirePersistedTurn} from '../../lib/acce
 import { usePaywall } from '../../context/PaywallContext';
 import { LowMessagesNotice } from '../LowMessagesNotice';
 import { TrialReportCard } from '../TrialReportCard';
+import { ChatReportCard } from '../ChatReportCard';
+import { chatReport } from '../../lib/chatReport';
 import { supabaseTrialReportDeps } from '../../lib/monthSummary';
 import { freeIsOver, isLastFreeMessage, TRIAL_REPORT_COPY } from '../../lib/trialReportView';
 import { FreeEndPlate } from '../FreeEndPlate';
@@ -2185,6 +2187,7 @@ function MessageRow({
 }) {
   if (!msg.content) return null;
   const isUser = msg.sender === 'user';
+  const report = chatReport(msg.sender, msg.content);
   const delay = Math.min(index * 12, 100);
   const enterClass = animateEnter ? 'animate-msg-in' : '';
   const timestamp = formatMessageTime(msg.created_at);
@@ -2246,7 +2249,7 @@ function MessageRow({
       style={animateEnter ? { animationDelay: `${delay}ms` } : undefined}
     >
       <div className="text-[15px] break-words">
-        {searchQuery && isSearchMatch ? (
+        {report ? <ChatReportCard {...report}/> : searchQuery && isSearchMatch ? (
           <p className={`${contextBodyTextClass(theme)} font-light leading-[1.8] whitespace-pre-wrap break-words`}>
             {highlightSearchInText(msg.content, searchQuery)}
           </p>

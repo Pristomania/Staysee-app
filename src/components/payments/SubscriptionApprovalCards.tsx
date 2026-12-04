@@ -5,6 +5,7 @@ import {PLANS} from '../../lib/plans';
 import {betaDiscount,subscriptionConsent} from '../../lib/planCopy';
 import {OFFER_META} from '../../content/legal/offer';
 import {PublicDocumentLink} from '../legal/PublicLegalLinks';
+import {SubscriptionCancelAction} from './SubscriptionCancelAction';
 type PlanId='basic'|'premium';
 export type SubscriptionAcceptance=Readonly<{planId:PlanId;addVoice:false;offerVersion:string;offerHash:string;recurringText:string;fiscalText:string}>;
 export type ManagedSubscription=Readonly<{id:string;planId:PlanId;autoRenew:boolean;accessUntil:string;nextChargeAt:string|null;nextAmountRub:number}>;
@@ -53,28 +54,21 @@ export function subscriptionRenewalCopy(off:boolean,otherAutoRenew:boolean){
 }
 function Manage({subscription:s,onDisable,otherAutoRenew=false}:{subscription:ManagedSubscription;otherAutoRenew?:boolean;onDisable:()=>Promise<boolean>}){
  const {theme}=useTheme();
- const [cancelled,setCancelled]=React.useState(false),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(false);
- const pending=React.useRef(false),heading=React.useId();
+ const [cancelled,setCancelled]=React.useState(false);
+ const heading=React.useId();
  const validDate=(value:string|null)=>value!==null&&Number.isFinite(Date.parse(value));
  const valid=s.id.length>0&&(s.planId==='basic'||s.planId==='premium')&&validDate(s.accessUntil)&&(!s.autoRenew||validDate(s.nextChargeAt))&&Number.isSafeInteger(s.nextAmountRub)&&s.nextAmountRub>0;
  if(!valid)return <p role="alert" className={`${theme.textPrimary} text-sm`}>Не удалось подтвердить состояние подписки. Обновите данные в «Тарифах».</p>;
  const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})+' МСК';
  const off=!s.autoRenew||cancelled;
  const renewalCopy=subscriptionRenewalCopy(off,otherAutoRenew);
- const disable=async()=>{
-  if(off||pending.current)return;
-  pending.current=true;setBusy(true);setError(false);
-  try{if(await onDisable()!==true)throw Error('not_confirmed');setCancelled(true);}catch{setError(true);}finally{pending.current=false;setBusy(false);}
- };
  return <section aria-labelledby={heading} className={`space-y-5 rounded-2xl border p-5 sm:p-7 ${theme.surface} ${theme.border} ${theme.textPrimary}`}>
   <header><p className={`text-sm ${theme.textSecondary}`}>Управление подпиской</p><h1 id={heading} className="mt-2 text-2xl">{PLANS[s.planId].label}</h1></header>
   <p role="status" className="text-lg">{renewalCopy.status}</p>
   <p>Доступ оплачен до <strong className="font-medium">{date(s.accessUntil)}</strong>.</p>
   {!off&&<p data-next-charge className={`text-sm leading-relaxed ${theme.textSecondary}`}>Следующее списание: {date(s.nextChargeAt!)} · {rub(s.nextAmountRub)}. Затем — каждые 30 дней, пока подписка включена.</p>}
-  <p className={`text-sm leading-relaxed ${theme.textSecondary}`}>{renewalCopy.body}</p>
-  <p className={`text-sm leading-relaxed ${theme.textSecondary}`}>Беседы и купленные пакеты не удаляются при отключении. После окончания тарифа действуют ограничения бесплатного режима.</p>
-  {error&&<p role="alert" className="text-sm leading-relaxed">Не удалось подтвердить отключение. Подписка пока не отмечена как отключённая. Обновите её состояние или попробуйте ещё раз.</p>}
-  {!off&&<button type="button" disabled={busy} aria-busy={busy} onClick={()=>void disable()} className={`min-h-11 w-full rounded-xl border px-4 py-3 ${theme.btnBg} ${theme.btnText} ${theme.btnBorder} disabled:opacity-50`}>{busy?'Отключаем…':'Отключить автопродление'}</button>}
+  {off&&<p className={`text-sm leading-relaxed ${theme.textSecondary}`}>{renewalCopy.body}</p>}
+  {!off&&<SubscriptionCancelAction paidUntil={s.accessUntil} planLabel={PLANS[s.planId].label} otherAutoRenew={otherAutoRenew} onDisable={async()=>{if(off)return false;const ok=await onDisable();if(ok===true)setCancelled(true);return ok;}}/>}
   <PublicDocumentLink document="terms" pinned className={`inline-block min-h-11 py-3 text-sm underline underline-offset-4 ${theme.textSecondary}`}>Условия подписки и возврата</PublicDocumentLink>
  </section>;
 }
