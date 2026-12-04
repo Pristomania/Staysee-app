@@ -56,8 +56,12 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # The runner already has the Android tools; this only accepts their licences (Gradle then fetches the platform it needs).
+      # The default package list asks for the old "tools" package, which no longer exists: an empty list skips it.
       - name: Set up the Android tools
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       # Copies the settings and the offline page into the Android project and lists the plugins.
       - name: Sync the shell
