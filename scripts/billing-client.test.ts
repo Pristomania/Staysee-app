@@ -5,6 +5,22 @@ const path=new URL('../src/lib/billingClient.ts',import.meta.url);
 const lib=existsSync(path)?await import(path.href):null;
 const user='11111111-1111-4111-8111-111111111111',order='22222222-2222-4222-8222-222222222222';
 const cart={productId:'basic',addVoice:false,offerHash:'a'.repeat(64),recurringText:'Explicit monthly consent',fiscalText:'Explicit receipt terms'};
+test('subscription read retries once with the refreshed token only for the same current user',async()=>{
+ let sessions=0,calls=0;const tokens:string[]=[];
+ const api=lib.createBillingApi({baseUrl:'https://app.example.invalid',anonKey:'public',enabled:true,userId:user,session:async()=>({userId:user,token:++sessions===1?'old-token':'new-token'}),fetch:async(_url:RequestInfo|URL,init?:RequestInit)=>{calls++;tokens.push(new Headers(init?.headers).get('authorization')!);return Response.json(null);}});
+ assert.equal(await api.subscription(new AbortController().signal),null);assert.equal(calls,2);assert.deepEqual(tokens,['Bearer old-token','Bearer new-token']);
+});
+test('subscription read never retries across an account change and bounds repeated refresh to two reads',async()=>{
+ let calls=0,sessions=0;const options={baseUrl:'https://app.example.invalid',anonKey:'public',enabled:true,userId:user,fetch:async()=>{calls++;return Response.json(null);}};
+ const switched=lib.createBillingApi({...options,session:async()=>({userId:++sessions===1?user:order,token:'token'})});await assert.rejects(switched.subscription(new AbortController().signal),/session_changed/);assert.equal(calls,1);
+ calls=0;sessions=0;const rotating=lib.createBillingApi({...options,session:async()=>({userId:user,token:'token-'+(++sessions)})});await assert.rejects(rotating.subscription(new AbortController().signal),/session_changed/);assert.equal(calls,2);
+});
+test('refresh never automatically replays creating a payment or cancelling renewal',async()=>{
+ for(const action of ['create','cancel'] as const){
+  let calls=0,sessions=0;const api=lib.createBillingApi({baseUrl:'https://app.example.invalid',anonKey:'public',enabled:true,userId:user,session:async()=>({userId:user,token:'token-'+(++sessions)}),fetch:async()=>{calls++;return Response.json(action==='create'?{orderId:order,checkout:checkout()}:{id:order,autoRenew:false});}});
+  await assert.rejects(action==='create'?api.create(cart,order,new AbortController().signal):api.cancel(order,new AbortController().signal),/session_changed/);assert.equal(calls,1);
+ }
+});
 test('new checkout client explicitly negotiates the signed same-origin return protocol',async()=>{
  let version:string|null=null;
  const api=lib.createBillingApi({baseUrl:'https://app.example.invalid/supabase',anonKey:'public',enabled:true,userId:user,session:async()=>({userId:user,token:'fictional-user-token'}),fetch:async(_url:RequestInfo|URL,init?:RequestInit)=>{version=new Headers(init?.headers).get('x-staysee-return-version');return Response.json({orderId:order,checkout:checkout()});}});
