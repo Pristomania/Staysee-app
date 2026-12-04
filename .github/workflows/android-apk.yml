@@ -108,7 +108,9 @@ jobs:
           if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
             apk="$dir/app-release.apk"
             tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
-            "$tool" verify --print-certs "$apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
+            # The whole answer of the tool, so that a refusal says why.
+            out=$("$tool" verify --verbose --print-certs "$apk" 2>&1) || { echo "$out"; exit 1; }
+            echo "$out" | grep -E "Verifies|Verified using|Number of signers|Signer #1 certificate (DN|SHA-256)" || true
           else
             apk="$dir/app-release-unsigned.apk"
           fi
