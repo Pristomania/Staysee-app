@@ -1,0 +1,21 @@
+[Unit]
+Description=StaySee read-only payment monitor and owner alerts
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 /opt/staysee-payment-monitor/payment-monitor-run.py --run
+TimeoutStartSec=100
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/staysee-payment-monitor/state
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
