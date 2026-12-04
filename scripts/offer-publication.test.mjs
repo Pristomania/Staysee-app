@@ -13,7 +13,24 @@ const seed=()=>readFileSync(migration,'utf8');
 const currentSeed=()=>readFileSync(new URL('../supabase/migrations/20261204150000_161_offer_publication.sql',import.meta.url),'utf8');
 const latestSeed=()=>readFileSync(new URL('../supabase/migrations/20261204160000_162_offer_publication.sql',import.meta.url),'utf8');
 const referralTermsSeed=()=>readFileSync(new URL('../supabase/migrations/20261204200000_165_offer_publication.sql',import.meta.url),'utf8');
-const currentHash='dac650fee97be5e13d655b3e96c7d1d24b7784473cc4db1f65e9d3db5c339a5f';
+const refundTermsSeed=()=>readFileSync(new URL('../supabase/migrations/20261204220000_170_offer_publication.sql',import.meta.url),'utf8');
+const currentHash='3a5a378252d787b69d60f589e91abcca9303686b28e7f7c7678a5056232dcbd0';
+
+test('refund terms refuse drift, conflicts and unknown schedules without rewriting prior consents',async()=>{
+ for(const [setup,error] of [
+  ["UPDATE billing_terms_versions SET offer_hash=repeat('a',64) WHERE version='1.16'",/offer_117_previous_version_drift/],
+  ["INSERT INTO billing_terms_versions VALUES('9.9',repeat('9',64),'2028-01-01','Other')",/offer_117_unreviewed_schedule/],
+  ["INSERT INTO billing_terms_versions VALUES('1.17',repeat('e',64),'2026-12-04 00:00+03','Existing fiscal consent')",/offer_117_conflict/],
+ ]){
+  const db=new PGlite();try{
+   await db.exec("CREATE TABLE billing_terms_versions(version text PRIMARY KEY,offer_hash text UNIQUE NOT NULL,effective_at timestamptz NOT NULL,fiscal_text text NOT NULL); INSERT INTO billing_terms_versions VALUES('1.8',repeat('2',64),'2026-12-11 00:00+03','Existing fiscal consent'); CREATE TABLE billing_live_settings(create_enabled boolean,recurring_enabled boolean); INSERT INTO billing_live_settings VALUES(false,false); CREATE TABLE billing_live_orders(id integer); CREATE TABLE billing_subscriptions(id integer);");
+   await db.exec(seed());await db.exec(currentSeed());await db.exec(latestSeed());await db.exec(referralTermsSeed());await db.exec(setup);
+   const before=(await db.query('SELECT * FROM billing_terms_versions ORDER BY version')).rows;
+   await assert.rejects(db.exec(refundTermsSeed()),error);
+   assert.deepEqual((await db.query('SELECT * FROM billing_terms_versions ORDER BY version')).rows,before);
+  }finally{await db.close();}
+ }
+});
 
 test('checkout registry and generated app/static outputs identify the same published document',async()=>{
  const db=new PGlite();
@@ -32,9 +49,13 @@ test('checkout registry and generated app/static outputs identify the same publi
   assert.deepEqual((await db.query("SELECT * FROM billing_terms_versions WHERE version='1.14'")).rows,previousPublication);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM billing_live_orders')).rows[0].n,2);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM billing_subscriptions')).rows[0].n,1);
+  assert.equal((await db.query("SELECT version FROM billing_terms_versions WHERE effective_at<='2026-12-04 00:00+03' ORDER BY effective_at DESC,version DESC LIMIT 1")).rows[0].version,'1.16');
+  const beforeRefundTerms=(await db.query('SELECT * FROM billing_terms_versions ORDER BY version')).rows;
+  await db.exec(refundTermsSeed());await db.exec(refundTermsSeed());
+  assert.deepEqual((await db.query("SELECT * FROM billing_terms_versions WHERE version<>'1.17' ORDER BY version")).rows,beforeRefundTerms);
   const docs=loadLegalDocs();const hash=createHash('sha256').update(docs.offer).digest('hex');
   const app=JSON.parse(/export const OFFER_META = (\{[\s\S]*?\});/.exec(buildLegalFiles()['src/content/legal/offer.ts'])[1]);
-  const registry=(await db.query("SELECT * FROM billing_terms_versions WHERE version='1.16'")).rows[0];
+  const registry=(await db.query("SELECT * FROM billing_terms_versions WHERE version='1.17'")).rows[0];
   assert.equal(hash,currentHash);assert.equal(app.sha256,hash);assert.equal(registry.offer_hash,hash);assert.equal(app.version,registry.version);
   assert.equal(app.effectiveDate,'4 декабря 2026 г.');
   const pages=buildAll(),pinned=buildVersionedPages();assert.equal(pages['offer.html'],pinned[`offer-v${app.version}-${hash.slice(0,12)}.html`]);
@@ -43,9 +64,9 @@ test('checkout registry and generated app/static outputs identify the same publi
   assert.equal(historical.offer_hash,before[0].offer_hash);assert.equal(historical.fiscal_text,before[0].fiscal_text);
   assert.deepEqual((await db.query('SELECT * FROM billing_live_settings')).rows,[{create_enabled:true,recurring_enabled:false}]);
   assert.equal(registry.fiscal_text,'Existing fiscal consent');
-  for(const date of ['2026-12-04 00:00+03','2026-12-11 00:00+03','2026-12-13 00:00+03','2027-01-01 00:00+03']){
+  for(const date of ['2027-01-01 00:00+03','2027-12-11 00:00+03']){
    const active=(await db.query('SELECT version FROM billing_terms_versions WHERE effective_at<=$1 ORDER BY effective_at DESC,version DESC LIMIT 1',[date])).rows;
-   assert.equal(active[0].version,'1.16');
+   assert.equal(active[0].version,'1.17');
   }
  }finally{await db.close();}
 });
