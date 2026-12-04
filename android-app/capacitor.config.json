@@ -3,7 +3,7 @@
   "appName": "StaySee AI",
   "webDir": "www",
   "server": {
-    "url": "https://staysee.ru",
+    "url": "https://app.stayseeai.online",
     "errorPath": "offline.html",
     "allowNavigation": ["staysee.ru", "*.staysee.ru", "stayseeai.online", "*.stayseeai.online", "robokassa.ru", "*.robokassa.ru"]
   },

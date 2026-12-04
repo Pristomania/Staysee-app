@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- What shows under the system bars (the strips under the clock and the buttons) until the site tells the colour of its theme: the default theme. -->
+        <item name="android:windowBackground">#0e1117</item>
     </style>
 
 

@@ -1,6 +1,6 @@
 # StaySee for Android
 
-A thin Android shell (Capacitor) around the live site. It opens `https://staysee.ru` inside the app, so every change of the site reaches the phones at once; the file is rebuilt only when this folder changes. What the shell adds that a bare web page cannot:
+A thin Android shell (Capacitor) around the live site. It opens `https://app.stayseeai.online` inside the app (the main address of the app, by the owner's word of 04.12.2026; `staysee.ru` is the reserve one and stays in `allowNavigation`. Opened at `app.stayseeai.online` the site talks to the database through that same address, `src/lib/appOrigins.ts`). The session and the code lock are kept per address: the app opened at another address asks for the password again, so every change of the site reaches the phones at once; the file is rebuilt only when this folder changes. What the shell adds that a bare web page cannot:
 
 - the fingerprint on the code lock (the site asks the native plugin `BiometricAuth`; see the lock of the site, `src/components/appLock/`);
 - a screen of its own when there is no connection (`www/offline.html`);
