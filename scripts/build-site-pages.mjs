@@ -2,13 +2,14 @@
 // Those files are uploaded to the site (https://stayseeai.online) next to its index.html. The legal pages are
 // rendered from docs/legal, so run `npm run build:site` after changing a document, a tariff or the layout.
 // A test fails if the committed files are out of date.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { buildSitePages } from "./lib/site-pages.mjs";
 import { loadLegalDocs } from './lib/legal-documents.mjs';
 import { parseLegalDocument } from './build-legal-content.mjs';
 import { createHash } from 'node:crypto';
+import {redactOwnerAddress} from './lib/redact-owner-address.mjs';
 
 const ROOT = new URL("../", import.meta.url);
 const OUT_DIR = "site-pages";
@@ -21,7 +22,9 @@ export function buildAll() {
   return buildSitePages(readLegalDocs());
 }
 
-/** Keep older files on publication: an already-open app must show the version whose hash it records. */
+/** Keep older URLs. Privacy redaction may remove owner contact-address fields
+ * from their public display; recorded hashes still identify original documents,
+ * not a promise that the public redacted HTML is an unmodified original. */
 export function buildVersionedPages() {
   const docs = readLegalDocs();
   const pages = buildSitePages(docs);
@@ -39,5 +42,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const [file, html] of Object.entries({...buildAll(), ...buildVersionedPages()})) {
     writeFileSync(new URL(`${OUT_DIR}/${file}`, ROOT), html, "utf8");
     console.log(`written ${OUT_DIR}/${file}`);
+  }
+  // Archived public copies retain their original URL; only owner contact
+  // address fields are redacted. Keep original releases in private backups.
+  for(const entry of readdirSync(new URL(`${OUT_DIR}/`,ROOT),{withFileTypes:true})){
+    if(!entry.isFile()||!entry.name.endsWith('.html'))continue;
+    const path=new URL(`${OUT_DIR}/${entry.name}`,ROOT);
+    const before=readFileSync(path,'utf8'),after=redactOwnerAddress(before);
+    if(before!==after){writeFileSync(path,after,'utf8');console.log(`address-redacted ${OUT_DIR}/${entry.name}`);}
   }
 }
