@@ -50,7 +50,7 @@ it('uses the actual feature flags and renewal limits instead of promising disabl
 it('the offer says what the owner decided on 30.11.2026', () => {
   const offer = loadLegalDocs().offer.replace(/ /g, ' ');
   // 1.8 was published on 01.12.2026 as the draft of the recurring-payments kit; this text is another one and has its own number (03.12.2026).
-  assert.match(offer, /\*\*Редакция:\*\* 1\.13/);
+  assert.match(offer, /\*\*Редакция:\*\* 1\.14/);
   assert.match(offer, /\| Стэйси тебя знает \| 700 \| 30 дней с подтверждения оплаты \| 6 бесед;/);
   // Owner, 30.11.2026: no prices and no daily limits in the offer; the prices change with ten days' notice.
   assert.doesNotMatch(offer, /₽|Стоимость \||За 24 часа|за сутки не более/);
@@ -93,7 +93,7 @@ it('the paid plans are a subscription with automatic charges, the packs are boug
     assert.match(doc, /банковской карты Оператор не получает/);
   }
   assert.match(docs.consent, /\*\*Редакция:\*\* 1\.10/);
-  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.14/);
+  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.15/);
 });
 
 it('the offer and the policy say «in Russia» and name no provider; the named list stays in the consent (owner, 02.12.2026)', () => {

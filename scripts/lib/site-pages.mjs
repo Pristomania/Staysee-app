@@ -14,7 +14,6 @@ export const SELLER = {
   short: "ИП Успенская Анастасия Сергеевна",
   inn: "332709365323",
   ogrnip: "321332800043821",
-  address: "600022, Владимирская обл., г. Владимир, ул. Верхняя Дуброва, д. 23",
   email: "Staysee_ai@mail.ru",
   telegram: 'https://t.me/StaySee_AI',
   vk: 'https://vk.com/staysee_ai',
@@ -262,7 +261,6 @@ function layout({ file, title, description, eyebrow, body }) {
           <p class="foot-title">Продавец</p>
           <p>${esc(SELLER.short)}</p>
           <p>ИНН ${SELLER.inn} · ОГРНИП ${SELLER.ogrnip}</p>
-          <p>${esc(SELLER.address)}</p>
           <p><a href="mailto:${SELLER.email}">${SELLER.email}</a></p>
           <p><a href="${SELLER.vk}">ВКонтакте @staysee_ai</a></p>
           <p><a href="${SELLER.telegram}">Telegram @StaySee_AI</a></p>
@@ -384,7 +382,6 @@ function contactsBody() {
       <div>Продавец</div><div>${esc(SELLER.name)}</div>
       <div>ИНН</div><div>${SELLER.inn}</div>
       <div>ОГРНИП</div><div>${SELLER.ogrnip}</div>
-      <div>Адрес</div><div>${esc(SELLER.address)}</div>
       <div>Электронная почта</div><div><a href="mailto:${SELLER.email}">${SELLER.email}</a></div>
       <div>Сайт</div><div>stayseeai.online</div>
       <div>Приложение</div><div><a href="${APP_URL}">app.stayseeai.online</a></div>
