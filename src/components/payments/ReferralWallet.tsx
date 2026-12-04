@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {useTheme} from '../../context/ThemeContext';
 import type {ReferralWallet as Wallet} from '../../lib/referralTypes';
 import type {ReferralApi} from './ReferralBonusChoice';
+import type {ReferralHistoryRow} from '../../lib/referralClient';
 import {REFERRAL_CAPTURE_KEY,readReferralInvitation,referralMoney as money} from '../../lib/referralViewModel';
 export function ReferralWallet({api}:{api:ReferralApi}){
  const {theme}=useTheme();const [wallet,setWallet]=useState<Wallet|null>(null),[error,setError]=useState(false),[code,setCode]=useState(()=>readReferralInvitation(window.sessionStorage)??''),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[revision,setRevision]=useState(0);const life=useRef(new AbortController()),sending=useRef(false);
@@ -19,6 +20,15 @@ export function ReferralWallet({api}:{api:ReferralApi}){
   {wallet.enabled&&wallet.code&&<div className="space-y-2"><p className="text-sm">Другу — скидка 5% на первую покупку. Вам — 5% баллами от его первой оплаты.</p><button className={`min-h-11 rounded-xl border px-4 py-2 text-sm ${theme.btnBorder}`} onClick={()=>{void navigator.clipboard.writeText('https://app.stayseeai.online/?ref='+wallet.code).then(()=>setNotice('Ссылка скопирована.'),()=>setNotice('Не удалось скопировать ссылку. Код приглашения: '+wallet.code));}}>Скопировать приглашение</button><p className="text-sm">Приглашений принято: {wallet.invitationCount}</p></div>}
   {wallet.enabled&&!wallet.welcomeEligible&&<details><summary className="min-h-11 cursor-pointer py-3 text-sm">У меня есть код приглашения</summary><label className="block text-sm">Код<input value={code} onChange={e=>setCode(e.target.value.trim().toLowerCase())} maxLength={32} className={`mt-2 block w-full min-w-0 rounded-xl border p-3 ${theme.inputBg} ${theme.inputBorder}`}/></label><button disabled={busy||!/^[a-f0-9]{32}$/.test(code)} onClick={()=>void claim()} className="min-h-11 px-3 text-sm underline disabled:opacity-40">Применить приглашение</button></details>}
   {wallet.welcomeEligible&&<p className="text-sm">Вам доступна скидка 5% на первую покупку по приглашению.</p>}
+  <details><summary className="min-h-11 cursor-pointer py-3 text-sm">История баллов</summary><ReferralHistory api={api}/></details>
   {notice&&<p role="status" className="break-words text-sm">{notice}</p>}
  </section>;
+}
+function ReferralHistory({api}:{api:ReferralApi}){
+ const [rows,setRows]=useState<ReferralHistoryRow[]|null>(null),[offset,setOffset]=useState(0),[error,setError]=useState(false);
+ useEffect(()=>{const abort=new AbortController();setRows(null);setError(false);void api.history(offset,abort.signal).then(result=>{if(!abort.signal.aborted)setRows(result);},()=>{if(!abort.signal.aborted)setError(true);});return()=>abort.abort();},[api,offset]);
+ if(error)return <p role="alert" className="text-sm">Не удалось загрузить историю. Обновите бонусный счёт.</p>;
+ if(!rows)return <p role="status" className="text-sm">Загружаем историю…</p>;
+ const labels:Record<string,string>={pending:'Ожидает начисления',mature:'Начислено',reserve:'Зарезервировано',release:'Резерв снят',spend:'Использовано',refund:'Корректировка после возврата',adjustment:'Ручная корректировка'};
+ return <div className="space-y-3 text-sm">{rows.length===0&&<p>Операций пока нет.</p>}<ul className="space-y-3">{rows.map(row=>{const amount=row.kind==='reserve'?row.reservedDeltaKopecks:row.kind==='spend'?-row.reservedDeltaKopecks:row.kind==='pending'?row.pendingDeltaKopecks:row.availableDeltaKopecks+row.pendingDeltaKopecks*(row.kind==='refund'?1:0);return <li key={row.id}><p>{labels[row.kind]}: {money(amount)} баллов</p><p className="text-xs opacity-70">{new Date(row.createdAt).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</p></li>;})}</ul><div className="flex gap-4"><button className="min-h-11 underline disabled:opacity-40" disabled={offset===0} onClick={()=>setOffset(v=>Math.max(0,v-20))}>Новее</button><button className="min-h-11 underline disabled:opacity-40" disabled={rows.length<20||offset>=10000} onClick={()=>setOffset(v=>v+20)}>Старее</button></div></div>;
 }

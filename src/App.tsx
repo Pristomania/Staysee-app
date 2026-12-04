@@ -43,7 +43,7 @@ const PUBLIC_SCREENS = ['welcome', 'login', 'register', 'terms', 'privacy', 'pol
 const AUTH_ENTRY_SCREENS = ['welcome', 'login', 'register'] as const;
 
 function AppContent() {
-  useEffect(()=>{captureReferralInvitation(window.location.search,window.sessionStorage);},[]);
+  useEffect(()=>{try{captureReferralInvitation(window.location.search,window.sessionStorage);}catch{/* Restricted storage must never prevent the app from opening. */}},[]);
   const { has: planHas, loaded: planLoaded } = usePlan();
   const { user, loading, passwordRecoveryPending, emergencyResetAuth } = useAuth();
   const {

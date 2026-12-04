@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createReferralApi,parseReferralQuote} from '../src/lib/referralClient';
-import {validBillingCart,validateBillingCheckout,createBillingApi} from '../src/lib/billingClient';
+import {validBillingCart,validateBillingCheckout,createBillingApi,BillingPrecreationError} from '../src/lib/billingClient';
+import {BillingAttemptController} from '../src/lib/billingAttempt';
 const id='11111111-1111-4111-8111-111111111111',order='22222222-2222-4222-8222-222222222222';
 const quote={id,productId:'basic' as const,addVoice:false,grossKopecks:249000,welcomeDiscountKopecks:12450,bonusDiscountKopecks:0,payableKopecks:236550,expiresAt:'2099-12-01T00:00:00Z',renewalPriceKopecks:249000};
 const cart={productId:'basic' as const,addVoice:false,offerHash:'a'.repeat(64),recurringText:'consent',fiscalText:'fiscal',referral:{quote,useBonuses:false}};
+test('known expired quote before order creation clears only that uncreated attempt for a fresh quote',async()=>{
+ const api=createBillingApi({baseUrl:'https://example.invalid/supabase',anonKey:'public',userId:id,session:async()=>({userId:id,token:'fictional'}),enabled:true,fetch:async()=>Response.json({error:'referral_quote_invalid'},{status:409})});
+ await assert.rejects(api.create(cart,order,new AbortController().signal),e=>e instanceof BillingPrecreationError);
+ const m=new Map<string,string>(),storage={getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v);},removeItem:(k:string)=>{m.delete(k);}};
+ const controller=new BillingAttemptController(id,{create:api.create,status:async()=>{throw Error('must not poll uncreated order');}},storage,()=>order,true);
+ await controller.init();await controller.start(cart);assert.equal(controller.state.phase,'ready');assert.equal(controller.state.attempt,undefined);assert.equal(m.size,0);controller.dispose();
+});
 function form(){return {action:'https://auth.robokassa.ru/Merchant/Index.aspx',method:'POST',fields:{MerchantLogin:'StaySee_AI',InvoiceID:'2000000000001',OutSum:'2365.50',Description:'StaySee basic',Receipt:encodeURIComponent(JSON.stringify({sno:'usn_income',items:[{name:'StaySee basic',quantity:1,sum:2365.5,payment_method:'full_payment',payment_object:'service',tax:'none'}]})),Email:'fictional@example.invalid',Culture:'ru',Encoding:'utf-8',Shp_mode:'live',Shp_shop:'StaySee_AI',SignatureValue:'b'.repeat(64),ExpirationDate:'2099-12-01T00:00:00Z',Recurring:'true'}};}
 test('discounted checkout requires the exact validated quote, not an arbitrary cheaper amount',()=>{
  assert.equal(validBillingCart(cart),true);assert.equal(validateBillingCheckout(form(),cart).fields.OutSum,'2365.50');

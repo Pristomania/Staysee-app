@@ -70,7 +70,7 @@ END$$;
 GRANT EXECUTE ON FUNCTION public.create_billing_checkout(uuid,text,uuid,text,boolean,text,text,text) TO service_role;
 REVOKE ALL ON FUNCTION public.create_billing_checkout(uuid,text,uuid,text,boolean,text,text,text) FROM PUBLIC,anon,authenticated,staysee_billing_worker;
 
-CREATE FUNCTION public.create_referral_billing_checkout(p_user_id uuid,p_product_id text,p_idempotency_key uuid,p_merchant_login text,p_add_voice boolean,p_offer_hash text,p_recurring_text text,p_fiscal_text text,p_quote_id uuid,p_use_bonuses boolean)
+CREATE FUNCTION public.create_referral_billing_checkout(p_user_id uuid,p_product_id text,p_idempotency_key uuid,p_merchant_login text,p_add_voice boolean,p_offer_hash text,p_recurring_text text,p_fiscal_text text,p_quote_id uuid,p_use_bonuses boolean,p_admissions_enabled boolean DEFAULT true)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE q public.referral_quotes%ROWTYPE; old public.billing_live_orders%ROWTYPE; d public.billing_order_discounts%ROWTYPE; o jsonb; first_id uuid; r uuid; discount integer; base_net integer; voice_net integer; free bigint;
 BEGIN
@@ -85,7 +85,7 @@ BEGIN
   o:=public.billing_create_pre_referral(p_user_id,p_product_id,p_idempotency_key,p_merchant_login,p_add_voice,p_offer_hash,p_recurring_text,p_fiscal_text);
   RETURN o||jsonb_build_object('referral_pricing',public.referral_quote_json(q.id));
  END IF;
- IF NOT coalesce((SELECT enabled FROM public.referral_settings WHERE singleton),false) THEN RAISE EXCEPTION 'referrals_disabled'; END IF;
+ IF p_admissions_enabled IS DISTINCT FROM true OR NOT coalesce((SELECT enabled FROM public.referral_settings WHERE singleton),false) THEN RAISE EXCEPTION 'referrals_disabled'; END IF;
  SELECT * INTO q FROM public.referral_quotes WHERE id=p_quote_id AND user_id=p_user_id FOR UPDATE;
  IF NOT FOUND OR q.expires_at<=clock_timestamp() OR q.product_id IS DISTINCT FROM p_product_id OR q.add_voice IS DISTINCT FROM p_add_voice OR q.use_bonuses IS DISTINCT FROM p_use_bonuses THEN RAISE EXCEPTION 'referral_quote_invalid'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.billing_product_prices WHERE product_id=q.product_id AND revision=q.price_revision AND amount_kopecks=q.base_gross_kopecks)
@@ -118,10 +118,26 @@ END$$;
 ALTER FUNCTION public.confirm_billing_live_order(uuid,integer) RENAME TO billing_confirm_pre_referral;
 REVOKE ALL ON FUNCTION public.billing_confirm_pre_referral(uuid,integer) FROM PUBLIC,anon,authenticated,service_role,staysee_billing_worker;
 CREATE FUNCTION public.confirm_billing_live_order(p_order_id uuid,p_amount_kopecks integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE result jsonb; o public.billing_live_orders%ROWTYPE; d public.billing_order_discounts%ROWTYPE; r public.referral_reservations%ROWTYPE; inviter uuid; reward uuid; amount integer;
+DECLARE result jsonb; o public.billing_live_orders%ROWTYPE; d public.billing_order_discounts%ROWTYPE; r public.referral_reservations%ROWTYPE; detail public.billing_checkout_details%ROWTYPE; inviter uuid; reward uuid; amount integer; terminal boolean;
 BEGIN
+ SELECT * INTO o FROM public.billing_live_orders WHERE id=p_order_id;
+ SELECT * INTO detail FROM public.billing_checkout_details WHERE order_id=p_order_id;
+ -- Preserve lock order of normal confirmation. A child callback never waits on the worker's session advisory lock.
+ IF detail.phase='initial' AND o.user_id IS NOT NULL THEN PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('billing-renew:'||o.user_id::text,0)); END IF;
+ IF o.user_id IS NOT NULL THEN PERFORM 1 FROM public.user_usage_tiers WHERE user_id=o.user_id FOR UPDATE; END IF;
+ SELECT * INTO o FROM public.billing_live_orders WHERE id=p_order_id FOR UPDATE;
+ SELECT * INTO detail FROM public.billing_checkout_details WHERE order_id=p_order_id;
+ SELECT * INTO d FROM public.billing_order_discounts WHERE order_id=p_order_id;
+ terminal:=d.order_id IS NOT NULL AND detail.dispatch_state IN ('failed','not_sent');
+ IF terminal AND o.status='pending' THEN
+  IF p_amount_kopecks IS DISTINCT FROM o.amount_kopecks THEN RAISE EXCEPTION 'amount_mismatch'; END IF;
+  UPDATE public.billing_live_orders SET paid_at=clock_timestamp(),status='paid_unfulfilled',fulfillment_reason='terminal_payment_conflict' WHERE id=o.id;
+  IF o.user_id IS NOT NULL THEN UPDATE public.user_usage_tiers SET first_real_purchase_at=coalesce(first_real_purchase_at,clock_timestamp()) WHERE user_id=o.user_id; END IF;
+  PERFORM public.billing_owner_event('paid_unfulfilled',o.id);
+  RETURN jsonb_build_object('status','paid_unfulfilled','duplicate',false,'reason','terminal_payment_conflict');
+ END IF;
  result:=public.billing_confirm_pre_referral(p_order_id,p_amount_kopecks);
- IF result->>'status'<>'applied' OR coalesce((result->>'duplicate')::boolean,false) THEN RETURN result; END IF;
+ IF result->>'status' NOT IN ('applied','paid_unfulfilled') OR coalesce((result->>'duplicate')::boolean,false) THEN RETURN result; END IF;
  SELECT * INTO o FROM public.billing_live_orders WHERE id=p_order_id;
  SELECT * INTO d FROM public.billing_order_discounts WHERE order_id=o.id;
  IF d.order_id IS NULL THEN RETURN result; END IF;
@@ -130,6 +146,7 @@ BEGIN
   PERFORM public.referral_write(r.user_id,'spend:'||r.id::text,0,0,-r.amount_kopecks,'spend',o.id);
   UPDATE public.referral_reservations SET status='spent' WHERE id=r.id;
  END IF;
+ IF result->>'status'<>'applied' THEN RETURN result; END IF;
  -- This is the ordinary underlying price accepted for renewal, not first-purchase debit.
  UPDATE public.billing_subscriptions SET last_billed_amount_kopecks=d.base_gross_kopecks WHERE last_order_id=o.id;
  SELECT inviter_id INTO inviter FROM public.referral_links WHERE user_id=o.user_id AND first_order_id=o.id;
@@ -148,7 +165,7 @@ DECLARE o public.billing_live_orders%ROWTYPE; reward public.referral_rewards%ROW
 BEGIN
  SELECT * INTO o FROM public.billing_live_orders WHERE id=p_order_id FOR UPDATE;
  IF NOT FOUND OR o.paid_at IS NULL THEN RAISE EXCEPTION 'refund_order_not_paid'; END IF;
- IF p_cumulative_refunded_kopecks IS NULL OR p_cumulative_refunded_kopecks<0 OR p_cumulative_refunded_kopecks>o.amount_kopecks OR p_operator_reference IS NULL OR p_operator_reference!~'^[A-Za-z0-9][A-Za-z0-9:_.-]{7,159}$' THEN RAISE EXCEPTION 'invalid_referral_refund'; END IF;
+ IF p_cumulative_refunded_kopecks IS NULL OR p_cumulative_refunded_kopecks<0 OR p_cumulative_refunded_kopecks>o.amount_kopecks OR p_operator_reference IS NULL OR p_operator_reference!~'^[A-Za-z0-9][A-Za-z0-9:_.-]{7,164}$' THEN RAISE EXCEPTION 'invalid_referral_refund'; END IF;
  SELECT * INTO audit FROM public.referral_refund_audit WHERE reference=p_operator_reference;
  IF FOUND THEN
   IF audit.order_id<>o.id OR audit.cumulative_kopecks<>p_cumulative_refunded_kopecks THEN RAISE EXCEPTION 'referral_idempotency_conflict'; END IF;
@@ -166,7 +183,7 @@ BEGIN
   END IF;
  END IF;
  SELECT * INTO d FROM public.billing_order_discounts WHERE order_id=o.id;
- IF d.bonus_kopecks>0 AND o.user_id IS NOT NULL THEN
+ IF d.bonus_kopecks>0 AND o.user_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.referral_reservations WHERE order_id=o.id AND status='spent') THEN
   restore:=CASE WHEN p_cumulative_refunded_kopecks=o.amount_kopecks THEN d.bonus_kopecks ELSE d.bonus_kopecks::bigint*p_cumulative_refunded_kopecks/o.amount_kopecks END;
   delta:=restore-coalesce(prior.restored_kopecks,0);
   IF delta>0 THEN PERFORM public.referral_write(o.user_id,'bonus-refund:'||p_operator_reference,delta,0,0,'refund',o.id); END IF;
@@ -185,5 +202,5 @@ BEGIN
  PERFORM public.apply_referral_refund(p_order_id,p_amount_kopecks,'full:'||p_operator_reference);
  RETURN result;
 END$$;
-REVOKE ALL ON FUNCTION public.record_full_manual_billing_refund(uuid,uuid,text,integer,text),public.billing_refund_pre_referral(uuid,uuid,text,integer,text),public.apply_referral_refund(uuid,bigint,text),public.referral_quote_json(uuid),public.quote_referral_checkout(uuid,text,boolean,boolean),public.create_referral_billing_checkout(uuid,text,uuid,text,boolean,text,text,text,uuid,boolean) FROM PUBLIC,anon,authenticated,service_role,staysee_billing_worker;
-GRANT EXECUTE ON FUNCTION public.quote_referral_checkout(uuid,text,boolean,boolean),public.create_referral_billing_checkout(uuid,text,uuid,text,boolean,text,text,text,uuid,boolean) TO service_role;
+REVOKE ALL ON FUNCTION public.record_full_manual_billing_refund(uuid,uuid,text,integer,text),public.billing_refund_pre_referral(uuid,uuid,text,integer,text),public.apply_referral_refund(uuid,bigint,text),public.referral_quote_json(uuid),public.quote_referral_checkout(uuid,text,boolean,boolean),public.create_referral_billing_checkout(uuid,text,uuid,text,boolean,text,text,text,uuid,boolean,boolean) FROM PUBLIC,anon,authenticated,service_role,staysee_billing_worker;
+GRANT EXECUTE ON FUNCTION public.quote_referral_checkout(uuid,text,boolean,boolean),public.create_referral_billing_checkout(uuid,text,uuid,text,boolean,text,text,text,uuid,boolean,boolean) TO service_role;

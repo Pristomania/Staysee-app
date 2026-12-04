@@ -2,6 +2,7 @@
 export function billingNotificationText(row:Record<string,unknown>):string{
  const order=typeof row.order_id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(row.order_id)?row.order_id:null;
  const reference=order?` Номер заказа: ${order}.`:'';
+ if(row.event==='bonus_reconsent')return 'StaySee: изменились условия расчёта баллов для следующего продления. Списание приостановлено, прежний резерв сохранён. Откройте «Тарифы», снимите прежний выбор баллов и подтвердите актуальную сумму. До этого повторного автоматического списания не будет.\nhttps://app.stayseeai.online';
  if(row.event==='paid_unfulfilled')return `StaySee: оплата получена, но доступ не выдан.${reference}\nПроверьте заказ и организуйте выдачу или возврат. Повторно списывать оплату нельзя.`;
  if(row.event==='renewal_unknown')return `StaySee: результат оплаты пока не подтверждён.${reference}\nНовая попытка списания заблокирована. Нужна сверка с Робокассой; при состоянии100 — повтор подписанного ResultURL.`;
  if(row.event==='renewal_failed')return 'StaySee: продление подписки не удалось. Новый период не включён, повторного автосписания за этот период не будет. Оплаченный ранее доступ сохранён до конца своего срока.\nПроверить подписку и при желании оформить её заново: https://app.stayseeai.online';

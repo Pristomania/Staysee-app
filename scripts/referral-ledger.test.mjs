@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {referralDatabase,uid,other,rpc,scalar} from './lib/referral-test-db.mjs';
+import {referralDatabase,uid,other,rpc,scalar,selectRenewalBonus} from './lib/referral-test-db.mjs';
 
 const enabled=async db=>db.exec('update referral_settings set enabled=true');
 const wallet=(db,user=uid)=>rpc(db,'get_my_referral_wallet',[],user);
 const seed=(db,user,amount,key='fixture-credit')=>scalar(db,'select referral_write($1,$2,$3,0,0,$4,null) as value',[user,key,amount,'adjustment']);
+test('owner operation history is bounded and contains no counterparty, order or source identifiers',async()=>{
+ const db=await referralDatabase();try{await seed(db,uid,10000);const history=await rpc(db,'get_my_referral_history',[0,20]);assert.equal(history.rows.length,1);const row=history.rows[0];assert.equal(row.availableDeltaKopecks,10000);assert.deepEqual(Object.keys(row).sort(),['createdAt','id','kind','availableDeltaKopecks','pendingDeltaKopecks','reservedDeltaKopecks'].sort());assert.equal((await rpc(db,'get_my_referral_history',[0,20],other)).rows.length,0);}finally{await db.close();}
+});
 
 test('deleting Auth removes invitation credentials and wallet, but anonymizes the financial journal',async()=>{
  const db=await referralDatabase();try{
@@ -70,10 +73,10 @@ test('renewal reserves at most 30% and canceling selection releases exactly once
   await enabled(db);await seed(db,uid,100000);
   await db.query("insert into billing_subscriptions(id,user_id,merchant_login,plan_id,status,auto_renew,parent_invoice_id,accepted_amount_kopecks,offer_version,offer_hash,recurring_text,fiscal_text,paid_until,next_charge_at) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',$1,'StaySee_AI','basic','active',true,'2000000000100',249000,'fixture',$2,'fixture','fixture',clock_timestamp()+interval '1 day',clock_timestamp()+interval '1 day')",[uid,'a'.repeat(64)]);
   await assert.rejects(rpc(db,'set_my_renewal_bonus',['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true,74701]),/referral_quote_changed/);
-  const selected=await rpc(db,'set_my_renewal_bonus',['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true,74700]);assert.equal(selected.reservedKopecks,74700);
+  const selected=await selectRenewalBonus(db,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true,74700);assert.equal(selected.reservedKopecks,74700);
   assert.equal((await wallet(db)).availableKopecks,25300);assert.equal((await wallet(db)).reservedKopecks,74700);
   await assert.rejects(rpc(db,'set_my_renewal_bonus',['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false,0],other),/subscription_not_found/);
-  await rpc(db,'set_my_renewal_bonus',['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false,0]);await rpc(db,'set_my_renewal_bonus',['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false,0]);
+  await selectRenewalBonus(db,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false,0);await selectRenewalBonus(db,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false,0);
   assert.equal((await wallet(db)).availableKopecks,100000);assert.equal((await wallet(db)).reservedKopecks,0);
  }finally{await db.close();}
 });

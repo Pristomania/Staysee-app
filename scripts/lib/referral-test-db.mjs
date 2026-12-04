@@ -24,3 +24,7 @@ export async function referralBuy(db,quote,key='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa
  const consent=['basic','premium'].includes(quote.productId)?(await db.query('select billing_recurring_consent($1,$2) as value',[price.amount_kopecks,price.label])).rows[0].value:'';
  return (await db.query('select create_referral_billing_checkout($1,$2,$3,$4,false,$5,$6,$7,$8,$9) as value',[user,quote.productId,key,'StaySee_AI',terms.offer_hash,consent,terms.fiscal_text,quote.id,quote.bonusDiscountKopecks>0])).rows[0].value;
 }
+export async function selectRenewalBonus(db,id,enabled,amount,user='11111111-1111-4111-8111-111111111111'){
+ const {rpc}=await import('./recurring-billing-test-db.mjs');const state=await rpc(db,'get_my_referral_renewal',[id],user);
+ return rpc(db,'set_my_renewal_bonus',[id,enabled,amount,state.priceKopecks,state.nextChargeAt,state.priceRevision],user);
+}

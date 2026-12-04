@@ -108,7 +108,7 @@ BEGIN
  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('billing-renew:'||owner_id::text,0));
  PERFORM 1 FROM public.user_usage_tiers WHERE user_id=owner_id AND NOT is_suspended AND first_real_purchase_at IS NULL FOR UPDATE;
  IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=owner_id AND room_deletion_requested_at IS NULL)
-  OR EXISTS(SELECT 1 FROM public.billing_live_orders WHERE user_id=owner_id AND (paid_at IS NOT NULL OR status='pending')) THEN RAISE EXCEPTION 'referral_not_eligible'; END IF;
+  OR EXISTS(SELECT 1 FROM public.billing_live_orders o WHERE user_id=owner_id AND (paid_at IS NOT NULL OR status='pending' AND NOT EXISTS(SELECT 1 FROM public.billing_checkout_details d WHERE d.order_id=o.id AND d.dispatch_state IN ('failed','not_sent')))) THEN RAISE EXCEPTION 'referral_not_eligible'; END IF;
  SELECT c.user_id INTO inviter FROM public.referral_codes c JOIN public.user_usage_tiers u ON u.user_id=c.user_id JOIN public.profiles p ON p.id=c.user_id
   WHERE c.code=p_code AND NOT u.is_suspended AND p.room_deletion_requested_at IS NULL;
  IF inviter IS NULL THEN RAISE EXCEPTION 'invalid_referral_code'; END IF;
@@ -147,7 +147,7 @@ BEGIN
  UPDATE public.referral_reservations SET status='released' WHERE id=r.id;
 END$$;
 
-CREATE FUNCTION public.set_my_renewal_bonus(p_subscription_id uuid,p_enabled boolean,p_expected_bonus_kopecks bigint) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+CREATE FUNCTION public.set_my_renewal_bonus(p_subscription_id uuid,p_enabled boolean,p_expected_bonus_kopecks bigint,p_expected_price_kopecks integer DEFAULT NULL,p_expected_due_at timestamptz DEFAULT NULL,p_expected_price_revision bigint DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE owner_id uuid:=auth.uid(); s public.billing_subscriptions%ROWTYPE; w public.referral_wallets%ROWTYPE; r public.referral_reservations%ROWTYPE; p public.billing_product_prices%ROWTYPE; amount bigint;
 BEGIN
  IF owner_id IS NULL THEN RAISE EXCEPTION 'unauthorized'; END IF;
@@ -156,16 +156,25 @@ BEGIN
  PERFORM 1 FROM public.user_usage_tiers WHERE user_id=owner_id FOR UPDATE;
  SELECT * INTO s FROM public.billing_subscriptions WHERE id=p_subscription_id AND user_id=owner_id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'subscription_not_found'; END IF;
+ SELECT * INTO STRICT p FROM public.billing_product_prices WHERE product_id=s.plan_id;
+ IF p_expected_price_kopecks IS DISTINCT FROM p.amount_kopecks OR p_expected_due_at IS DISTINCT FROM s.next_charge_at OR p_expected_price_revision IS DISTINCT FROM p.revision THEN RAISE EXCEPTION 'referral_quote_changed'; END IF;
  IF EXISTS(SELECT 1 FROM public.billing_live_orders o JOIN public.billing_checkout_details d ON d.order_id=o.id WHERE d.subscription_id=s.id AND d.phase='renewal' AND o.status='pending' AND d.dispatch_state NOT IN ('failed','not_sent')) THEN RAISE EXCEPTION 'renewal_not_resolved'; END IF;
  SELECT * INTO r FROM public.referral_reservations WHERE subscription_id=s.id AND status='reserved' AND order_id IS NULL FOR UPDATE;
  IF NOT p_enabled THEN
-  IF FOUND THEN PERFORM public.referral_release(r.id); END IF;
+  IF r.id IS NOT NULL THEN
+   PERFORM public.referral_release(r.id);
+   IF r.due_at IS DISTINCT FROM s.next_charge_at OR r.price_revision<>p.revision OR EXISTS(SELECT 1 FROM public.referral_renewal_holds WHERE subscription_id=s.id) THEN
+    INSERT INTO public.referral_renewal_holds(subscription_id,due_at,reason) VALUES(s.id,s.next_charge_at,'bonus_reconsent') ON CONFLICT(subscription_id) DO NOTHING;
+   ELSE DELETE FROM public.referral_renewal_holds WHERE subscription_id=s.id; END IF;
+  ELSE
+   -- Second, explicit full-price confirmation after a stale reserve was removed.
+   DELETE FROM public.referral_renewal_holds WHERE subscription_id=s.id;
+  END IF;
   RETURN jsonb_build_object('reservedKopecks',0);
  END IF;
  IF NOT coalesce((SELECT enabled FROM public.referral_settings WHERE singleton),false) THEN RAISE EXCEPTION 'referrals_disabled'; END IF;
- IF s.status<>'active' OR NOT s.auto_renew OR s.next_charge_at IS NULL OR s.next_charge_at<=clock_timestamp()
+ IF s.status<>'active' OR NOT s.auto_renew OR s.next_charge_at IS NULL OR s.next_charge_at<=clock_timestamp() AND NOT EXISTS(SELECT 1 FROM public.referral_renewal_holds WHERE subscription_id=s.id AND due_at=s.next_charge_at)
   OR NOT EXISTS(SELECT 1 FROM public.user_usage_tiers u JOIN public.profiles x ON x.id=u.user_id WHERE u.user_id=owner_id AND NOT u.is_suspended AND x.room_deletion_requested_at IS NULL) THEN RAISE EXCEPTION 'subscription_not_active'; END IF;
- SELECT * INTO STRICT p FROM public.billing_product_prices WHERE product_id=s.plan_id;
  IF r.id IS NOT NULL THEN
   IF r.amount_kopecks<>p_expected_bonus_kopecks OR r.due_at IS DISTINCT FROM s.next_charge_at OR r.price_revision<>p.revision THEN RAISE EXCEPTION 'referral_quote_changed'; END IF;
   RETURN jsonb_build_object('reservedKopecks',r.amount_kopecks);
@@ -176,9 +185,24 @@ BEGIN
  IF amount<=0 OR amount<>p_expected_bonus_kopecks THEN RAISE EXCEPTION 'referral_quote_changed'; END IF;
  INSERT INTO public.referral_reservations(user_id,subscription_id,due_at,price_revision,amount_kopecks) VALUES(owner_id,s.id,s.next_charge_at,p.revision,amount) RETURNING * INTO r;
  PERFORM public.referral_write(owner_id,'reserve:'||r.id::text,-amount,0,amount,'reserve',NULL);
+ DELETE FROM public.referral_renewal_holds WHERE subscription_id=s.id;
  RETURN jsonb_build_object('reservedKopecks',amount);
 END$$;
 
-REVOKE ALL ON FUNCTION public.get_my_referral_wallet(),public.claim_referral_invitation(text),public.mature_referral_rewards(integer),public.referral_release(uuid),public.set_my_renewal_bonus(uuid,boolean,bigint) FROM PUBLIC,anon,authenticated,service_role,staysee_billing_worker;
-GRANT EXECUTE ON FUNCTION public.get_my_referral_wallet(),public.claim_referral_invitation(text),public.set_my_renewal_bonus(uuid,boolean,bigint) TO authenticated;
+REVOKE ALL ON FUNCTION public.get_my_referral_wallet(),public.claim_referral_invitation(text),public.mature_referral_rewards(integer),public.referral_release(uuid),public.set_my_renewal_bonus(uuid,boolean,bigint,integer,timestamptz,bigint) FROM PUBLIC,anon,authenticated,service_role,staysee_billing_worker;
+GRANT EXECUTE ON FUNCTION public.get_my_referral_wallet(),public.claim_referral_invitation(text),public.set_my_renewal_bonus(uuid,boolean,bigint,integer,timestamptz,bigint) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.mature_referral_rewards(integer) TO staysee_billing_worker,service_role;
+
+CREATE FUNCTION public.get_my_referral_history(p_offset integer DEFAULT 0,p_limit integer DEFAULT 20) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE result jsonb;
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'unauthorized'; END IF;
+ IF p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 10000 OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 50 THEN RAISE EXCEPTION 'invalid_referral_filter'; END IF;
+ SELECT coalesce(jsonb_agg(to_jsonb(t)),'[]') INTO result FROM (
+  SELECT md5(auth.uid()::text||':'||id::text) AS id,kind,free_delta AS "availableDeltaKopecks",pending_delta AS "pendingDeltaKopecks",reserved_delta AS "reservedDeltaKopecks",created_at AS "createdAt"
+  FROM public.referral_ledger WHERE user_id=auth.uid() ORDER BY id DESC LIMIT p_limit OFFSET p_offset
+ ) t;
+ RETURN jsonb_build_object('rows',result);
+END$$;
+REVOKE ALL ON FUNCTION public.get_my_referral_history(integer,integer) FROM PUBLIC,anon,authenticated,service_role,staysee_billing_worker;
+GRANT EXECUTE ON FUNCTION public.get_my_referral_history(integer,integer) TO authenticated;

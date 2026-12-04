@@ -1,7 +1,8 @@
 import {parseReferralQuote,parseReferralWallet} from './referralParsing';
 import type {BillingSession,BillingProduct} from './billingClient';
 export {parseReferralQuote,parseReferralWallet};
-export type ReferralRenewal={subscriptionId:string;priceKopecks:number;reservedKopecks:number;payableKopecks:number;selected:boolean;nextChargeAt:string|null};
+export type ReferralRenewal={subscriptionId:string;priceKopecks:number;priceRevision:number;reservedKopecks:number;payableKopecks:number|null;selected:boolean;nextChargeAt:string|null;requiresReconsent:boolean};
+export type ReferralHistoryRow={id:string;kind:string;availableDeltaKopecks:number;pendingDeltaKopecks:number;reservedDeltaKopecks:number;createdAt:string};
 const uuid=(v:unknown)=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
 export function createReferralApi(options:{baseUrl:string;anonKey:string;userId:string;session:()=>Promise<BillingSession>;fetch?:typeof fetch;timeoutMs?:number}){
  const base=new URL(options.baseUrl);if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash||!uuid(options.userId))throw Error('invalid_api_config');
@@ -23,13 +24,19 @@ export function createReferralApi(options:{baseUrl:string;anonKey:string;userId:
  };
  return {
   wallet:async(signal:AbortSignal)=>parseReferralWallet(await request(null,signal)),
+  async history(offset:number,signal:AbortSignal):Promise<ReferralHistoryRow[]>{
+   const raw=await request({action:'history',offset},signal) as {rows:ReferralHistoryRow[]};
+   if(!raw||Object.keys(raw).join(',')!=='rows'||!Array.isArray(raw.rows)||raw.rows.length>20)throw Error('invalid_response');
+   for(const r of raw.rows){if(!r||Object.keys(r).sort().join(',')!=='availableDeltaKopecks,createdAt,id,kind,pendingDeltaKopecks,reservedDeltaKopecks'||!/^[a-f0-9]{32}$/.test(r.id)||!['pending','mature','reserve','release','spend','refund','adjustment'].includes(r.kind)||![r.availableDeltaKopecks,r.pendingDeltaKopecks,r.reservedDeltaKopecks].every(Number.isSafeInteger)||!Number.isFinite(Date.parse(r.createdAt)))throw Error('invalid_response');}return raw.rows;
+  },
   async claim(code:string,signal:AbortSignal){if(!/^[a-f0-9]{32}$/.test(code))throw Error('invalid_code');const v=await request({action:'claim',code},signal) as Record<string,unknown>;if(!v||Object.keys(v).sort().join(',')!=='claimed,duplicate'||v.claimed!==true||typeof v.duplicate!=='boolean')throw Error('invalid_response');return true;},
   async quote(cart:{productId:BillingProduct;addVoice:boolean},useBonuses:boolean,signal:AbortSignal){return parseReferralQuote(await request({action:'quote',productId:cart.productId,addVoice:cart.addVoice,useBonuses},signal));},
   async renewal(subscriptionId:string,signal:AbortSignal):Promise<ReferralRenewal>{
    const v=await request({action:'renewal',subscriptionId},signal) as ReferralRenewal;
-   if(!v||Object.keys(v).sort().join(',')!=='nextChargeAt,payableKopecks,priceKopecks,reservedKopecks,selected,subscriptionId'||v.subscriptionId!==subscriptionId||typeof v.selected!=='boolean'
-    ||![v.priceKopecks,v.reservedKopecks,v.payableKopecks].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e9)||v.payableKopecks<=0||v.priceKopecks-v.reservedKopecks!==v.payableKopecks||v.reservedKopecks>Math.floor(v.priceKopecks*30/100)||v.selected!==(v.reservedKopecks>0)||!(v.nextChargeAt===null||typeof v.nextChargeAt==='string'&&Number.isFinite(Date.parse(v.nextChargeAt))))throw Error('invalid_response');return v;
+   if(!v||Object.keys(v).sort().join(',')!=='nextChargeAt,payableKopecks,priceKopecks,priceRevision,requiresReconsent,reservedKopecks,selected,subscriptionId'||v.subscriptionId!==subscriptionId||typeof v.selected!=='boolean'||typeof v.requiresReconsent!=='boolean'||!Number.isSafeInteger(v.priceRevision)||v.priceRevision<1
+    ||![v.priceKopecks,v.reservedKopecks].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e9)||v.priceKopecks<=0||v.selected!==(v.reservedKopecks>0)||!(v.nextChargeAt===null||typeof v.nextChargeAt==='string'&&Number.isFinite(Date.parse(v.nextChargeAt)))
+    ||(v.requiresReconsent?v.payableKopecks!==null:!Number.isSafeInteger(v.payableKopecks)||v.payableKopecks!<=0||v.priceKopecks-v.reservedKopecks!==v.payableKopecks||v.reservedKopecks>Math.floor(v.priceKopecks*30/100)))throw Error('invalid_response');return v;
   },
-  async reserveRenewal(subscriptionId:string,enabled:boolean,expectedBonusKopecks:number,signal:AbortSignal){if(!uuid(subscriptionId)||!Number.isSafeInteger(expectedBonusKopecks)||expectedBonusKopecks<0||expectedBonusKopecks>1e9)throw Error('invalid_request');const v=await request({action:'reserve',subscriptionId,enabled,expectedBonusKopecks},signal) as Record<string,unknown>;if(!v||Object.keys(v).join(',')!=='reservedKopecks'||v.reservedKopecks!==(enabled?expectedBonusKopecks:0))throw Error('invalid_response');return true;},
+  async reserveRenewal(subscriptionId:string,enabled:boolean,expectedBonusKopecks:number,signal:AbortSignal,expected:ReferralRenewal){if(!uuid(subscriptionId)||!expected||expected.subscriptionId!==subscriptionId||!expected.nextChargeAt||!Number.isSafeInteger(expectedBonusKopecks)||expectedBonusKopecks<0||expectedBonusKopecks>1e9)throw Error('invalid_request');const v=await request({action:'reserve',subscriptionId,enabled,expectedBonusKopecks,expectedPriceKopecks:expected.priceKopecks,expectedDueAt:expected.nextChargeAt,expectedPriceRevision:expected.priceRevision},signal) as Record<string,unknown>;if(!v||Object.keys(v).join(',')!=='reservedKopecks'||v.reservedKopecks!==(enabled?expectedBonusKopecks:0))throw Error('invalid_response');return true;},
  };
 }

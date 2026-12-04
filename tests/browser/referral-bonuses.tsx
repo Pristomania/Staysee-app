@@ -14,9 +14,10 @@ function Fixture(){
  const storage=useMemo(()=>{const m=new Map<string,string>();return {getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v);},removeItem:(k:string)=>{m.delete(k);}};},[epoch]);
  const referral=useMemo(()=>({
   wallet:async()=>{if(fail)throw Error('fixture error');return {enabled:true,code:'a'.repeat(32),availableKopecks:free,pendingKopecks:11827,reservedKopecks:reserved,invitationCount:1,welcomeEligible:welcome};},
+  history:async()=>[{id:'a'.repeat(32),kind:'mature',availableDeltaKopecks:11827,pendingDeltaKopecks:-11827,reservedDeltaKopecks:0,createdAt:'2026-12-04T10:00:00Z'}],
   claim:async()=>{welcome=true;return true;},
   quote:async(cart:{productId:BillingProduct;addVoice:boolean},useBonuses:boolean)=>{if(fail)throw Error('fixture error');const gross={basic:249000,premium:490000,pack100:99000,voice60:39000}[cart.productId];return {id:order,productId:cart.productId,addVoice:false,...quoteReferralPurchase({grossKopecks:gross,availableBonusKopecks:free,welcomeEligible:welcome,useBonuses}),expiresAt:'2099-12-01T00:00:00Z',renewalPriceKopecks:['basic','premium'].includes(cart.productId)?gross:null};},
-  renewal:async()=>({subscriptionId:order,priceKopecks:249000,reservedKopecks:reserved,payableKopecks:249000-reserved,selected:reserved>0,nextChargeAt:'2099-12-01T00:00:00Z'}),
+  renewal:async()=>({subscriptionId:order,priceKopecks:249000,priceRevision:1,reservedKopecks:reserved,payableKopecks:249000-reserved,selected:reserved>0,nextChargeAt:'2099-12-01T00:00:00Z',requiresReconsent:false}),
   reserveRenewal:async(_id:string,enabled:boolean,amount:number)=>{if(fail)throw Error('fixture error');if(enabled){free-=amount;reserved=amount;}else{free+=reserved;reserved=0;}setOut('Резерв: '+reserved);return true;},
  }),[epoch]);
  const api=useMemo(()=>({

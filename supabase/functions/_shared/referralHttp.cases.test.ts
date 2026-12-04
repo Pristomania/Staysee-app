@@ -2,6 +2,13 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createReferralHttp} from './referralHttp.ts';
 const id='11111111-1111-4111-8111-111111111111';
+test('paused admissions keep wallet reads and unreserve usable but reject new invitations',async()=>{
+ const handler=createReferralHttp({enabled:true,admissionsEnabled:false,authenticate:async()=>({id,token:'fictional'}),operate:async(_u,action)=>action==='wallet'?{enabled:false}: {reservedKopecks:0}});
+ assert.equal((await handler(new Request('https://app.example.invalid/'))).status,200);
+ const request=(body:unknown)=>new Request('https://app.example.invalid/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await handler(request({action:'reserve',subscriptionId:id,enabled:false,expectedBonusKopecks:0,expectedPriceKopecks:249000,expectedDueAt:'2099-01-01T00:00:00Z',expectedPriceRevision:1}))).status,200);
+ assert.equal((await handler(request({action:'claim',code:'a'.repeat(32)}))).status,409);
+});
 test('referral writes use the verified identity, never an owner supplied by the body',async()=>{
  let calls=0;
  const handler=createReferralHttp({enabled:true,authenticate:async()=>({id,token:'fictional'}),operate:async(user,action,params)=>{calls++;assert.equal(user.id,id);assert.equal(action,'claim');assert.equal(params.code,'a'.repeat(32));return {claimed:true,duplicate:false};}});

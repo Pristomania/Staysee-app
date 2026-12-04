@@ -1,3 +1,13 @@
+CREATE TABLE public.referral_renewal_holds(
+ subscription_id uuid PRIMARY KEY REFERENCES public.billing_subscriptions ON DELETE RESTRICT,
+ due_at timestamptz NOT NULL,reason text NOT NULL,created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE public.referral_renewal_holds ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.referral_renewal_holds FROM PUBLIC,anon,authenticated,service_role,staysee_billing_worker;
+GRANT SELECT ON public.referral_renewal_holds TO staysee_billing_worker;
+CREATE POLICY referral_worker_read_holds ON public.referral_renewal_holds FOR SELECT TO staysee_billing_worker USING(true);
+ALTER TABLE public.billing_notification_outbox DROP CONSTRAINT billing_notification_outbox_event_check;
+ALTER TABLE public.billing_notification_outbox ADD CONSTRAINT billing_notification_outbox_event_check CHECK(event IN ('paid_unfulfilled','renewal_unknown','renewal_failed','price_change','renewal_reminder','bonus_reconsent'));
 ALTER FUNCTION public.prepare_billing_renewal(uuid) RENAME TO billing_prepare_pre_referral;
 REVOKE ALL ON FUNCTION public.billing_prepare_pre_referral(uuid) FROM PUBLIC,anon,authenticated,service_role,staysee_billing_worker;
 CREATE FUNCTION public.prepare_billing_renewal(p_subscription_id uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
@@ -11,7 +21,12 @@ BEGIN
  SELECT * INTO r FROM public.referral_reservations WHERE subscription_id=s.id AND order_id IS NULL AND status='reserved' FOR UPDATE;
  IF r.id IS NOT NULL THEN
   SELECT * INTO STRICT p FROM public.billing_product_prices WHERE product_id=s.plan_id;
-  IF r.due_at IS DISTINCT FROM s.next_charge_at OR r.price_revision<>p.revision OR r.amount_kopecks>p.amount_kopecks::bigint*30/100 THEN RAISE EXCEPTION 'referral_renewal_quote_changed'; END IF;
+  IF r.due_at IS DISTINCT FROM s.next_charge_at OR r.price_revision<>p.revision OR r.amount_kopecks>p.amount_kopecks::bigint*30/100 THEN
+   INSERT INTO public.referral_renewal_holds(subscription_id,due_at,reason) VALUES(s.id,s.next_charge_at,'bonus_reconsent') ON CONFLICT(subscription_id) DO UPDATE SET due_at=excluded.due_at,reason=excluded.reason;
+   INSERT INTO public.billing_notification_outbox(channel,event,dedupe_key,user_id,subscription_id)
+    SELECT c,'bonus_reconsent',s.id::text||':'||s.next_charge_at::text,s.user_id,s.id FROM unnest(ARRAY['customer_email','owner_email'])c ON CONFLICT DO NOTHING;
+   RETURN NULL;
+  END IF;
  END IF;
  o:=public.billing_prepare_pre_referral(p_subscription_id);
  IF o IS NULL OR r.id IS NULL THEN RETURN o; END IF;
@@ -59,14 +74,15 @@ END$$;
 CREATE TRIGGER referral_dispatch_closed AFTER UPDATE OF dispatch_state ON public.billing_checkout_details FOR EACH ROW EXECUTE FUNCTION public.referral_dispatch_closed();
 
 CREATE FUNCTION public.get_my_referral_renewal(p_subscription_id uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE s public.billing_subscriptions%ROWTYPE; r public.referral_reservations%ROWTYPE; price integer;
+DECLARE s public.billing_subscriptions%ROWTYPE; r public.referral_reservations%ROWTYPE; p public.billing_product_prices%ROWTYPE; stale boolean;
 BEGIN
  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'unauthorized'; END IF;
  SELECT * INTO s FROM public.billing_subscriptions WHERE id=p_subscription_id AND user_id=auth.uid();
  IF NOT FOUND THEN RAISE EXCEPTION 'subscription_not_found'; END IF;
- SELECT amount_kopecks INTO price FROM public.billing_product_prices WHERE product_id=s.plan_id;
- SELECT * INTO r FROM public.referral_reservations WHERE subscription_id=s.id AND status='reserved' AND due_at=s.next_charge_at ORDER BY created_at DESC LIMIT 1;
- RETURN jsonb_build_object('subscriptionId',s.id,'priceKopecks',price,'reservedKopecks',coalesce(r.amount_kopecks,0),'payableKopecks',price-coalesce(r.amount_kopecks,0),'selected',r.id IS NOT NULL,'nextChargeAt',s.next_charge_at);
+ SELECT * INTO p FROM public.billing_product_prices WHERE product_id=s.plan_id;
+ SELECT * INTO r FROM public.referral_reservations WHERE subscription_id=s.id AND status='reserved' ORDER BY created_at DESC LIMIT 1;
+ stale:=(r.id IS NOT NULL AND (r.due_at IS DISTINCT FROM s.next_charge_at OR r.price_revision<>p.revision OR r.amount_kopecks>p.amount_kopecks::bigint*30/100)) OR EXISTS(SELECT 1 FROM public.referral_renewal_holds WHERE subscription_id=s.id AND due_at=s.next_charge_at);
+ RETURN jsonb_build_object('subscriptionId',s.id,'priceKopecks',p.amount_kopecks,'priceRevision',p.revision,'reservedKopecks',coalesce(r.amount_kopecks,0),'payableKopecks',CASE WHEN stale THEN NULL ELSE p.amount_kopecks-coalesce(r.amount_kopecks,0) END,'selected',r.id IS NOT NULL,'nextChargeAt',s.next_charge_at,'requiresReconsent',stale);
 END$$;
 REVOKE ALL ON FUNCTION public.get_my_referral_renewal(uuid),public.referral_subscription_stopped(),public.referral_dispatch_closed() FROM PUBLIC,anon,authenticated,service_role,staysee_billing_worker;
 GRANT EXECUTE ON FUNCTION public.get_my_referral_renewal(uuid) TO authenticated;
