@@ -10,6 +10,7 @@ import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import { ACCENT_TEXT_CLASS, AppContainer, LAYOUT_FORM_INNER_CLASS } from '../layout';
 import { PublicLegalLinks } from '../legal/PublicLegalLinks';
 import { HomeScreenInstall } from '../HomeScreenInstall';
+import { AndroidAppDownload } from '../AndroidAppDownload';
 import { PasswordRecoveryScreen } from './PasswordRecoveryScreen';
 import { SmartCaptcha } from '../auth/SmartCaptcha';
 import { signInGuardKind, signInGuardMessage } from '../../lib/signInGuard';
@@ -182,6 +183,7 @@ export function LoginScreen() {
           </div>
 
           <HomeScreenInstall variant="link" />
+          <AndroidAppDownload variant="link" />
 
         </div>
         <PublicLegalLinks className={theme.textSecondary} />
