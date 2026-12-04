@@ -7,6 +7,7 @@ import { DYNAMICS_FEEDBACK_COPY, DYNAMICS_FEEDBACK_GROUP_LABEL } from '../../lib
 import { supabaseDynamicsFeedbackDeps } from '../../lib/dynamicsFeedbackClient';
 import { ConversationHubNav } from '../ConversationHubNav';
 import { LockedFeaturePanel } from '../LockedPanels';
+import { PLANS } from '../../lib/plans';
 import { UpgradeButton } from '../UpgradeButton';
 import { FEATURE_UNAVAILABLE_TEXT, NOT_IN_PLAN_TEXT } from '../../lib/featureUnavailable';
 import { ReviewCard } from '../ReviewCard';
@@ -384,7 +385,7 @@ export function ConversationDynamicsScreen() {
       </nav>
       {!activeAllowed ? <LockedFeaturePanel
         title={period === 'week' ? 'Обзор недели' : 'Обзор месяца'}
-        hint={period === 'week' ? 'Недельные обзоры доступны в базовом тарифе и выше.' : 'Месячные обзоры доступны в премиальном тарифе.'} /> :
+        hint={period === 'week' ? `Обзор недели доступен на тарифах «${PLANS.basic.label}» и «${PLANS.premium.label}».` : `Обзор месяца доступен на тарифе «${PLANS.premium.label}».`} /> :
         !convId ? <p className={`${theme.textMuted} text-sm`}>Выберите беседу.</p> :
         period === 'month' ? <MonthSummarySection key={convId} userId={user.id} conversationId={convId} deps={supabaseMonthSummaryDeps} /> :
         loading || loadedConvId !== convId ? <p className={`${theme.textMuted} text-sm`}>{DYNAMICS_COPY.loading}</p> :

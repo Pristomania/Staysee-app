@@ -1657,6 +1657,7 @@ ${built.message}` : built.message));
       {/* ── Messages ──────────────────────────────────────────────────────────── */}
       <div
         ref={messagesScrollRef}
+        data-chat-messages
         className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-hide"
       >
         <div
