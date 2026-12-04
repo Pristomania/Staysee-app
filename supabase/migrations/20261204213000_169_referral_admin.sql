@@ -1,3 +1,4 @@
+-- 169: audit-only admin operations, no provider transfers.
 CREATE INDEX referral_ledger_dates ON public.referral_ledger(created_at,id);
 CREATE TABLE public.referral_admin_adjustments(
  request_id uuid PRIMARY KEY,admin_id uuid REFERENCES auth.users ON DELETE SET NULL,user_id uuid REFERENCES auth.users ON DELETE SET NULL,

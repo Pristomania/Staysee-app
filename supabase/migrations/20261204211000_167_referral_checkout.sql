@@ -1,4 +1,4 @@
--- Versioned checkout integration; program remains OFF after installation.
+-- 167: versioned checkout integration; program remains OFF after installation.
 ALTER TABLE public.billing_order_discounts ADD COLUMN quote_id uuid UNIQUE,
  ADD COLUMN base_gross_kopecks integer NOT NULL,
  ADD COLUMN voice_gross_kopecks integer NOT NULL;

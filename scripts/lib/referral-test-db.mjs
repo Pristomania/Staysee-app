@@ -5,13 +5,13 @@ export async function referralDatabase(){
  const db=await recurringDatabase();
  await db.exec('CREATE TABLE admin_users(user_id uuid PRIMARY KEY); CREATE TABLE admin_audit_log(admin_id uuid,action text,target_user_id uuid,details jsonb);');
  await db.exec(readFileSync(new URL('../../supabase/migrations/20261204170000_163_manual_billing_refunds.sql',import.meta.url),'utf8'));
- const file=new URL('../../supabase/migrations/20261204190000_164_referral_bonuses.sql',import.meta.url);
+ const file=new URL('../../supabase/migrations/20261204210000_166_referral_bonuses.sql',import.meta.url);
  if(existsSync(file))await db.exec(readFileSync(file,'utf8'));
- const checkout=new URL('../../supabase/migrations/20261204191000_165_referral_checkout.sql',import.meta.url);
+ const checkout=new URL('../../supabase/migrations/20261204211000_167_referral_checkout.sql',import.meta.url);
  if(existsSync(checkout))await db.exec(readFileSync(checkout,'utf8'));
- const renewal=new URL('../../supabase/migrations/20261204192000_166_referral_renewal.sql',import.meta.url);
+ const renewal=new URL('../../supabase/migrations/20261204212000_168_referral_renewal.sql',import.meta.url);
  if(existsSync(renewal))await db.exec(readFileSync(renewal,'utf8'));
- const admin=new URL('../../supabase/migrations/20261204193000_167_referral_admin.sql',import.meta.url);
+ const admin=new URL('../../supabase/migrations/20261204213000_169_referral_admin.sql',import.meta.url);
  if(existsSync(admin))await db.exec(readFileSync(admin,'utf8'));
  return db;
 }

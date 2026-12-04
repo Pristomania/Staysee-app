@@ -10,6 +10,14 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-04-referral-bonuses-design.md`
 
+## Execution record
+
+Executed natively on an isolated local clone. All important findings of one independent whole-branch review received a regression/fix pass. Current source includes exact gross/revision/due-date renewal consent, stale-consent holds, paid-unfulfilled/terminal refund handling, safe precreation errors, owner operation history and separate admission/servicing gates.
+
+Upstream main advanced during work to b86b02ad (published referral documents and offer165). It was merged without conflicts. Final migration paths are `20261204210000_166_referral_bonuses.sql`, `20261204211000_167_referral_checkout.sql`, `20261204212000_168_referral_renewal.sql`, `20261204213000_169_referral_admin.sql`, not the original draft numbers in the task descriptions below. `set_my_renewal_bonus` additionally requires expected gross price, due timestamp and price revision; `get_my_referral_renewal` is the separately parsed kopeck response. This preserves the legacy whole-ruble subscription protocol. Public prices, documents and production settings were not changed by this implementation.
+
+Final integration is a PR only; no merge, production migration, program activation, real payment or signup opening. See `docs/operations/referral-bonuses.md` for deployment order and deferred scale/retention tasks.
+
 ## Global Constraints
 
 - Invitee gets5% off only their first successful purchase; inviter gets5% of its actual paid service amount, available after72hours. No later purchase/renewal reward.

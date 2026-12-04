@@ -1,3 +1,4 @@
+-- 168: service existing bonus liabilities and hold stale consent safely.
 CREATE TABLE public.referral_renewal_holds(
  subscription_id uuid PRIMARY KEY REFERENCES public.billing_subscriptions ON DELETE RESTRICT,
  due_at timestamptz NOT NULL,reason text NOT NULL,created_at timestamptz NOT NULL DEFAULT clock_timestamp()

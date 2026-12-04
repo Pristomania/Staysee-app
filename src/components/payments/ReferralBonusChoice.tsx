@@ -4,6 +4,7 @@ import type {createReferralApi,ReferralRenewal} from '../../lib/referralClient';
 import type {ReferralQuote,ReferralWallet} from '../../lib/referralTypes';
 import type {BillingProduct} from '../../lib/billingClient';
 import {bonusSelection,referralMoney as money} from '../../lib/referralViewModel';
+import {PublicDocumentLink} from '../legal/PublicLegalLinks';
 export type ReferralApi=ReturnType<typeof createReferralApi>;
 export function ReferralCheckout({api,productId,children}:{api:ReferralApi;productId:BillingProduct;children:(quote:ReferralQuote|null,ready:boolean,useBonuses:boolean)=>ReactNode}){
  const {theme}=useTheme();const [useBonuses,setUseBonuses]=useState(false),[wallet,setWallet]=useState<ReferralWallet|null>(null),[quote,setQuote]=useState<ReferralQuote|null>(null),[ready,setReady]=useState(false),[error,setError]=useState(false),[revision,setRevision]=useState(0);
@@ -15,6 +16,7 @@ export function ReferralCheckout({api,productId,children}:{api:ReferralApi;produ
    {!ready&&!error&&<p role="status">Проверяем бонусы и стоимость…</p>}
    {error&&<div role="alert"><p>Не удалось рассчитать скидку. Оплата пока недоступна, чтобы не списать лишнее.</p><button className="min-h-11 underline" onClick={()=>setRevision(v=>v+1)}>Обновить расчёт</button></div>}
    {wallet?.enabled&&<>
+    <PublicDocumentLink document="referralRules" pinned className="inline-block min-h-11 py-3 underline underline-offset-4"/>
     <p>Ваш баланс: {money(wallet.availableKopecks)} баллов · 1 балл = 1 ₽ скидки.</p>
     {wallet.welcomeEligible?<p>По приглашению — скидка 5% на первую покупку.</p>:<label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="h-5 w-5 accent-[#c9a96e]" checked={useBonuses} disabled={!ready} onChange={e=>{setReady(false);setQuote(null);setUseBonuses(e.target.checked);}}/>Применить баллы — до 30% стоимости</label>}
     {quote&&(quote.welcomeDiscountKopecks>0||quote.bonusDiscountKopecks>0)&&<p>Скидка: {money(quote.welcomeDiscountKopecks+quote.bonusDiscountKopecks)} ₽. К оплате: <strong>{money(quote.payableKopecks)} ₽.</strong></p>}
@@ -35,6 +37,7 @@ export function ReferralRenewalChoice({api,subscriptionId,onChanged}:{api:Referr
   {(wallet?.enabled||state.selected)&&<label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="h-5 w-5 accent-[#c9a96e]" checked={state.selected} disabled={busy||!state.selected&&(!wallet?.enabled||!wallet||bonusSelection(state.priceKopecks,wallet.availableKopecks).bonusKopecks===0)} onChange={e=>void choose(e.target.checked)}/>{state.requiresReconsent&&state.selected?'Снять прежний резерв':'Использовать баллы при ближайшем продлении'}</label>}
   {state.requiresReconsent&&!state.selected&&<button className="min-h-11 underline disabled:opacity-40" disabled={busy} onClick={()=>void choose(false)}>Подтвердить списание {money(state.priceKopecks)} ₽ без баллов</button>}
   <p>До 30% стоимости. Резерв нельзя потратить на другую покупку; галочку можно снять. Выбор действует только на одно продление.</p>
+  <PublicDocumentLink document="referralRules" pinned className="inline-block min-h-11 py-3 underline underline-offset-4"/>
   {error&&<p role="alert">Изменение не подтверждено. Обновите данные перед повтором.</p>}
  </section>;
 }

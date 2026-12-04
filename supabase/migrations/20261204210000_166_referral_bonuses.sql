@@ -1,4 +1,5 @@
--- Prepared referral program; never enables payments, signup, or the program.
+-- 166: prepared referral ledger after the independently published offer165.
+-- Never enables payments, signup, or the program.
 CREATE TABLE public.referral_settings(
  singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),enabled boolean NOT NULL DEFAULT false
 );
@@ -16,6 +17,8 @@ CREATE TABLE public.referral_links(
  user_id uuid PRIMARY KEY REFERENCES auth.users ON DELETE CASCADE,
  inviter_id uuid REFERENCES auth.users ON DELETE SET NULL,
  first_order_id uuid UNIQUE REFERENCES public.billing_live_orders ON DELETE RESTRICT,
+ rules_version text NOT NULL DEFAULT '1.0',
+ rules_hash text NOT NULL DEFAULT 'b69a3438d54fd88915732761bd4c40398c8600c3e4bd0e3e7663ebf529a97dde',
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),CHECK(user_id<>inviter_id)
 );
 CREATE TABLE public.referral_ledger(

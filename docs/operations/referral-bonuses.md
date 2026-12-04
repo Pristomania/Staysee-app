@@ -5,8 +5,8 @@ This branch prepares5% off the invitee's first purchase and5% of its paid servic
 ## Deployment order (requires a separate authorized rollout)
 
 1. Reconcile public program/offer/privacy rules and operational refund handling. Do not silently add an advertisement permission or open signup.
-2. Verify unused migration numbers164–167 against current main and production migration history. Back up DB and complete functions tree. Never deploy a four-handler partial overlay.
-3. Apply164ledger,165checkout,166renewal,167admin in timestamp order. `referral_settings.enabled` remainsfalse. These functions are interdependent; no user traffic to the new feature before all four migrations.
+2. Verify unused migration numbers166–169 against current main and production migration history. These were renumbered after main published offer165. Back up DB and complete functions tree. Never deploy a four-handler partial overlay.
+3. Apply166ledger,167checkout,168renewal,169admin in timestamp order. `referral_settings.enabled` remainsfalse. These functions are interdependent; no user traffic to the new feature before all four migrations.
 4. Publish the entire checked backend, including `robokassa-referral`, updated billing/admin functions and shared modules. Keep `verify_jwt=true` on the referral route; it is not a public webhook. Preserve existing webhook signature and billing-worker bearer protection.
 5. Only after schema and backend are verified, set `STAYSEE_REFERRALS_INSTALLED=1`. This is the **servicing** switch: wallet/history reads, release of existing reserves and maturation of promised rewards. Leave it1 when later pausing admissions.
 6. Publish customer UI with `VITE_STAYSEE_REFERRALS_ENABLED=1` only when the installed route is healthy. This is a build-time UI flag, not authorization or an admission toggle. Old customer tabs retain legacy full-price protocol; eligible invitation purchases require an updated tab.
