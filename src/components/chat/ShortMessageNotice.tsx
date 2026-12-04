@@ -11,14 +11,14 @@ export function ShortMessageNotice({ onAdd, onSend }: { onAdd: (forGood: boolean
         Сообщение очень короткое и тоже расходует ваш лимит. Может, хотите что-то дописать?
       </p>
       <div className="flex gap-2">
-        <button
+        <button data-usage-id="ShortMessageNotice.button.1"
           type="button"
           onClick={() => onAdd(forGood)}
           className={`flex-1 rounded-lg border py-2.5 text-sm font-light ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`}
         >
           Дописать
         </button>
-        <button
+        <button data-usage-id="ShortMessageNotice.button.2"
           type="button"
           onClick={() => onSend(forGood)}
           className={`flex-1 rounded-lg border py-2.5 text-sm font-light ${theme.btnBg} ${theme.btnBorder} ${theme.textSecondary}`}
@@ -27,7 +27,7 @@ export function ShortMessageNotice({ onAdd, onSend }: { onAdd: (forGood: boolean
         </button>
       </div>
       <label className={`mt-2 flex min-h-[32px] cursor-pointer items-center gap-2 text-xs font-light ${theme.textSecondary} opacity-85`}>
-        <input type="checkbox" checked={forGood} onChange={(event) => setForGood(event.target.checked)} className="h-4 w-4 accent-[#c9a96e]" />
+        <input data-usage-id="ShortMessageNotice.input.3" type="checkbox" checked={forGood} onChange={(event) => setForGood(event.target.checked)} className="h-4 w-4 accent-[#c9a96e]" />
         Больше не напоминать
       </label>
     </div>

@@ -95,7 +95,7 @@ function WeeklyEntryCard({
             className={`flex-1 rounded-lg border px-3 py-2 text-sm font-light resize-none ${theme.border} ${theme.surface} ${theme.textPrimary} bg-transparent leading-relaxed`}
           />
           <div className="flex flex-col gap-1 shrink-0">
-            <button
+            <button data-usage-id="ConversationDynamicsScreen.button.1"
               type="button"
               aria-label="Сохранить обзор"
               onClick={() => {
@@ -106,7 +106,7 @@ function WeeklyEntryCard({
             >
               <Check className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
             </button>
-            <button
+            <button data-usage-id="ConversationDynamicsScreen.button.2"
               type="button"
               aria-label="Отменить редактирование"
               onClick={() => {
@@ -125,7 +125,7 @@ function WeeklyEntryCard({
           {(onSave || onDelete) && (
             <div className="mt-2 flex justify-end gap-2">
               {onSave && (
-                <button
+                <button data-usage-id="ConversationDynamicsScreen.button.3"
                   type="button"
                   onClick={() => setEditing(true)}
                   className={`shrink-0 p-1.5 rounded-lg opacity-60 hover:opacity-100 ${theme.surfaceHover}`}
@@ -375,7 +375,7 @@ export function ConversationDynamicsScreen() {
       <nav aria-label="Период обзора" className={`mb-6 flex border-b ${theme.border}`}>
         {(['week', 'month'] as const).map((value) => {
           const allowed = value === 'week' ? weeklyAllowed : monthlyAllowed;
-          return <button key={value} type="button" aria-pressed={period === value}
+          return <button data-usage-id="ConversationDynamicsScreen.button.4" key={value} type="button" aria-pressed={period === value}
             aria-label={`${value === 'week' ? 'Неделя' : 'Месяц'}${allowed ? '' : ' — закрыто по тарифу'}`}
             onClick={() => setPeriod(value)}
             className={`flex flex-1 items-center justify-center gap-2 border-b-2 py-3 text-sm ${period === value ? `${theme.textPrimary} border-current` : `${theme.textSecondary} border-transparent`}`}>
@@ -396,7 +396,7 @@ export function ConversationDynamicsScreen() {
             {notice.upgrade && <div className="mt-3"><UpgradeButton /></div>}
           </div>}
           <section>
-            <button type="button" disabled={weeklyDisabled} data-tour="dynamics-create"
+            <button data-usage-id="ConversationDynamicsScreen.button.5" type="button" disabled={weeklyDisabled} data-tour="dynamics-create"
               onClick={() => void handleWeekly()}
               className={`mb-6 w-full rounded-lg border px-4 py-3 text-sm disabled:cursor-default ${theme.btnBg} ${theme.btnBorder} ${weeklyDisabled ? theme.textSecondary : theme.btnText}`}>
               {weeklyBusy ? 'Готовлю динамику…' : weeklyWaiting && cooldown?.nextAvailableAt

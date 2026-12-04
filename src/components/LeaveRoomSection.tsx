@@ -26,7 +26,7 @@ export function LeaveRoomSection({ cardClass }: { cardClass: string }) {
 
   if (!open) {
     return (
-      <button
+      <button data-usage-id="LeaveRoomSection.button.1"
         type="button"
         onClick={() => setOpen(true)}
         // The accent colour of the theme for the words and the icon (the owner found the row lost among the others, 04.12.2026).
@@ -42,7 +42,7 @@ export function LeaveRoomSection({ cardClass }: { cardClass: string }) {
   return (
     <div className={`${cardClass} px-4 py-4 flex flex-col gap-2`}>
       <p className={`${theme.textSecondary} mb-1 text-sm font-light`}>{ROOM_COPY.leaveRoomWhere}</p>
-      <button
+      <button data-usage-id="LeaveRoomSection.button.2"
         type="button"
         disabled={busy}
         onClick={() => void leave(false)}
@@ -50,10 +50,10 @@ export function LeaveRoomSection({ cardClass }: { cardClass: string }) {
       >
         {ROOM_COPY.leaveRoomHere}
       </button>
-      <button type="button" disabled={busy} onClick={() => void leave(true)} className={plain}>
+      <button data-usage-id="LeaveRoomSection.button.3" type="button" disabled={busy} onClick={() => void leave(true)} className={plain}>
         {ROOM_COPY.leaveRoomEverywhere}
       </button>
-      <button type="button" disabled={busy} autoFocus onClick={() => setOpen(false)} className={plain}>
+      <button data-usage-id="LeaveRoomSection.button.4" type="button" disabled={busy} autoFocus onClick={() => setOpen(false)} className={plain}>
         {ROOM_COPY.leaveRoomCancel}
       </button>
     </div>

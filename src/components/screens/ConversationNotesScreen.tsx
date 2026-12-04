@@ -68,7 +68,7 @@ function NoteEntryRow({
             className={`flex-1 rounded-lg border px-3 py-2 text-sm font-light resize-none ${theme.border} ${theme.surface} ${theme.textPrimary} bg-transparent leading-relaxed`}
           />
           <div className="flex flex-col gap-1 shrink-0">
-            <button
+            <button data-usage-id="ConversationNotesScreen.button.1"
               type="button"
               disabled={!draft.trim()}
               onClick={() => {
@@ -80,7 +80,7 @@ function NoteEntryRow({
             >
               <Check className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
             </button>
-            <button
+            <button data-usage-id="ConversationNotesScreen.button.2"
               type="button"
               onClick={() => {
                 setDraft(entry.content);
@@ -98,7 +98,7 @@ function NoteEntryRow({
           <p className={`flex-1 min-w-0 ${theme.textSecondary} text-[13px] font-light leading-[1.65] whitespace-pre-wrap`}>
             {entry.content}
           </p>
-          <button
+          <button data-usage-id="ConversationNotesScreen.button.3"
             type="button"
             onClick={() => setEditing(true)}
             className={`shrink-0 p-1.5 rounded-lg opacity-60 hover:opacity-100 ${theme.surfaceHover}`}
@@ -154,7 +154,7 @@ function WriteNoteSheet({
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col pointer-events-none">
-      <button
+      <button data-usage-id="ConversationNotesScreen.button.4"
         type="button"
         className="pointer-events-auto flex-1 min-h-0 bg-black/55 backdrop-blur-md"
         aria-label={REFLECTION_COPY.sheetCloseAria}
@@ -184,7 +184,7 @@ function WriteNoteSheet({
               {REFLECTION_COPY.writeSection}
             </h2>
           </div>
-          <button
+          <button data-usage-id="ConversationNotesScreen.button.5"
             type="button"
             onClick={onClose}
             className={`shrink-0 p-2 rounded-xl opacity-70 hover:opacity-100 ${theme.surfaceHover}`}
@@ -200,7 +200,7 @@ function WriteNoteSheet({
 
         <div className="flex gap-3 mb-7">
           {(['insight', 'tension'] as const).map((kind) => (
-            <button
+            <button data-usage-id="ConversationNotesScreen.button.6" data-usage-variant={kind}
               key={kind}
               type="button"
               onClick={() => onKindChange(kind)}
@@ -240,7 +240,7 @@ function WriteNoteSheet({
           `}
         />
 
-        <button
+        <button data-usage-id="ConversationNotesScreen.button.7"
           type="button"
           disabled={saving || !hasDraft}
           onClick={onSave}
@@ -284,7 +284,7 @@ function NotesBottomBar({
       }}
     >
       <div className="flex items-center justify-center py-3 px-5">
-        <button
+        <button data-usage-id="ConversationNotesScreen.button.8"
           type="button"
           onClick={onWrite}
           className={`
@@ -446,7 +446,7 @@ export function ConversationNotesScreen() {
           style={{ background: `${theme.bgHex}f2`, backdropFilter: 'blur(8px)' }}
         >
           {tabs.map((tab) => (
-            <button
+              <button data-usage-id="ConversationNotesScreen.button.9" data-usage-variant={tab.id}
               key={tab.id}
               type="button"
               onClick={() => setNotesTab(tab.id)}
@@ -474,7 +474,7 @@ export function ConversationNotesScreen() {
                 <p className={`${theme.textMuted} text-sm font-light leading-relaxed`}>
                   {REFLECTION_COPY.emptyInsight}
                 </p>
-                <button
+                <button data-usage-id="ConversationNotesScreen.button.10"
                   type="button"
                   onClick={() => openWriteSheet('insight')}
                   className={`w-full py-2.5 rounded-xl border ${theme.surface} ${theme.border} ${theme.textSecondary} text-sm font-light`}
@@ -504,7 +504,7 @@ export function ConversationNotesScreen() {
                 <p className={`${theme.textMuted} text-sm font-light leading-relaxed`}>
                   {REFLECTION_COPY.emptyTension}
                 </p>
-                <button
+                <button data-usage-id="ConversationNotesScreen.button.11"
                   type="button"
                   onClick={() => openWriteSheet('tension')}
                   className={`w-full py-2.5 rounded-xl border ${theme.surface} ${theme.border} ${theme.textSecondary} text-sm font-light`}

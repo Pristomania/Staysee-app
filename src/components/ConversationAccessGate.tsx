@@ -4,6 +4,7 @@ import {accessGateKey,accessGrants,forgetAccessYes,gateView,isAccessRemembered,r
 import {useTheme} from '../context/ThemeContext';
 import {LoadingNotice} from './LoadingNotice';
 import {Lock} from 'lucide-react';
+import {ProductUsageScreenView} from './ProductUsageScreenView';
 export function ConversationAccessGate({identityKey,verified,planFailed=false,conversationId,requirePaid,readAccess,onInvalidate,onBack,onPlans,onRetryPlan,children}:{
  identityKey:string;verified:boolean;
  /** The plan snapshot could not be read: say so and offer a retry instead of "checking" for ever. */
@@ -48,12 +49,12 @@ export function ConversationAccessGate({identityKey,verified,planFailed=false,co
   setState(null);setRetry(v=>v+1);
  };
  // Only ordinary loading is delayed; a locked room or failure is shown at once.
- if(!denied)return <LoadingNotice key={`${key}:${retry}`} fullscreen delayed={!failed} failed={failed} onRetry={retryCheck} onBack={onBack}/>;
- return <div className={`min-h-[100dvh] ${theme.bg} flex items-center justify-center px-6 py-10`}><section className={`w-full max-w-sm rounded-2xl border p-6 text-center ${theme.surface} ${theme.border}`} aria-live="polite">
+ if(!denied)return <div data-usage-screen="access-gate" className="contents"><ProductUsageScreenView screen="access-gate"/><LoadingNotice key={`${key}:${retry}`} fullscreen delayed={!failed} failed={failed} onRetry={retryCheck} onBack={onBack}/></div>;
+ return <div data-usage-screen="access-gate" className={`min-h-[100dvh] ${theme.bg} flex items-center justify-center px-6 py-10`}><ProductUsageScreenView screen="access-gate"/><section className={`w-full max-w-sm rounded-2xl border p-6 text-center ${theme.surface} ${theme.border}`} aria-live="polite">
   <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-full border border-[#c9a96e]/25 bg-[#c9a96e]/10"><Lock aria-hidden="true" className="h-5 w-5 text-[#c9a96e]" strokeWidth={1.5}/></div>
   <h1 className={`text-base font-light ${theme.textPrimary}`}>Ваши данные сохранены</h1>
   <p className={`mt-2 text-sm font-light leading-relaxed ${theme.textSecondary}`}>{requirePaid?'Раздел будет доступен после оплаты.':'Беседа будет доступна после оплаты.'}</p>
-  <button type="button" className={`mt-6 w-full rounded-xl border px-4 py-3 text-sm font-light transition-colors ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`} onClick={onPlans}>Посмотреть тарифы</button>
-  <button type="button" className={`mt-2 w-full rounded-xl px-4 py-3 text-sm font-light transition-colors ${theme.textSecondary} ${theme.surfaceHover}`} onClick={onBack}>Назад</button>
+  <button data-usage-id="ConversationAccessGate.button.1" type="button" className={`mt-6 w-full rounded-xl border px-4 py-3 text-sm font-light transition-colors ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`} onClick={onPlans}>Посмотреть тарифы</button>
+  <button data-usage-id="ConversationAccessGate.button.2" type="button" className={`mt-2 w-full rounded-xl px-4 py-3 text-sm font-light transition-colors ${theme.textSecondary} ${theme.surfaceHover}`} onClick={onBack}>Назад</button>
  </section></div>;
 }

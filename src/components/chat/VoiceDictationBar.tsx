@@ -79,7 +79,7 @@ export function VoiceDictationBar(props: {
         {server && ` из ${formatDictationDuration(server.maxSeconds * 1000)}`}
         {minutesLeft !== null && <span className="block text-[10px] opacity-70">осталось {minutesLeft} мин</span>}
       </span>
-      <button
+      <button data-usage-id="VoiceDictationBar.button.1"
         type="button"
         onClick={onStop}
         disabled={recognising}

@@ -14,7 +14,7 @@ export function ListenButton(props: {
   const Icon = phase === 'loading' ? Loader2 : phase === 'playing' ? Square : Volume2;
   return (
     <div className="flex items-center gap-2">
-      <button
+      <button data-usage-id="ListenButton.button.1"
         type="button"
         onClick={onPress}
         aria-label={active ? 'Остановить чтение вслух' : 'Прочитать ответ вслух'}

@@ -83,13 +83,13 @@ function Panel({userId,api,storage,enabled,productId,currentTier,purchasedAccess
    {transitionError&&canResume&&<p role="alert" className="text-sm">Не удалось открыть страницу оплаты. Заказ сохранён. Можно повторить переход к тому же заказу; новый заказ не создаётся.</p>}
    {pollExhausted&&<p className="text-sm">Автоматическая проверка приостановлена. Можно проверить ещё раз вручную.</p>}
    <div className="flex flex-wrap gap-3">
-    {state.attempt?.orderId&&canCheckPayment(state.result?.order.status)&&<button className={button} disabled={state.phase==='creating'||transitionBusy} onClick={()=>{void controller?.check();}}>Проверить оплату</button>}
-    {canResume&&<button className={button} disabled={state.phase==='creating'||transitionBusy} onClick={()=>void retry()}>Продолжить прежнюю оплату</button>}
-    {state.result?.order.status==='applied'&&<button className={button} onClick={()=>{controller?.finish();onClose();}}>Вернуться к тарифам</button>}
-    <button className={button} onClick={onConversations}>К беседам</button>
+    {state.attempt?.orderId&&canCheckPayment(state.result?.order.status)&&<button data-usage-id="BillingPaymentPanel.button.1" className={button} disabled={state.phase==='creating'||transitionBusy} onClick={()=>{void controller?.check();}}>Проверить оплату</button>}
+    {canResume&&<button data-usage-id="BillingPaymentPanel.button.2" className={button} disabled={state.phase==='creating'||transitionBusy} onClick={()=>void retry()}>Продолжить прежнюю оплату</button>}
+    {state.result?.order.status==='applied'&&<button data-usage-id="BillingPaymentPanel.button.3" className={button} onClick={()=>{controller?.finish();onClose();}}>Вернуться к тарифам</button>}
+    <button data-usage-id="BillingPaymentPanel.button.4" className={button} onClick={onConversations}>К беседам</button>
    </div>
   </section>:state.phase==='ready'&&productId?<>
-   <button className={button} onClick={onClose}>← Все тарифы</button>
+   <button data-usage-id="BillingPaymentPanel.button.5" className={button} onClick={onClose}>← Все тарифы</button>
    {currentTier==='basic'&&productId==='premium'&&<p className="text-sm leading-relaxed">Повышение тарифа: полная стоимость Premium, новые 30 дней с подтверждения оплаты. Остаток сообщений прежнего тарифа не переносится; докупленные пакеты сохраняются.</p>}
    {enabled&&!eligible&&<p role="status" className="text-sm">Покупка сейчас недоступна для текущего тарифа. Обновите состояние кабинета.</p>}
    {productId==='voice60'&&currentTier==='free'&&<p className="text-sm">Пакет голоса доступен на платных тарифах.</p>}
@@ -98,7 +98,7 @@ function Panel({userId,api,storage,enabled,productId,currentTier,purchasedAccess
   {!productId&&<>
    {referralApi&&<ReferralWallet key={revision} api={referralApi}/>}
    {subState==='loading'&&<p role="status" className={`text-sm ${theme.textSecondary}`}>Загружаем подписку…</p>}
-   {subState==='error'&&<div role="alert"><p className="text-sm">Не удалось подтвердить состояние подписки.</p><button className={button} onClick={()=>setRevision(v=>v+1)}>Обновить подписку</button></div>}
+   {subState==='error'&&<div role="alert"><p className="text-sm">Не удалось подтвердить состояние подписки.</p><button data-usage-id="BillingPaymentPanel.button.6" className={button} onClick={()=>setRevision(v=>v+1)}>Обновить подписку</button></div>}
    {subState==='ready'&&subscription&&<SubscriptionManageCard subscription={subscription} currentTier={currentTier} purchasedAccessUntil={purchasedAccessUntil} onRenew={enabled?onSelectProduct:undefined} showNextPrice={!referralApi} renewalControl={referralApi&&subscription.status==='active'&&subscription.autoRenew?<ReferralRenewalChoice api={referralApi} subscriptionId={subscription.id} onChanged={()=>setRevision(v=>v+1)}/>:undefined} otherAutoRenew={subscription.pendingSubscriptions.some(p=>p.autoRenew&&p.id!==subscription.id)} onDisable={()=>cancel(subscription.id)}/>}
    {subState==='ready'&&subscription?.pendingSubscriptions.some(p=>p.autoRenew&&p.id!==subscription.id)&&<section className={`space-y-3 rounded-xl border p-5 ${theme.border}`}><h2>Ожидает подтверждения оплаты</h2><p className="text-sm">Этот заказ ещё не подтверждает оплаченный доступ. Можно заранее отключить автопродление текущей и ожидающих подписок; это не отменяет сам платёж.</p><SubscriptionCancelAction otherAutoRenew onDisable={()=>cancel(subscription.id)}/></section>}
    {cancelError&&<p role="alert" className="text-sm">Отключение не подтверждено сервером. Обновите состояние или попробуйте ещё раз.</p>}

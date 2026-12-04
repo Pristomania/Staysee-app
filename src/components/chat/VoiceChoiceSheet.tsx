@@ -113,7 +113,7 @@ export function VoiceChoiceSheet({ view, onChoose, onClose }: {
       >
         <div className="flex items-start gap-3">
           <p className={`${theme.textPrimary} flex-1 text-sm font-light`}>{VOICE_CHOICE_COPY.title}</p>
-          <button type="button" onClick={() => closeRef.current()} aria-label={VOICE_CHOICE_COPY.cross} className={`shrink-0 rounded-lg p-1 ${theme.surfaceHover} ${theme.textSecondary}`}>
+          <button data-usage-id="VoiceChoiceSheet.button.1" type="button" onClick={() => closeRef.current()} aria-label={VOICE_CHOICE_COPY.cross} className={`shrink-0 rounded-lg p-1 ${theme.surfaceHover} ${theme.textSecondary}`}>
             <X className="h-4 w-4" strokeWidth={1.5} aria-hidden />
           </button>
         </div>
@@ -137,7 +137,7 @@ export function VoiceChoiceSheet({ view, onChoose, onClose }: {
                     key={voice.id}
                     className={`flex items-stretch gap-1 rounded-lg border transition-colors ${active ? 'border-[#c9a96e]/50 bg-[#c9a96e]/[0.08]' : `${theme.border} ${theme.surfaceHover}`}`}
                   >
-                    <button
+                    <button data-usage-id="VoiceChoiceSheet.button.2"
                       type="button"
                       role="radio"
                       aria-checked={active}
@@ -163,7 +163,7 @@ export function VoiceChoiceSheet({ view, onChoose, onClose }: {
                         <span className={`${theme.textSecondary} mt-0.5 block text-xs font-light leading-relaxed`}>{voice.description}</span>
                       </span>
                     </button>
-                    <button
+                    <button data-usage-id="VoiceChoiceSheet.button.3"
                       type="button"
                       onClick={() => toggleSample(voice.id)}
                       aria-pressed={isPlaying}

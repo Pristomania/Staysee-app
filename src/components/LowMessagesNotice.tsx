@@ -11,7 +11,7 @@ export function LowMessagesNotice({ counter }: { counter: MessageCounter }) {
     <div role="status" className={`mb-2 flex items-center gap-3 rounded-xl border px-4 py-2.5 ${theme.surface} ${theme.border}`}>
       <Gauge className={`h-4 w-4 shrink-0 ${theme.textSecondary} opacity-75`} strokeWidth={1.5} />
       <p className={`flex-1 text-sm font-light ${theme.textSecondary}`}>{lowMessagesLine(counter)}</p>
-      <button
+      <button data-usage-id="LowMessagesNotice.button.1"
         type="button"
         onClick={() => navigateTo('tariffs')}
         className={`shrink-0 text-xs font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}

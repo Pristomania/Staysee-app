@@ -45,7 +45,7 @@ export function PasswordRecoveryScreen({ initialEmail, onBack }: { initialEmail:
   }
   return <div className={`min-h-screen ${theme.bg} flex flex-col`}>
     <AppContainer className="flex-1 flex flex-col py-10 sm:py-12">
-      <button type="button" onClick={onBack} className={`self-start mb-6 ${theme.textMuted} text-sm`}>
+      <button data-usage-id="PasswordRecoveryScreen.button.1" type="button" onClick={onBack} className={`self-start mb-6 ${theme.textMuted} text-sm`}>
         ← Назад ко входу
       </button>
       <div className={`flex-1 flex flex-col justify-center pb-6 ${LAYOUT_FORM_INNER_CLASS}`}>
@@ -54,11 +54,11 @@ export function PasswordRecoveryScreen({ initialEmail, onBack }: { initialEmail:
           <p className={`${theme.textSecondary} text-sm font-light text-center mb-7`}>
             Если для этого адреса есть аккаунт, мы отправили ссылку для восстановления пароля. Проверьте также папку «Спам».
           </p>
-          <button type="button" onClick={onBack}
+          <button data-usage-id="PasswordRecoveryScreen.button.2" type="button" onClick={onBack}
             className={`w-full py-4 rounded-xl border ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover}`}>
             <span className={`${theme.btnText} font-light text-sm`}>Вернуться ко входу</span>
           </button>
-          <button type="button" disabled={secondsLeft > 0}
+          <button data-usage-id="PasswordRecoveryScreen.button.3" type="button" disabled={secondsLeft > 0}
             onClick={() => { if (Date.now() >= retryAt) setSent(false); }}
             className={`self-center mt-5 text-sm disabled:opacity-50 ${theme.textSecondary}`}>
             {secondsLeft > 0 ? `Повторить отправку через ${secondsLeft} с` : 'Отправить ещё раз'}
@@ -68,7 +68,7 @@ export function PasswordRecoveryScreen({ initialEmail, onBack }: { initialEmail:
         <p className={`${theme.textSecondary} text-sm font-light text-center mb-7`}>
           Укажите почту своей комнаты. Отправим ссылку для нового пароля.
         </p>
-        <form onSubmit={submit} className="space-y-4">
+        <form data-usage-id="PasswordRecoveryScreen.form.4" onSubmit={submit} className="space-y-4">
           <div className="relative">
             <Mail className={`absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 ${theme.textMuted}`} strokeWidth={1.5} />
             <input type="email" autoComplete="email" aria-label="Email" placeholder="Email" required
@@ -77,7 +77,7 @@ export function PasswordRecoveryScreen({ initialEmail, onBack }: { initialEmail:
           </div>
           {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
           <div className={theme.textSecondary}><SmartCaptcha onToken={setToken} resetKey={reset} /></div>
-          <button type="submit" disabled={busy || !email.trim() || !token}
+          <button data-usage-id="PasswordRecoveryScreen.button.5" type="submit" disabled={busy || !email.trim() || !token}
             className={`w-full py-4 rounded-xl border disabled:opacity-50 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover}`}>
             <span className={`${theme.btnText} font-light text-sm`}>{busy ? 'Отправляем…' : 'Отправить письмо'}</span>
           </button>

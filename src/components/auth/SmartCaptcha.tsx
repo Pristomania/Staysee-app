@@ -67,7 +67,7 @@ export function SmartCaptcha({ onToken, resetKey = 0 }: { onToken: (token: strin
       {!ready && !failed && <p className="text-xs opacity-70" role="status">Загружаем проверку «Я не робот»…</p>}
       {failed && <div className="text-xs" role="alert">
         <p>Не удалось загрузить проверку. Проверьте интернет и попробуйте ещё раз.</p>
-        <button type="button" className="mt-2 underline" onClick={() => setAttempt(n => n + 1)}>Повторить проверку</button>
+        <button data-usage-id="SmartCaptcha.button.1" type="button" className="mt-2 underline" onClick={() => setAttempt(n => n + 1)}>Повторить проверку</button>
       </div>}
     </div>
   );
