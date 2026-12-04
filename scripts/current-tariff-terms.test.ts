@@ -14,3 +14,13 @@ test('only the current tariff exposes one pinned subscription and refund terms l
   assert.equal(render(false),'');const html=render(true);assert.equal((html.match(/<a /g)??[]).length,1);assert.match(html,/Условия подписки и возврата/);assert.match(html,/https:\/\/stayseeai.online\/offer-v1\.17-/);assert.doesNotMatch(html,/<button|Настройки подписки/);
  }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage');}
 });
+
+test('the relocated small-print link stays readable in light and dark themes',async()=>{
+ const lib=await import(path.href),original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+ const luminance=(hex:string)=>{const v=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);return v[0]*0.2126+v[1]*0.7152+v[2]*0.0722;};
+ try{for(const [theme,bg] of [['deep','0e1117'],['light','f7f4ef']] as const){
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(key:string)=>key==='staysee-theme'?theme:null}});
+  const html=renderToStaticMarkup(React.createElement(ThemeProvider,{children:React.createElement(lib.CurrentTariffTerms,{current:true})}));
+  const color=html.match(/text-\[#([a-f0-9]{6})\]/i);assert.ok(color);const a=luminance(color[1]),b=luminance(bg);assert.ok((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)>=4.5,theme+' legal-link contrast');
+ }}finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage');}
+});

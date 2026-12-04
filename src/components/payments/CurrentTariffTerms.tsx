@@ -5,5 +5,5 @@ import {PublicDocumentLink} from '../legal/PublicLegalLinks';
 export function CurrentTariffTerms({current}:{current:boolean}){
  const {theme}=useTheme();
  if(!current)return null;
- return <div className="-mt-2 px-1"><PublicDocumentLink document="terms" pinned className={`inline-flex min-h-11 items-center text-xs underline underline-offset-4 ${theme.textMuted}`}>Условия подписки и возврата</PublicDocumentLink></div>;
+ return <div className="-mt-2 px-1"><PublicDocumentLink document="terms" pinned className={`inline-flex min-h-11 items-center text-xs underline underline-offset-4 ${theme.textSecondary}`}>Условия подписки и возврата</PublicDocumentLink></div>;
 }

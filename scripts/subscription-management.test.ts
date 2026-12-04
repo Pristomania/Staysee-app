@@ -8,9 +8,9 @@ import {SubscriptionManageCard,subscriptionRenewalCopy} from '../src/components/
 
 const end='2026-12-04T05:36:32.338308Z',future='2099-12-31T12:00:00Z';
 const base={id:'11111111-1111-4111-8111-111111111111',planId:'basic' as const,autoRenew:false,accessUntil:end,nextChargeAt:null,nextAmountRub:2490,status:'cancelled' as const};
-function render(overrides:Record<string,unknown>={},tier:'free'|'basic'|'premium'|null='free',term:string|null=end,otherAutoRenew=false){
+function render(overrides:Record<string,unknown>={},tier:'free'|'basic'|'premium'|null='free',term:string|null=end,otherAutoRenew=false,theme='deep'){
  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
- Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null}});
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(key:string)=>key==='staysee-theme'?theme:null}});
  try{return renderToStaticMarkup(React.createElement(ThemeProvider,{children:React.createElement(SubscriptionManageCard,{subscription:{...base,...overrides},currentTier:tier,purchasedAccessUntil:term,otherAutoRenew,onRenew:()=>{throw Error('SSR must never start renewal');},onDisable:async()=>{throw Error('SSR must never cancel');}})}));}
  finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage');}
 }
@@ -53,4 +53,11 @@ test('compact history never offers an ineligible downgrade or a second checkout 
 
 test('active access management no longer duplicates the terms link kept under the current tariff',()=>{
  assert.doesNotMatch(render({accessUntil:future},'basic',future),/Условия подписки и возврата/);
+});
+
+test('renew action text remains readable on the light theme background',()=>{
+ const html=render({},'free',end,false,'light'),button=html.match(/<button[^>]*class="([^"]*)"[^>]*>Продлить<\/button>/);assert.ok(button);
+ const color=button[1].match(/text-\[#([a-f0-9]{6})\]/i);assert.ok(color,'explicit theme text color');
+ const luminance=(hex:string)=>{const v=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);return v[0]*0.2126+v[1]*0.7152+v[2]*0.0722;};
+ const a=luminance(color[1]),b=luminance('f7f4ef');assert.ok((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)>=4.5,'renew text requires normal-text contrast');
 });
