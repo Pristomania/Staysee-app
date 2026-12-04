@@ -5,6 +5,8 @@ export type BillingCart={productId:BillingProduct;addVoice:boolean;offerHash:str
 export type BillingCheckout={action:string;method:'POST';fields:Record<string,string>};
 export type BillingCreated={orderId:string;checkout:BillingCheckout};
 export type BillingSession={userId:string;token:string}|null;
+/** Internal signal: retry only an authenticated read, never a financial write. */
+class ReadSessionRefreshed extends Error{constructor(){super('session_changed');}}
 export type SubscriptionState={id:string;planId:'basic'|'premium';autoRenew:boolean;accessUntil:string|null;nextChargeAt:string|null;nextAmountRub:number;status:'pending'|'active'|'cancelled'|'replaced'|'failed';pendingSubscriptions:{id:string;planId:'basic'|'premium';autoRenew:boolean;status:'pending'}[]};
 export const isBillingUuid=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -61,9 +63,9 @@ export class BillingPrecreationError extends Error{constructor(code:'terms_not_e
 export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:string;session:()=>Promise<BillingSession>;enabled:boolean;fetch?:typeof fetch;timeoutMs?:number}){
  const base=new URL(options.baseUrl);if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash||!isBillingUuid(options.userId))throw Error('invalid_api_config');
  const fetcher=options.fetch??fetch;
- const request=async(route:string,method:'GET'|'POST',body:unknown,signal:AbortSignal):Promise<unknown>=>{
+ const request=async(route:string,method:'GET'|'POST',body:unknown,signal:AbortSignal,timeoutMs=options.timeoutMs??15000):Promise<unknown>=>{
   const abort=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;let cancel=()=>{};
-  const deadline=new Promise<never>((_,reject)=>{cancel=()=>{abort.abort();reject(Error('cancelled'));};signal.addEventListener('abort',cancel,{once:true});timer=setTimeout(()=>{abort.abort();reject(Error('timeout'));},options.timeoutMs??15000);});
+  const deadline=new Promise<never>((_,reject)=>{cancel=()=>{abort.abort();reject(Error('cancelled'));};signal.addEventListener('abort',cancel,{once:true});timer=setTimeout(()=>{abort.abort();reject(Error('timeout'));},timeoutMs);});
   const work=async()=>{
    if(signal.aborted)throw Error('cancelled');
    const before=await options.session();abort.signal.throwIfAborted();
@@ -74,7 +76,11 @@ export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:s
    try{for(;;){abort.signal.throwIfAborted();const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>32768){await reader.cancel();return bad();}chunks.push(part.value);}}finally{reader.releaseLock();}
    const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
    const value:unknown=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
-   const after=await options.session();abort.signal.throwIfAborted();if(!after||after.userId!==options.userId||after.token!==before.token)throw Error('session_changed');
+   const after=await options.session();abort.signal.throwIfAborted();if(!after||after.userId!==options.userId||!after.token.trim())throw Error('session_changed');
+   if(after.token!==before.token){
+    if(route==='robokassa-subscription'&&method==='GET'&&res.ok)throw new ReadSessionRefreshed();
+    throw Error('session_changed');
+   }
    if(!res.ok){const code=object(value)?value.error:null;
     if(route==='robokassa-live-create'&&res.status===409&&(code==='terms_not_effective'||code==='consent_mismatch'||code==='monthly_plan_not_purchasable'))throw new BillingPrecreationError(code);
     throw Error(typeof code==='string'&&['payments_disabled','terms_not_effective','consent_mismatch','monthly_plan_not_purchasable','monthly_order_pending','voice_pack_needs_plan','renewal_not_resolved','too_many_orders','subscription_not_found','authentication_required'].includes(code)?code:'billing_unavailable');}
@@ -90,7 +96,15 @@ export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:s
    if(!object(raw)||!exact(raw,['orderId','checkout'])||!isBillingUuid(raw.orderId))return bad();
    try{return {orderId:raw.orderId,checkout:validateBillingCheckout(raw.checkout,cart)};}catch{throw new BillingClientError('checkout_not_confirmed',raw.orderId);}
   },
-  async subscription(signal:AbortSignal){return parseSubscription(await request('robokassa-subscription','GET',undefined,signal));},
+  async subscription(signal:AbortSignal){
+   const started=Date.now();
+   try{return parseSubscription(await request('robokassa-subscription','GET',undefined,signal));}
+   catch(error){
+    if(!(error instanceof ReadSessionRefreshed)||signal.aborted)throw error;
+    const remaining=(options.timeoutMs??15000)-(Date.now()-started);if(remaining<=0)throw Error('timeout');
+    return parseSubscription(await request('robokassa-subscription','GET',undefined,signal,remaining));
+   }
+  },
   async cancel(id:string,signal:AbortSignal){
    if(!isBillingUuid(id))return bad();const raw=await request('robokassa-subscription','POST',{subscriptionId:id},signal);
    if(!object(raw)||!exact(raw,['id','autoRenew'])||raw.id!==id||raw.autoRenew!==false)return bad();return true;
