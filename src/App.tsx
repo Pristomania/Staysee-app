@@ -10,6 +10,7 @@ import { BillingReturnRouter } from './components/payments/BillingReturnRouter';
 import {ProtectedConversationScreen} from './components/ProtectedConversationScreen';
 import {ConversationLeaseProvider} from './context/ConversationLeaseContext';
 import { FirstVisitTour } from './components/FirstVisitTour';
+import { AndroidUpdateNotice } from './components/AndroidUpdateNotice';
 import { canWriteAppHistory, isAppHistoryState, replaceAppHistory } from './lib/appHistory';
 import { hasAuthCallbackNotice } from './lib/authCallbackNotice';
 import { markAppReady, reloadPage, setReportRoute } from './lib/clientErrorReporter';
@@ -229,6 +230,8 @@ function AppContent() {
         goBack={navigateBack}
         access={{ dynamics: planHas('conversationDynamics'), monthSummary: planHas('monthSummary'), voiceInput: planHas('voiceInput'), voiceChoice: planHas('voiceChoice') }}
       />
+      {/* Inside the Android app only: a newer file of the app than the installed one. */}
+      <AndroidUpdateNotice />
     </>
   );
 }

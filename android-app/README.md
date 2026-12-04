@@ -4,6 +4,7 @@ A thin Android shell (Capacitor) around the live site. It opens `https://app.sta
 
 - the fingerprint on the code lock (the site asks the native plugin `BiometricAuth`; see the lock of the site, `src/components/appLock/`);
 - a screen of its own when there is no connection (`www/offline.html`);
+- a notice «Вышла новая версия приложения» (owner's wish of 04.12.2026): the site compares the installed version (the plugin `StaySeeUpdate`, `version`) with the file it publishes (`/downloads/android.json`) and, when the file is newer, offers it. The button hands the file to the phone's browser (`download`: only our own file from our own addresses), which downloads it; the phone then asks once «Установить». Android allows nothing without that tap outside a store, so a hand-installed file can never update itself in silence (RuStore and Google Play will do it). The file with this plugin is the first that can notice updates; an older one has to be replaced by hand once;
 - its own icon and start picture, dark system bars, nothing copied to a cloud backup (`allowBackup=false`).
 
 Its packages are its own (`android-app/node_modules`), apart from the site's: never run `npm ci` of the site for it, and never the other way round.
