@@ -5,7 +5,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
   'amountKopecks',o.amount_kopecks,'invoiceId',o.invoice_id::text,'expiresAt',o.expires_at,'addVoice',d.add_voice,
   'disposition',CASE WHEN o.status='applied' THEN 'applied' WHEN o.status='paid_unfulfilled' THEN 'paid_unfulfilled'
    WHEN d.dispatch_state='failed' THEN 'closed'
-   WHEN o.expires_at>clock_timestamp() AND (d.provider_state IN (-3,5) OR (d.provider_state IS NULL AND d.reconcile_checked_at IS NULL)) THEN 'resumable'
+   WHEN coalesce((SELECT create_enabled FROM public.billing_live_settings WHERE singleton),false)
+    AND o.expires_at>clock_timestamp() AND (d.provider_state IN (-3,5) OR (d.provider_state IS NULL AND d.reconcile_checked_at IS NULL)) THEN 'resumable'
    ELSE 'checking' END)
  FROM public.billing_live_orders o JOIN public.billing_checkout_details d ON d.order_id=o.id
  WHERE o.id=p_order_id AND o.mode='live' AND o.merchant_login='StaySee_AI' AND d.phase='initial'
@@ -28,6 +29,7 @@ CREATE FUNCTION public.billing_resume_snapshot(p_user_id uuid,p_order_id uuid) R
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE m jsonb;
 BEGIN
+ IF NOT coalesce((SELECT create_enabled FROM public.billing_live_settings WHERE singleton),false) THEN RAISE EXCEPTION 'checkout_not_resumable'; END IF;
  SELECT public.billing_recovery_meta(o.id) INTO m FROM public.billing_live_orders o
  JOIN public.user_usage_tiers u ON u.user_id=o.user_id JOIN public.profiles p ON p.id=o.user_id
  WHERE o.id=p_order_id AND o.user_id=p_user_id AND NOT u.is_suspended AND p.room_deletion_requested_at IS NULL;
@@ -41,7 +43,7 @@ GRANT EXECUTE ON FUNCTION public.billing_recovery_orders(uuid,uuid),public.billi
 -- Consent is checked again by the mail worker at delivery, not only enqueue.
 CREATE FUNCTION public.billing_checkout_reminder_allowed(p_order_id uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
- SELECT EXISTS(SELECT 1 FROM public.billing_live_orders o JOIN public.billing_checkout_details d ON d.order_id=o.id
+ SELECT coalesce((SELECT create_enabled FROM public.billing_live_settings WHERE singleton),false) AND EXISTS(SELECT 1 FROM public.billing_live_orders o JOIN public.billing_checkout_details d ON d.order_id=o.id
   JOIN public.user_usage_tiers u ON u.user_id=o.user_id JOIN public.profiles p ON p.id=o.user_id
   WHERE o.id=p_order_id AND o.mode='live' AND o.status='pending' AND d.phase='initial'
    AND o.merchant_login='StaySee_AI' AND NOT u.is_suspended AND p.room_deletion_requested_at IS NULL

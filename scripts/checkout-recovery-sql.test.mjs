@@ -76,3 +76,16 @@ test('one20minute reminder requires consent and is rechecked after payment, expi
   assert.equal(await scalar(db,'select billing_checkout_reminder_allowed($1) as value',[o.id]),false);
  }finally{await db.close();}
 });
+
+test('database live-create kill switch blocks re-signing and reminders but keeps owner status readable',async()=>{
+ const db=await database();try{
+  const o=await referralBuy(db,await referralQuote(db));
+  await db.query('INSERT INTO fixture_marketing VALUES($1,true)',[uid]);
+  await db.query("UPDATE billing_live_orders SET created_at=clock_timestamp()-interval '21 minutes' WHERE id=$1",[o.id]);
+  assert.equal(await scalar(db,'select billing_checkout_reminder_allowed($1) as value',[o.id]),true);
+  await db.exec('UPDATE billing_live_settings SET create_enabled=false');
+  await assert.rejects(resume(db,o.id),/checkout_not_resumable/);
+  assert.equal((await recover(db,uid,o.id)).length,1);
+  assert.equal(await scalar(db,'select billing_checkout_reminder_allowed($1) as value',[o.id]),false);
+ }finally{await db.close();}
+});
