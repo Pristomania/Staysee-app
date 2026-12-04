@@ -1,0 +1,30 @@
+# StaySee for Android
+
+A thin Android shell (Capacitor) around the live site. It opens `https://staysee.ru` inside the app, so every change of the site reaches the phones at once; the file is rebuilt only when this folder changes. What the shell adds that a bare web page cannot:
+
+- the fingerprint on the code lock (the site asks the native plugin `BiometricAuth`; see the lock of the site, `src/components/appLock/`);
+- a screen of its own when there is no connection (`www/offline.html`);
+- its own icon and start picture, dark system bars, nothing copied to a cloud backup (`allowBackup=false`).
+
+Its packages are its own (`android-app/node_modules`), apart from the site's: never run `npm ci` of the site for it, and never the other way round.
+
+## Build
+
+The machine of the owner has no Java; the file is built in GitHub (`.github/workflows/android-apk.yml`):
+
+- every pull request that touches `android-app/` builds an **unsigned** file, only to see that the shell builds;
+- `gh workflow run android-apk.yml -f publish=true` (from `main`) builds it, **signs** it with the key from the secrets, and publishes it as the release `android-latest`. The deploy of the site (`deploy.yml`) takes that file into `downloads/staysee-android.apk` of the site.
+
+Locally, only the settings can be checked: `cd android-app && npm ci && npx cap sync android` (it needs no Java).
+
+## The signing key
+
+The key (`staysee-release.p12`, a PKCS12 store, alias `staysee`) signs every build. **If it is lost, the app can no longer be updated over the installed one** (a phone refuses a file signed by another key): people would have to remove the app and install the new one. The secrets in GitHub: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. One copy of the file and of its password is kept by the owner outside the repository (the file and the key never go into git: `.gitignore`).
+
+## Numbers
+
+`applicationId` is `ru.staysee.app` and never changes (it is the name of the app for the phone and for the stores). The version code is the number of the GitHub run (always growing), the version name `1.0.<run>`.
+
+## Not checked on a real phone yet
+
+The fingerprint prompt, the margins under the system bars, the screen without connection, and the payment page inside the app (`allowNavigation` lists the hosts of the site and of Robokassa). The first signed file is for the owner's own phone.

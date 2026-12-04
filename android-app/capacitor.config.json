@@ -1,0 +1,21 @@
+{
+  "appId": "ru.staysee.app",
+  "appName": "StaySee AI",
+  "webDir": "www",
+  "server": {
+    "url": "https://staysee.ru",
+    "errorPath": "offline.html",
+    "allowNavigation": ["staysee.ru", "*.staysee.ru", "stayseeai.online", "*.stayseeai.online", "robokassa.ru", "*.robokassa.ru"]
+  },
+  "android": {
+    "backgroundColor": "#0a0e1a",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "style": "DARK"
+    }
+  }
+}

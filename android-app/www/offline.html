@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a">
+<title>StaySee AI</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0e1a; color: #e8e4da; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 28px; text-align: center; }
+  h1 { margin: 0 0 14px; font-size: 20px; font-weight: 300; letter-spacing: .01em; }
+  p { margin: 0 0 28px; max-width: 22rem; font-size: 15px; font-weight: 300; line-height: 1.55; color: #b9b4a8; }
+  button { min-height: 48px; padding: 0 32px; border-radius: 12px; border: 1px solid #c9a96e; background: transparent; color: #c9a96e; font-size: 15px; font-weight: 300; }
+  button:active { background: rgba(201, 169, 110, .12); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Нет связи</h1>
+  <p>Приложению нужен интернет, чтобы открыть ваши беседы. Проверьте сеть и попробуйте ещё раз. Ничего не потерялось.</p>
+  <button type="button" id="again">Повторить</button>
+</main>
+<script>
+  // This page is only shown when the site could not be reached; «Повторить» goes to the live site again.
+  document.getElementById('again').addEventListener('click', function () { window.location.href = 'https://staysee.ru'; });
+</script>
+</body>
+</html>
