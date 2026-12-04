@@ -67,6 +67,7 @@ export type Screen =
   | 'tariffs'
   | 'privacy'
   | 'disclaimer'
+  | 'referral-rules'
   | 'terms'
   | 'policy'
   | 'consent';

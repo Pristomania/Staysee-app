@@ -4,7 +4,7 @@
 DO $$
 DECLARE previous public.billing_terms_versions%ROWTYPE;
  existing public.billing_terms_versions%ROWTYPE;
- expected_hash text := 'b5780db643a68dac9b49bc03a990fe387c12d33736f29d882c75588f4534fef1';
+ expected_hash text := '3a5a378252d787b69d60f589e91abcca9303686b28e7f7c7678a5056232dcbd0';
 BEGIN
  LOCK TABLE public.billing_terms_versions IN EXCLUSIVE MODE;
  SELECT * INTO previous FROM public.billing_terms_versions WHERE version='1.16';

@@ -14,7 +14,7 @@ const currentSeed=()=>readFileSync(new URL('../supabase/migrations/2026120415000
 const latestSeed=()=>readFileSync(new URL('../supabase/migrations/20261204160000_162_offer_publication.sql',import.meta.url),'utf8');
 const referralTermsSeed=()=>readFileSync(new URL('../supabase/migrations/20261204200000_165_offer_publication.sql',import.meta.url),'utf8');
 const refundTermsSeed=()=>readFileSync(new URL('../supabase/migrations/20261204220000_170_offer_publication.sql',import.meta.url),'utf8');
-const currentHash='b5780db643a68dac9b49bc03a990fe387c12d33736f29d882c75588f4534fef1';
+const currentHash='3a5a378252d787b69d60f589e91abcca9303686b28e7f7c7678a5056232dcbd0';
 
 test('refund terms refuse drift, conflicts and unknown schedules without rewriting prior consents',async()=>{
  for(const [setup,error] of [
