@@ -72,14 +72,14 @@ export function TariffsScreen() {
             <p className={`${theme.textPrimary} mb-1 text-base font-light`}>{PACK_TITLE}</p>
             <p className={`${theme.textSecondary} mb-4 text-sm font-light`}>{packPriceLine()}</p>
             <ul className="mb-4 space-y-2">{packRows().map(has)}</ul>
-            <button type="button" disabled={!loaded} onClick={()=>{if(loaded)setProduct('pack100');}} className={`w-full rounded-xl border py-3 text-sm font-light transition-all disabled:opacity-50 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnText}`}>Перейти к покупке</button>
+            <button data-usage-id="TariffsScreen.button.1" type="button" disabled={!loaded} onClick={()=>{if(loaded)setProduct('pack100');}} className={`w-full rounded-xl border py-3 text-sm font-light transition-all disabled:opacity-50 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnText}`}>Перейти к покупке</button>
           </section>;
           if(id==='voice60')return <section key={id} data-pack-voice className={`${card} px-5 py-5`}>
             <p className={`${theme.textPrimary} mb-1 text-base font-light`}>{VOICE_PACK_TITLE}</p>
             <p className={`${theme.textSecondary} mb-4 text-sm font-light`}>{voicePackPriceLine()}</p>
             <ul className="mb-4 space-y-2">{voicePackRows().map(has)}</ul>
             {loaded&&tier==='free'&&<p className={`${theme.textMuted} mb-3 text-xs`}>Доступно на платных тарифах.</p>}
-            <button type="button" disabled={!loaded || tier==='free'} onClick={()=>{if(loaded&&tier!=='free')setProduct('voice60');}} className={`w-full rounded-xl border py-3 text-sm font-light transition-all disabled:opacity-50 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnText}`}>Перейти к покупке</button>
+            <button data-usage-id="TariffsScreen.button.2" type="button" disabled={!loaded || tier==='free'} onClick={()=>{if(loaded&&tier!=='free')setProduct('voice60');}} className={`w-full rounded-xl border py-3 text-sm font-light transition-all disabled:opacity-50 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnText}`}>Перейти к покупке</button>
           </section>;
           const plan = PLANS[id];
           const isCurrent = loaded && id === tier;
@@ -134,7 +134,7 @@ export function TariffsScreen() {
               )}
 
               {id !== 'free' && !isCurrent && (
-                <button
+                <button data-usage-id="TariffsScreen.button.3" data-usage-variant={id}
                   type="button"
                   disabled={!loaded || tier==='premium'}
                   onClick={()=>{if(loaded&&tier!=='premium')setProduct(id);}}

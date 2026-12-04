@@ -34,7 +34,7 @@ export function WelcomeScreen() {
             </p>
           </div>
 
-          <button
+          <button data-usage-id="WelcomeScreen.button.1"
             type="button"
             onClick={() => navigateTo('login')}
             className={`
@@ -47,7 +47,7 @@ export function WelcomeScreen() {
             </span>
           </button>
 
-          <button
+          <button data-usage-id="WelcomeScreen.button.2"
             type="button"
             onClick={() => navigateTo('register')}
             className={`mt-3 w-full py-3 rounded-xl border bg-transparent transition-colors duration-300 ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnBgHover} ${theme.btnText} text-sm font-light tracking-wide focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4`}

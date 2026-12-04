@@ -38,7 +38,7 @@ export function ConversationHubNav({
         // A closed section stays in the row, marked, and opens to the "after payment" view.
         const locked = tab.feature ? !has(tab.feature) : false;
         return (
-          <button
+          <button data-usage-id="ConversationHubNav.button.1" data-usage-variant={tab.id}
             key={tab.id}
             type="button"
             disabled={isActive}

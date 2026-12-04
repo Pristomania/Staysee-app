@@ -42,6 +42,11 @@ verify_jwt = false
 [functions.admin-api]
 verify_jwt = true
 
+# Public pre-login metrics are bounded and strictly allowlisted. Invalid supplied login tokens are rejected by the handler.
+# The self-host router must also allow this exact name explicitly before enabling collection; do not expose other functions.
+[functions.product-usage]
+verify_jwt = true
+
 # Payments (test mode only for now; sales are off). create/status need the person's login token. The cashier's result calls have no login token:
 # they check the signature, the mode, the shop and the amount themselves. robokassa-live-result is NOT deployed until the owner approves sales.
 [functions.robokassa-test-create]

@@ -38,7 +38,7 @@ export function PaymentOutcomeCard({ result, onConversations }: {
           </p>
         )}
       </div>
-      <button
+      <button data-usage-id="PaymentOutcomeCard.button.1"
         type="button"
         onClick={onConversations}
         className={`mt-5 w-full rounded-xl border px-4 py-3 text-sm ${theme.btnBg} ${theme.btnText} ${theme.btnBorder} ${theme.btnBgHover}`}

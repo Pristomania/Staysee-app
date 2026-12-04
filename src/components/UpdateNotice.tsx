@@ -19,7 +19,7 @@ export function UpdateNotice() {
       className="fixed inset-x-0 bottom-3 z-50 mx-auto flex w-fit max-w-[92vw] items-center gap-3 rounded-full border border-white/15 bg-[#161b2a]/95 px-4 py-2 text-xs font-light text-[#e8e4dc] shadow-lg backdrop-blur"
     >
       <span>{UPDATE_NOTICE_COPY.text}</span>
-      <button
+      <button data-usage-id="UpdateNotice.button.1"
         type="button"
         onClick={() => reloadPage()}
         className="rounded-full border border-[#c9a96e]/40 px-3 py-1 text-[#c9a96e]"

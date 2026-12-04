@@ -26,7 +26,7 @@ export function CabinetRow({
   indicator?: ReactNode;
 }) {
   return (
-    <button
+    <button data-usage-id="CabinetRow.button.1" data-usage-variant={({ 'Динамика бесед':'dynamics','Записки':'notes','Память бесед':'memory','Как начать беседу':'guide','Документы':'documents','Оферта':'terms','Публичная оферта':'terms','Конфиденциальность':'privacy','Политика обработки данных':'policy','Согласие на обработку данных':'consent','Дисклеймер':'disclaimer' } as Record<string,string>)[title]}
       type="button"
       onClick={onClick}
       aria-expanded={trailing === 'expand' ? expanded === true : undefined}

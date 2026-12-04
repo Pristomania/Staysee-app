@@ -95,7 +95,7 @@ export function RegisterScreen() {
   return (
     <div className={`min-h-screen ${theme.bg} flex flex-col`}>
       <AppContainer className="flex-1 flex flex-col py-8 sm:py-10">
-        <button
+        <button data-usage-id="RegisterScreen.button.1"
           type="button"
           onClick={() => navigateTo('login')}
           className={`self-start mb-6 sm:mb-8 ${theme.textMuted} transition-opacity duration-300 opacity-70 hover:opacity-100 text-lg`}
@@ -114,7 +114,7 @@ export function RegisterScreen() {
           </p>
           <p className={`mt-4 text-sm font-light ${theme.textMuted}`}>
             {ROOM_COPY.alreadyHaveRoom}{' '}
-            <button type="button" onClick={() => navigateTo('login')}
+            <button data-usage-id="RegisterScreen.button.2" type="button" onClick={() => navigateTo('login')}
               className={`${theme.textSecondary} underline underline-offset-4 decoration-dotted hover:opacity-80`}>
               Войти
             </button>
@@ -122,7 +122,7 @@ export function RegisterScreen() {
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form data-usage-id="RegisterScreen.form.2" onSubmit={handleSubmit} className="space-y-3.5">
           {/* Email */}
           <div className="relative">
             <Mail className={`absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 ${theme.textMuted}`} strokeWidth={1.5} />
@@ -153,7 +153,7 @@ export function RegisterScreen() {
               placeholder="Пароль"
               required
             />
-            <button
+            <button data-usage-id="RegisterScreen.button.3"
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               className={`absolute right-4 top-1/2 -translate-y-1/2 ${theme.textMuted} transition-colors duration-200`}
@@ -178,7 +178,7 @@ export function RegisterScreen() {
               placeholder="Повторите пароль"
               required
             />
-            <button
+            <button data-usage-id="RegisterScreen.button.4"
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
               className={`absolute right-4 top-1/2 -translate-y-1/2 ${theme.textMuted} transition-colors duration-200`}
@@ -190,7 +190,7 @@ export function RegisterScreen() {
           </div>
 
           <label className="flex items-start gap-3 pt-1 cursor-pointer group">
-            <input
+            <input data-usage-id="RegisterScreen.input.5"
               type="checkbox"
               checked={confirmedAge18}
               onChange={(e) => setConfirmedAge18(e.target.checked)}
@@ -202,7 +202,7 @@ export function RegisterScreen() {
           </label>
 
           <label className="flex items-start gap-3 cursor-pointer group">
-            <input
+            <input data-usage-id="RegisterScreen.input.6"
               type="checkbox"
               checked={acceptedTerms}
               onChange={(e) => setAcceptedTerms(e.target.checked)}
@@ -230,7 +230,7 @@ export function RegisterScreen() {
           </label>
 
           <label className="flex items-start gap-3 cursor-pointer group">
-            <input
+            <input data-usage-id="RegisterScreen.input.7"
               type="checkbox"
               checked={acceptedPd}
               onChange={(e) => setAcceptedPd(e.target.checked)}
@@ -260,7 +260,7 @@ export function RegisterScreen() {
 
           <div className={theme.textSecondary}><SmartCaptcha onToken={setCaptchaToken} resetKey={captchaReset} /></div>
           {/* Submit */}
-          <button
+          <button data-usage-id="RegisterScreen.button.9"
             type="submit"
             disabled={!canSubmit}
             className={`

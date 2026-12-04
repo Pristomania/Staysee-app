@@ -7,7 +7,7 @@ export function UpgradeButton({ className = '' }: { className?: string }) {
   const { theme } = useTheme();
   const { navigateTo } = useApp();
   return (
-    <button
+    <button data-usage-id="UpgradeButton.button.1"
       type="button"
       onClick={() => navigateTo('tariffs')}
       className={`shrink-0 rounded-lg border px-4 py-2 text-sm font-light transition-all duration-200 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText} ${className}`}

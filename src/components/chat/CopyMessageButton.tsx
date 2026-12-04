@@ -20,7 +20,7 @@ export function CopyMessageButton({ text, mutedClass }: { text: string; mutedCla
   }
   return (
     <span className="inline-flex items-center gap-1">
-      <button type="button" onClick={() => void copy()} aria-label="Скопировать сообщение" title={status === 'copied' ? 'Скопировано' : 'Скопировать сообщение'}
+      <button data-usage-id="CopyMessageButton.button.1" type="button" onClick={() => void copy()} aria-label="Скопировать сообщение" title={status === 'copied' ? 'Скопировано' : 'Скопировать сообщение'}
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${mutedClass} hover:opacity-80 focus-visible:outline focus-visible:outline-1 ${themeName === 'light' ? 'focus-visible:outline-[#8a7355]' : 'focus-visible:outline-[#c9a96e]'}`}>
         {status === 'copied' ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />}
       </button>

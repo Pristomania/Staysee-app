@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdir } from 'node:fs/promises';
+import { createServer } from 'vite';
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.STAYSEE_PLAYWRIGHT_MODULE || 'playwright');
+process.env.VITE_SUPABASE_URL = 'http://127.0.0.1:5207/supabase';
+process.env.VITE_SUPABASE_ANON_KEY = 'offline-public-placeholder';
+process.env.VITE_PRODUCT_USAGE = 'on';
+// Freeze this test's module graph: development hot reload during a run would itself create a new visit.
+const server = await createServer({ server: { host: '127.0.0.1', port: 5207, strictPort: true, watch: null, hmr: false } });
+let browser;
+try {
+  await server.listen();
+  browser = await chromium.launch({ headless: true, executablePath: process.env.STAYSEE_BROWSER_PATH });
+  await mkdir('output/product-usage', { recursive: true });
+  for (const width of [1280, 390]) {
+    const context = await browser.newContext({ viewport: { width, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    const page = await context.newPage(), events = [], errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route('**/*', async route => {
+      const url = route.request().url();
+      if (url.includes('/functions/v1/product-usage')) { events.push(...route.request().postDataJSON().events); await route.fulfill({ status: 204 }); }
+      else if (!url.startsWith('http://127.0.0.1:5207/')) await route.abort();
+      else await route.continue();
+    });
+    await page.goto('http://127.0.0.1:5207/tests/browser/product-usage.html');
+    await page.getByRole('heading', { name: 'Использование', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Обновить', exact: true }).waitFor();
+    await page.getByRole('cell', { name: /Как начать беседу · Скопировать/ }).first().waitFor();
+    await page.getByRole('button', { name: 'Нажатия', exact: false }).first().click();
+    await page.getByRole('textbox', { name: 'Поиск раздела или кнопки' }).fill('Скопировать');
+    await page.getByRole('button', { name: 'Обновить', exact: true }).click();
+    await page.waitForTimeout(300);
+    assert.equal(await page.getByRole('textbox', { name: 'Поиск раздела или кнопки' }).inputValue(), 'Скопировать');
+    await page.getByRole('combobox', { name: 'Действие', exact: true }).selectOption('guide.copy');
+    await page.getByRole('combobox', { name: /^Вид/ }).selectOption('dates');
+    await page.waitForTimeout(350);
+    assert.equal(await page.locator('tbody tr').count(), 1, 'Date view must not keep a hidden action-name search');
+    assert.equal((await page.locator('tbody tr').first().locator('td').nth(2).textContent()).trim(), '41', 'Daily copy counts exclude other actions');
+    await page.getByRole('combobox', { name: /^Вид/ }).selectOption('details');
+    await page.getByRole('cell', { name: /Всё держится на мне/ }).waitFor();
+    assert.equal(await page.getByRole('cell', { name: /Не получается перестать переживать/ }).count(), 0);
+    const downloaded = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Скачать CSV', exact: true }).click();
+    await (await downloaded).saveAs(`output/product-usage/report-${width}.csv`);
+    assert.ok(await page.evaluate(w => document.documentElement.scrollWidth <= w, width), 'Only the table may scroll horizontally; the page must fit the viewport');
+    await page.screenshot({ path: `output/product-usage/admin-${width}.png`, fullPage: true });
+    await page.getByRole('button', { name: 'error', exact: true }).click();
+    await page.getByText(/Статистика не заменена нулями/).waitFor();
+    await page.getByRole('button', { name: 'empty', exact: true }).click();
+    await page.getByText('Нет зафиксированных данных по выбранным условиям.', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'stale', exact: true }).click();
+    await page.getByText(/Статистика не заменена нулями/).waitFor();
+    assert.equal(await page.locator('table:visible').count(), 0);
+    await page.getByRole('button', { name: 'guide', exact: true }).click();
+    await page.locator('[data-guide-topic="tired"] h2 button').click();
+    await page.locator('[data-guide-situation="rest"]').click();
+    await page.getByRole('textbox', { name: 'Начало сообщения' }).fill('СЕКРЕТНЫЙ ЧЕРНОВИК');
+    await page.getByRole('button', { name: 'Скопировать', exact: true }).click();
+    await page.getByText('Текст скопирован. Можно вставить его в выбранную беседу.', { exact: true }).waitFor();
+    await page.evaluate(() => { Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async () => { throw new DOMException('Denied', 'NotAllowedError'); } }); });
+    await page.getByRole('button', { name: 'Скопировать', exact: true }).click();
+    await page.getByText('Не удалось скопировать. Выдели текст в поле и скопируй вручную.', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'К беседам', exact: true }).click();
+    await page.waitForTimeout(700);
+    assert.equal(events.filter(e => e.action === 'guide.copy' && e.outcome === 'click').length, 2);
+    assert.equal(events.filter(e => e.action === 'guide.copy' && e.outcome === 'success').length, 1);
+    assert.equal(events.filter(e => e.action === 'guide.copy' && e.outcome === 'error').length, 1);
+    assert.equal(events.filter(e => e.action === 'guide.conversations').length, 1);
+    assert.ok(!JSON.stringify(events).includes('СЕКРЕТНЫЙ'));
+    await page.getByRole('button', { name: 'blocked', exact: true }).click();
+    await page.getByText('Ваши данные сохранены. Беседа будет доступна после оплаты.', { exact: true }).waitFor();
+    await page.waitForTimeout(700);
+    assert.equal(events.filter(e => e.action === 'screen.view' && e.screen === 'memory').length, 0);
+    assert.equal(events.filter(e => e.action === 'screen.view' && e.screen === 'access-gate').length, 1);
+    assert.equal(await page.getByText('СЕКРЕТ ВНУТРИ ЗАКРЫТОГО ЭКРАНА', { exact: true }).count(), 0);
+    await page.getByRole('button', { name: 'covered', exact: true }).click();
+    await page.waitForTimeout(700);
+    assert.equal(events.filter(e => e.action === 'screen.view' && e.screen === 'conversation-notes').length, 0);
+    await page.getByRole('button', { name: 'Показать экран', exact: true }).click();
+    await page.waitForTimeout(700);
+    assert.equal(events.filter(e => e.action === 'screen.view' && e.screen === 'conversation-notes').length, 1);
+    await page.getByRole('button', { name: 'app', exact: true }).click();
+    await page.locator('[data-usage-id="WelcomeScreen.button.2"]').waitFor();
+    await page.waitForTimeout(3300);
+    await page.locator('[data-usage-id="WelcomeScreen.button.1"]').click();
+    await page.locator('[data-usage-id="LoginScreen.form.2"]').waitFor();
+    await page.waitForTimeout(3300);
+    await page.goBack();
+    await page.locator('[data-usage-id="WelcomeScreen.button.2"]').waitFor();
+    await page.waitForTimeout(3300);
+    // A protected route intent while signed out resolves to Welcome, never a visit to main/chat.
+    await page.evaluate(() => {
+      const state = { app: 'staysee', screen: 'main', conversationId: null, memoryReturnScreen: 'profile', notesReturnScreen: 'profile', dynamicsReturnScreen: 'profile', legalReturnScreen: 'profile' };
+      history.pushState(state, ''); window.dispatchEvent(new PopStateEvent('popstate', { state }));
+    });
+    await page.waitForTimeout(3300);
+    assert.equal(events.filter(e => e.action === 'screen.view' && e.screen === 'welcome').length, 2);
+    assert.equal(events.filter(e => e.action === 'screen.view' && e.screen === 'login').length, 1);
+    assert.equal(events.filter(e => e.action === 'screen.view' && ['main', 'chat', 'memory'].includes(e.screen)).length, 0);
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log(`PASS ${width}px: admin filters/sort/refresh/CSV/privacy/error/empty; actual clipboard and transition events`);
+  }
+} finally { await browser?.close(); await server.close(); }

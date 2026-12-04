@@ -23,7 +23,7 @@ export function ThemePicker({ compact = false, inline = false, dense = false }: 
         {!inline && <span className={`mr-1 text-xs font-light ${theme.textSecondary}`}>Темы</span>}
         <Palette className={`${dense ? 'hidden min-[360px]:block' : ''} mr-1 h-[18px] w-[18px] ${theme.textSecondary}`} strokeWidth={1.5} aria-hidden />
         {ORDER.map((name) => (
-          <button key={name} type="button" onClick={() => setTheme(name)}
+          <button data-usage-id="ThemePicker.button.1" data-usage-variant={name} key={name} type="button" onClick={() => setTheme(name)}
             aria-label={allThemes[name].label} title={allThemes[name].label}
             aria-pressed={themeName === name}
             className={`${dense ? 'h-8 w-6 min-[380px]:w-7' : inline ? 'h-6 w-6' : 'h-8 w-8'} flex shrink-0 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-control-accent)]`}>
@@ -55,7 +55,7 @@ export function ThemePicker({ compact = false, inline = false, dense = false }: 
           const sw = THEME_PREVIEW[name];
 
           return (
-            <button
+            <button data-usage-id="ThemePicker.button.1" data-usage-variant={name}
               key={name}
               type="button"
               onClick={() => setTheme(name)}

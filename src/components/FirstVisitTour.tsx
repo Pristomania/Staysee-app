@@ -278,14 +278,14 @@ export function FirstVisitTour({ userId, screen, access, ready, goBack }: {
         <p className={`mb-1 text-[11px] font-light tabular-nums ${theme.textMuted}`}>{run.index + 1} из {run.stops.length}</p>
         <p className={`${theme.textPrimary} text-sm font-light leading-snug`} aria-live="polite">{stop.text}</p>
         <div className="mt-3 flex items-center justify-between gap-2">
-          <button
+          <button data-usage-id="FirstVisitTour.button.1"
             type="button"
             onClick={close}
             className={`min-h-10 rounded-lg px-3 text-sm font-light ${theme.textSecondary} ${theme.surfaceHover}`}
           >
             Закрыть
           </button>
-          <button
+          <button data-usage-id="FirstVisitTour.button.2"
             ref={nextRef}
             type="button"
             onClick={next}

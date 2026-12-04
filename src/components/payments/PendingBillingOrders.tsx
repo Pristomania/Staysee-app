@@ -11,10 +11,10 @@ export function PendingCheckoutCard({order,busy,enabled=true,onResume,onCheck}:{
  return <section className={`space-y-3 rounded-2xl border p-5 ${theme.surface} ${theme.border}`} aria-label="Незавершённая покупка">
   <p className={`text-sm ${theme.textSecondary}`}>Незавершённая покупка</p>
   <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-base font-medium">{order.productName.replace(/^StaySee AI:\s*/,'')}</h2><span>{(order.amountKopecks/100).toLocaleString('ru-RU',{maximumFractionDigits:2})} ₽</span></div>
-  {order.disposition==='resumable'?<p className={`text-sm ${theme.textSecondary}`}>Если деньги уже списаны, проверьте оплату — повторно платить не нужно.</p>:order.disposition==='paid_unfulfilled'?<p className={`text-sm ${theme.textSecondary}`}>Оплата получена, но покупку пока не удалось применить. <a className="underline underline-offset-4" href={billingSupportHref(order.orderId)}>Напишите в поддержку</a>. Повторно платить не нужно.</p>:<PaymentCheckingNotice orderId={order.orderId}/>}
+  {order.disposition==='resumable'?<p className={`text-sm ${theme.textSecondary}`}>Если деньги уже списаны, проверьте оплату — повторно платить не нужно.</p>:order.disposition==='paid_unfulfilled'?<p className={`text-sm ${theme.textSecondary}`}>Оплата получена, но покупку пока не удалось применить. <a data-usage-id="PendingBillingOrders.a.1" className="underline underline-offset-4" href={billingSupportHref(order.orderId)}>Напишите в поддержку</a>. Повторно платить не нужно.</p>:<PaymentCheckingNotice orderId={order.orderId}/>}
   <div className="flex flex-wrap gap-2">
-   {order.disposition==='resumable'&&<button className={button} disabled={busy||!enabled} onClick={onResume}>Продолжить оплату</button>}
-   <button className={button} disabled={busy} onClick={onCheck}>Проверить оплату</button>
+   {order.disposition==='resumable'&&<button data-usage-id="PendingBillingOrders.button.2" className={button} disabled={busy||!enabled} onClick={onResume}>Продолжить оплату</button>}
+   <button data-usage-id="PendingBillingOrders.button.3" className={button} disabled={busy} onClick={onCheck}>Проверить оплату</button>
   </div>
  </section>;
 }
@@ -91,9 +91,9 @@ export function PendingBillingOrders(props:Props){
  const button=`min-h-11 rounded-xl border px-4 py-2 text-sm ${theme.btnBg} ${theme.btnText} ${theme.btnBorder}`;
  return <>
   {loading&&<p className={`text-sm ${theme.textSecondary}`} role="status">Проверяем покупки…</p>}
-  {(error||actionError)&&<div className={`space-y-3 rounded-xl border p-4 ${theme.border}`}><PaymentCheckingNotice orderId={localOrderId??linkOrder??reference?.orderId}/><button className={button} disabled={busy} onClick={()=>{setActionError(false);setReload(v=>v+1);}}>Проверить оплату</button></div>}
+  {(error||actionError)&&<div className={`space-y-3 rounded-xl border p-4 ${theme.border}`}><PaymentCheckingNotice orderId={localOrderId??linkOrder??reference?.orderId}/><button data-usage-id="PendingBillingOrders.button.4" className={button} disabled={busy} onClick={()=>{setActionError(false);setReload(v=>v+1);}}>Проверить оплату</button></div>}
   {copy&&<section className={`space-y-3 rounded-2xl border p-5 ${theme.surface} ${theme.border}`}><h2 className="text-xl">{copy.title}</h2><p>{copy.body}</p>{copy.dateLine&&<p>{copy.dateLine}</p>}{!!copy.benefits.length&&<ul className="list-disc space-y-1 pl-5">{copy.benefits.map(text=><li key={text}>{text}</li>)}</ul>}
-   <button className={button} onClick={()=>{clearRecoveryReference(storage,userId);setPaid(null);props.onConversations();}}>К беседам</button>
+   <button data-usage-id="PendingBillingOrders.button.5" className={button} onClick={()=>{clearRecoveryReference(storage,userId);setPaid(null);props.onConversations();}}>К беседам</button>
   </section>}
   {orders.filter(o=>(o.disposition==='resumable'||o.disposition==='checking'||o.disposition==='paid_unfulfilled')&&o.orderId!==paid?.order.id).map(order=><PendingCheckoutCard key={order.orderId} order={order} busy={busy} enabled={props.enabled} onResume={()=>void run(order,true)} onCheck={()=>void run(order,false)}/>)}
  </>;

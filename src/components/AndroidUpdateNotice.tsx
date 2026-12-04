@@ -81,15 +81,15 @@ export function AndroidUpdateNotice() {
       <div className="mt-2 flex items-center justify-end gap-2">
         {step === 'offer' ? (
           <>
-            <button type="button" onClick={later} className="px-3 py-1 text-[#e8e4dc]/70">
+            <button data-usage-id="AndroidUpdateNotice.button.1" type="button" onClick={later} className="px-3 py-1 text-[#e8e4dc]/70">
               {ANDROID_UPDATE_COPY.later}
             </button>
-            <button type="button" onClick={() => void update()} className={button}>
+            <button data-usage-id="AndroidUpdateNotice.button.2" type="button" onClick={() => void update()} className={button}>
               {ANDROID_UPDATE_COPY.button}
             </button>
           </>
         ) : (
-          <button type="button" onClick={later} className={button}>
+          <button data-usage-id="AndroidUpdateNotice.button.3" type="button" onClick={later} className={button}>
             {ANDROID_UPDATE_COPY.close}
           </button>
         )}

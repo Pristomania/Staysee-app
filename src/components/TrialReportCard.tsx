@@ -83,14 +83,14 @@ export function TrialReportCard({ userId, conversationId, deps, onConnect, reply
             <SummaryText content={content} />
           </div>
           <p className={`${theme.textSecondary} mt-4 text-sm font-light leading-relaxed`}>{TRIAL_REPORT_COPY.weekly}</p>
-          <button type="button" onClick={onConnect} className={`mt-3 w-full rounded-xl border py-3 text-sm font-light ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`}>
+          <button data-usage-id="TrialReportCard.button.1" type="button" onClick={onConnect} className={`mt-3 w-full rounded-xl border py-3 text-sm font-light ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`}>
             {TRIAL_REPORT_COPY.connect}
           </button>
         </>
       ) : failed ? (
         <>
           <p role="status" className={`${theme.textSecondary} mt-2 text-sm font-light`}>{TRIAL_REPORT_COPY.failed}</p>
-          <button type="button" onClick={() => void deps.ask(conversationId, userId, 'start').then(setAnswer)} className={`mt-3 text-sm font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}>
+          <button data-usage-id="TrialReportCard.button.2" type="button" onClick={() => void deps.ask(conversationId, userId, 'start').then(setAnswer)} className={`mt-3 text-sm font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}>
             {TRIAL_REPORT_COPY.again}
           </button>
         </>

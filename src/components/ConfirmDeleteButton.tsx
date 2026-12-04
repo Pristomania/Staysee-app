@@ -35,7 +35,7 @@ export function ConfirmDeleteButton({
         <span className={`${theme.textMuted} text-[11px] font-light whitespace-nowrap`}>
           {confirmPrompt}
         </span>
-        <button
+        <button data-usage-id="ConfirmDeleteButton.button.1"
           type="button"
           disabled={disabled}
           onClick={() => {
@@ -46,7 +46,7 @@ export function ConfirmDeleteButton({
         >
           {yesLabel}
         </button>
-        <button
+        <button data-usage-id="ConfirmDeleteButton.button.2"
           type="button"
           onClick={() => setConfirming(false)}
           className={`p-1 rounded-lg ${theme.surfaceHover}`}
@@ -60,7 +60,7 @@ export function ConfirmDeleteButton({
 
   if (label) {
     return (
-      <button
+      <button data-usage-id="ConfirmDeleteButton.button.3"
         type="button"
         disabled={disabled}
         onClick={() => setConfirming(true)}
@@ -72,7 +72,7 @@ export function ConfirmDeleteButton({
   }
 
   return (
-    <button
+    <button data-usage-id="ConfirmDeleteButton.button.4"
       type="button"
       disabled={disabled}
       onClick={() => setConfirming(true)}

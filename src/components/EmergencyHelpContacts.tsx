@@ -18,7 +18,7 @@ export function EmergencyHelpContacts({
           {row.map((part, partIndex) => typeof part === 'string' ? (
             <span key={partIndex}>{part}</span>
           ) : (
-            <a
+            <a data-usage-id="EmergencyHelpContacts.a.1"
               key={partIndex}
               href={part.href}
               className={linkClassName}

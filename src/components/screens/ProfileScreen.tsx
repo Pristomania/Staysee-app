@@ -82,7 +82,7 @@ export function ProfileScreen() {
             <p className={`flex-1 ${theme.textSecondary} text-sm font-light`}>
               {currentPlan.label} · {counterLine(counter)}
             </p>
-            <button
+            <button data-usage-id="ProfileScreen.button.2"
               type="button"
               onClick={() => navigateTo('tariffs')}
               className={`shrink-0 text-xs font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}

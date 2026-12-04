@@ -86,7 +86,7 @@ export function MonthSummarySection({ userId, conversationId, deps }: { userId: 
     {readError && <p role="alert" className="mb-4 text-sm text-red-400">Не удалось загрузить сохранённые обзоры. Попробуйте открыть раздел ещё раз.</p>}
     <section>
       <div className="mb-6">
-        <button type="button" disabled={!note?.canStart || sending}
+        <button data-usage-id="MonthSummarySection.button.1" type="button" disabled={!note?.canStart || sending}
           onClick={() => void start()} className={`w-full rounded-lg border px-4 py-3 text-sm disabled:cursor-default ${theme.btnBg} ${theme.btnBorder} ${!note?.canStart || sending ? theme.textSecondary : theme.btnText}`}>
           {running || sending ? 'Готовлю итоги…' : waiting && answer?.state === 'wait'
             ? `Динамика месяца · доступна ${dateOf(answer.nextAt)}`

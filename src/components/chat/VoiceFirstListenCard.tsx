@@ -33,7 +33,7 @@ export function VoiceFirstListenCard(props: {
         <p className={`${textClass} text-xs font-light leading-relaxed`}>{VOICE_CHOICE_COPY.firstTitle}</p>
         <p className={`${mutedClass} text-xs font-light leading-relaxed mt-1.5`}>{VOICE_CHOICE_COPY.firstHint}</p>
         <div className="flex gap-2 mt-2.5">
-          <button
+          <button data-usage-id="VoiceFirstListenCard.button.1"
             ref={chooseRef}
             type="button"
             onClick={onChoose}
@@ -41,7 +41,7 @@ export function VoiceFirstListenCard(props: {
           >
             {VOICE_CHOICE_COPY.firstChoose}
           </button>
-          <button
+          <button data-usage-id="VoiceFirstListenCard.button.2"
             type="button"
             onClick={onLater}
             className={`px-3 py-1.5 rounded-lg border text-xs font-light transition-colors duration-200 ${borderClass} ${mutedClass}`}

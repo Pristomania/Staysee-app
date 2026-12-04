@@ -7,6 +7,7 @@ import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
 import { GUIDE_TOPICS, OPEN_STARTER, guideReducer, initialGuideState } from '../../lib/conversationGuide';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
+import { captureUsageScope, trackUsage } from '../../lib/productUsage/runtime';
 
 const TOPIC_ICONS = {
   tired: BatteryLow, worries: Brain, couple: Heart, self: User,
@@ -61,6 +62,7 @@ export function ConversationGuideContent({ onBack, onConversations }: {
 
   function select(id: string) {
     const topic = GUIDE_TOPICS.find(item => item.situations.some(situation => situation.id === id));
+    trackUsage({ screen: 'conversation-guide', action: 'guide.example', outcome: 'click', topic: topic?.id ?? 'open', example: id });
     setFocusedTopicId(topic?.id ?? null);
     if (topic) setOpenTopic(topic.id);
     listScroll.current = contentRef.current?.closest<HTMLElement>('[tabindex="-1"]')?.scrollTop ?? 0;
@@ -79,6 +81,7 @@ export function ConversationGuideContent({ onBack, onConversations }: {
   function goToTopic(index: number) {
     const topic = GUIDE_TOPICS[index];
     if (!topic) return;
+    trackUsage({ screen: 'conversation-guide', action: 'guide.topic', outcome: 'click', topic: topic.id });
     selectionVersion.current += 1;
     setCopyStatus('idle');
     lastSelection.current = null;
@@ -99,11 +102,16 @@ export function ConversationGuideContent({ onBack, onConversations }: {
 
   async function copy() {
     if (!text.trim()) return;
+    const usage = { screen: 'conversation-guide', action: 'guide.copy', topic: activeTopic?.id ?? 'open', example: selected?.id };
+    const record = captureUsageScope();
+    record({ ...usage, outcome: 'click' });
     const version = ++selectionVersion.current;
     try {
       await navigator.clipboard.writeText(text);
+      record({ ...usage, outcome: 'success' });
       if (version === selectionVersion.current) setCopyStatus('copied');
     } catch {
+      record({ ...usage, outcome: 'error' });
       if (version === selectionVersion.current) setCopyStatus('error');
     }
   }
@@ -115,7 +123,7 @@ export function ConversationGuideContent({ onBack, onConversations }: {
     )}>
       <div ref={contentRef}>{selected ? (
         <section aria-labelledby="guide-example-title" className="space-y-5">
-          <button type="button" onClick={backToSituations} className={`text-sm ${theme.btnText} py-2`}>К ситуациям</button>
+          <button data-usage-id="ConversationGuideScreen.button.1" type="button" onClick={backToSituations} className={`text-sm ${theme.btnText} py-2`}>К ситуациям</button>
           <h2 ref={headingRef} tabIndex={-1} id="guide-example-title" className={`${theme.textPrimary} text-lg sm:text-xl font-light leading-relaxed break-words outline-none`}>{selected.label}</h2>
           <p className={`${theme.textSecondary} text-xs leading-relaxed`}>Можно изменить слова под себя.</p>
           <div>
@@ -129,10 +137,13 @@ export function ConversationGuideContent({ onBack, onConversations }: {
               className={`w-full min-h-[220px] rounded-2xl border p-4 resize-y text-base leading-relaxed ${theme.inputBg} ${theme.inputBorder} ${theme.inputBorderFocus} ${theme.inputText}`} />
           </div>
           <div className="flex flex-wrap gap-3">
-            <button type="button" disabled={!text.trim()} onClick={() => void copy()} className={`${action} inline-flex items-center gap-2 disabled:opacity-40`}>
+            <button data-usage-id="manual.guide.copy" type="button" disabled={!text.trim()} onClick={() => void copy()} className={`${action} inline-flex items-center gap-2 disabled:opacity-40`}>
               {copyStatus === 'copied' ? <Check className="w-4 h-4" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}Скопировать
             </button>
-            <button type="button" onClick={onConversations} className={action}>К беседам</button>
+            <button data-usage-id="manual.guide.conversations" type="button" onClick={() => {
+              trackUsage({ screen: 'conversation-guide', action: 'guide.conversations', outcome: 'click', topic: activeTopic?.id ?? 'open', example: selected?.id });
+              onConversations();
+            }} className={action}>К беседам</button>
           </div>
           <p role="status" aria-live="polite" className={`${theme.textSecondary} text-sm leading-relaxed`}>
             {copyStatus === 'copied' ? 'Текст скопирован. Можно вставить его в выбранную беседу.'
@@ -142,12 +153,12 @@ export function ConversationGuideContent({ onBack, onConversations }: {
         </section>
       ) : focusedTopic ? (
         <section data-guide-detail={focusedTopic.id} aria-labelledby="guide-topic-title" className="space-y-5">
-          <button type="button" onClick={backToTopics} className={`text-sm ${theme.btnText} py-2`}>К темам</button>
+          <button data-usage-id="ConversationGuideScreen.button.4" type="button" onClick={backToTopics} className={`text-sm ${theme.btnText} py-2`}>К темам</button>
           <h2 ref={headingRef} tabIndex={-1} id="guide-topic-title" className={`${theme.textPrimary} text-lg sm:text-xl font-light leading-relaxed outline-none`}>{focusedTopic.title}</h2>
           <p className={`${theme.textSecondary} text-sm leading-relaxed`}>{focusedTopic.subtitle}</p>
           <div className={`${card} p-2 space-y-1`}>
             {focusedTopic.situations.map(situation => (
-              <button key={situation.id} type="button" data-guide-situation={situation.id} onClick={() => select(situation.id)}
+              <button data-usage-id="manual.guide.example" key={situation.id} type="button" data-guide-situation={situation.id} onClick={() => select(situation.id)}
                 className={`w-full text-left rounded-xl px-3 py-3 ${theme.surfaceHover} ${theme.textPrimary} text-sm font-light leading-relaxed`}>
                 {situation.label}
               </button>
@@ -157,7 +168,7 @@ export function ConversationGuideContent({ onBack, onConversations }: {
       ) : (
         <div className="space-y-5">
           <p className={`${theme.textSecondary} text-sm leading-relaxed`}>Не обязательно сразу понимать, что с тобой происходит. Можно начать с одного случая, мысли или ощущения. Выбери то, что сейчас ближе, или напиши по-своему.</p>
-          <button type="button" data-guide-situation={OPEN_STARTER.id} onClick={() => select(OPEN_STARTER.id)} className={`${card} w-full text-left p-4 flex items-center gap-3 ${theme.surfaceHover}`}>
+          <button data-usage-id="manual.guide.example" type="button" data-guide-situation={OPEN_STARTER.id} onClick={() => select(OPEN_STARTER.id)} className={`${card} w-full text-left p-4 flex items-center gap-3 ${theme.surfaceHover}`}>
             <MessageCircle className={`w-5 h-5 shrink-0 ${theme.btnText}`} strokeWidth={1.5} aria-hidden="true" />
             <span className={`${theme.textPrimary} text-sm`}>{OPEN_STARTER.label}</span>
           </button>
@@ -168,8 +179,11 @@ export function ConversationGuideContent({ onBack, onConversations }: {
               return (
                 <section key={topic.id} data-guide-topic={topic.id} className={`${card} overflow-hidden transition-colors hover:border-[#c9a96e]/50 focus-within:border-[#c9a96e]/50`}>
                   <h2>
-                    <button type="button" aria-expanded={expanded} aria-controls={`guide-topic-${topic.id}`}
-                      onClick={() => setOpenTopic(expanded ? null : topic.id)}
+                    <button data-usage-id="manual.guide.topic" type="button" aria-expanded={expanded} aria-controls={`guide-topic-${topic.id}`}
+                      onClick={() => {
+                        trackUsage({ screen: 'conversation-guide', action: expanded ? 'guide.topic.close' : 'guide.topic', outcome: 'click', topic: topic.id });
+                        setOpenTopic(expanded ? null : topic.id);
+                      }}
                       className={`w-full p-4 text-left flex items-start gap-3 ${theme.surfaceHover} transition-colors`}>
                       <span className={`relative w-5 h-5 mt-0.5 shrink-0 ${theme.btnText}`} aria-hidden="true">
                         <Icon data-guide-icon className="w-5 h-5" strokeWidth={1.5} />
@@ -184,7 +198,7 @@ export function ConversationGuideContent({ onBack, onConversations }: {
                   </h2>
                   {expanded && <div id={`guide-topic-${topic.id}`} className={`border-t ${theme.border} p-2 space-y-1`}>
                     {topic.situations.map(situation => (
-                      <button key={situation.id} type="button" data-guide-situation={situation.id} onClick={() => select(situation.id)}
+                      <button data-usage-id="manual.guide.example" key={situation.id} type="button" data-guide-situation={situation.id} onClick={() => select(situation.id)}
                         className={`w-full text-left rounded-xl px-3 py-3 ${theme.surfaceHover} ${theme.textPrimary} text-sm font-light leading-relaxed`}>
                         {situation.label}
                       </button>
@@ -202,9 +216,9 @@ export function ConversationGuideContent({ onBack, onConversations }: {
             {activeTopic ? `Тема ${topicIndex + 1} из ${GUIDE_TOPICS.length} · ${activeTopic.title}` : 'Свободное начало'}
           </p>
           <div className="grid grid-cols-2 gap-3">
-            <button type="button" disabled={topicIndex <= 0} onClick={() => goToTopic(topicIndex - 1)}
+            <button data-usage-id="ConversationGuideScreen.button.9" type="button" disabled={topicIndex <= 0} onClick={() => goToTopic(topicIndex - 1)}
               className={`${action} text-left disabled:opacity-35`}>← Предыдущая тема</button>
-            <button type="button" disabled={topicIndex >= GUIDE_TOPICS.length - 1} onClick={() => goToTopic(topicIndex + 1)}
+            <button data-usage-id="ConversationGuideScreen.button.10" type="button" disabled={topicIndex >= GUIDE_TOPICS.length - 1} onClick={() => goToTopic(topicIndex + 1)}
               className={`${action} text-right disabled:opacity-35`}>Следующая тема →</button>
           </div>
         </nav>

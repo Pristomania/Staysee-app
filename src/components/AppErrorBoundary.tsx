@@ -43,7 +43,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, { faile
         <p style={{ fontSize: 14, fontWeight: 300, opacity: 0.8, margin: 0, maxWidth: 320 }}>
           Ваши беседы на месте. Обновите страницу, и всё продолжится. Если это повторяется, напишите в поддержку.
         </p>
-        <button
+        <button data-usage-id="AppErrorBoundary.button.1"
           type="button"
           onClick={() => reloadPage()}
           style={{

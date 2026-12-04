@@ -58,13 +58,13 @@ export function DeleteChoices({
           <p role="status" className={`${theme.textSecondary} mb-1 text-xs font-light leading-relaxed`}>
             Файл отправлен в загрузки. Проверьте, что он сохранился: удалённое восстановить нельзя.
           </p>
-          <button type="button" data-delete="after-download" disabled={off} onClick={onDelete} className={remove}>{deleteLabel}</button>
-          <button type="button" data-delete="again" disabled={off} onClick={() => void download()} className={plain}>Скачать ещё раз</button>
-          <button type="button" data-delete="cancel" disabled={off} onClick={onCancel} className={plain}>Не удалять</button>
+          <button data-usage-id="DeleteChoices.button.1" type="button" data-delete="after-download" disabled={off} onClick={onDelete} className={remove}>{deleteLabel}</button>
+          <button data-usage-id="DeleteChoices.button.2" type="button" data-delete="again" disabled={off} onClick={() => void download()} className={plain}>Скачать ещё раз</button>
+          <button data-usage-id="DeleteChoices.button.3" type="button" data-delete="cancel" disabled={off} onClick={onCancel} className={plain}>Не удалять</button>
         </>
       ) : (
         <>
-          <button
+          <button data-usage-id="DeleteChoices.button.4"
             type="button"
             data-delete="download"
             disabled={off}
@@ -73,8 +73,8 @@ export function DeleteChoices({
           >
             {stage === 'downloading' ? 'Скачиваю…' : downloadLabel}
           </button>
-          <button type="button" data-delete="now" disabled={off} onClick={onDelete} className={remove}>{deleteLabel}</button>
-          <button type="button" data-delete="cancel" disabled={off} autoFocus onClick={onCancel} className={plain}>Отмена</button>
+          <button data-usage-id="DeleteChoices.button.5" type="button" data-delete="now" disabled={off} onClick={onDelete} className={remove}>{deleteLabel}</button>
+          <button data-usage-id="DeleteChoices.button.6" type="button" data-delete="cancel" disabled={off} autoFocus onClick={onCancel} className={plain}>Отмена</button>
         </>
       )}
     </div>
