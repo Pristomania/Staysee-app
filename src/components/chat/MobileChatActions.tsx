@@ -55,6 +55,7 @@ export function MobileChatActions({ conversationId, ready, searchOpen, onSearch,
       if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
     }}>
       <button ref={trigger} type="button" className={button} aria-label="Другие действия беседы"
+        data-tour="dynamics notes voice-choice" data-tour-menu
         aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
         <MoreHorizontal className="h-[20px] w-[20px]" strokeWidth={2} />
         {ready && <DynamicsReadyIndicator quiet className={`pointer-events-none absolute -right-[4px] -top-[10px] rounded-sm p-0.5 ${theme.bg}`} />}

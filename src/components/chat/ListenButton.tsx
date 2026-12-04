@@ -18,6 +18,7 @@ export function ListenButton(props: {
         type="button"
         onClick={onPress}
         aria-label={active ? 'Остановить чтение вслух' : 'Прочитать ответ вслух'}
+        data-tour="listen"
         aria-pressed={active}
         className={`flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-xs font-light transition-colors ${active ? 'text-[#c9a96e]' : mutedClass}`}
       >

@@ -75,6 +75,7 @@ import { VoiceChoiceSheet } from '../chat/VoiceChoiceSheet';
 import { VOICE_PAUSED_TEXT } from '../../lib/voice/voiceMinutes';
 import { DEFAULT_VOICE_ID } from '../../lib/voiceCatalog';
 import { VOICE_CHOICE_COPY } from '../../lib/voice/voiceChoiceView';
+import { FirstVisitTour } from '../FirstVisitTour';
 import { VoicePreparingBar } from '../chat/VoicePreparingBar';
 import { usePlan } from '../../context/PlanContext';
 import {useConversationLease} from '../../context/ConversationLeaseContext';
@@ -188,7 +189,7 @@ export function ChatScreen() {
     setNotesCaptureLaunch,
   } = useApp();
   const { theme, interfaceSize } = useTheme();
-  const { has, tier, counter, refresh: refreshPlan } = usePlan();
+  const { has, tier, counter, refresh: refreshPlan, loaded: planLoaded } = usePlan();
   const { openPaywall } = usePaywall();
   const lease=useConversationLease();
 
@@ -1539,6 +1540,7 @@ ${built.message}` : built.message));
             disabled={!currentConversation?.id}
             className={`relative shrink-0 p-2 rounded-lg transition-opacity duration-300 opacity-70 hover:opacity-100 disabled:opacity-30 ${theme.surfaceHover}`}
             aria-label={DYNAMICS_COPY.title}
+            data-tour="dynamics"
             title={DYNAMICS_COPY.title}
           >
             <Activity className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
@@ -1561,6 +1563,7 @@ ${built.message}` : built.message));
                 : 'opacity-70 hover:opacity-100'
             } ${theme.surfaceHover}`}
             aria-label={REFLECTION_COPY.openAria}
+            data-tour="notes"
             title={
               captureNudge?.kind === 'notes'
                 ? CAPTURE_NUDGE_COPY.notesTitle
@@ -1581,6 +1584,7 @@ ${built.message}` : built.message));
               disabled={!currentConversation?.id}
               className={`relative shrink-0 p-2 rounded-lg transition-opacity duration-300 opacity-70 hover:opacity-100 disabled:opacity-30 ${theme.surfaceHover}`}
               aria-label={VOICE_CHOICE_COPY.menuItem}
+              data-tour="voice-choice"
               title={VOICE_CHOICE_COPY.menuItem}
             >
               <Volume2 className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
@@ -2039,6 +2043,7 @@ ${built.message}` : built.message));
                         phase: voice.snapshot.phase,
                       })}
                       aria-label="Начать голосовой ввод"
+                      data-tour="dictation"
                       aria-expanded={voiceConsentOpen}
                       title={voice.snapshot.supported
                         ? 'Голосовой ввод'
@@ -2111,6 +2116,8 @@ ${built.message}` : built.message));
         </div>
       </div>
 
+      <FirstVisitTour part="chat" userId={user?.id ?? null} ready={planLoaded && !!currentConversation?.id && !voiceSheetOpen}
+        access={{ dynamics: has('conversationDynamics'), monthSummary: has('monthSummary'), voiceInput: has('voiceInput'), voiceChoice: has('voiceChoice') }} />
     </div>
   );
 }
