@@ -6,6 +6,7 @@ import {billingCheckoutCanResume,transitionBillingCheckout} from '../../lib/bill
 import type {BillingCart,BillingCheckout,BillingProduct,SubscriptionState} from '../../lib/billingClient';
 import {billingProductAvailable} from '../../lib/billingClient';
 import {paymentStatusCopy} from '../../lib/livePaymentStatus';
+import {canCheckPayment} from '../../lib/paymentPresentation';
 import {OFFER_META} from '../../content/legal/offer';
 import {BillingPackCard} from './BillingPackCard';
 import {FISCAL_ACCESS_NOTICE,SubscriptionCheckoutCard,SubscriptionManageCard} from './SubscriptionApprovalCards';
@@ -72,7 +73,7 @@ function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheck
    {transitionError&&canResume&&<p role="alert" className="text-sm">Не удалось открыть страницу оплаты. Заказ сохранён. Можно повторить переход к тому же заказу; новый заказ не создаётся.</p>}
    {pollExhausted&&<p className="text-sm">Автоматическая проверка приостановлена. Можно проверить ещё раз вручную.</p>}
    <div className="flex flex-wrap gap-3">
-    {state.attempt?.orderId&&<button className={button} disabled={state.phase==='creating'||transitionBusy} onClick={()=>{void controller?.check();}}>Проверить оплату</button>}
+    {state.attempt?.orderId&&canCheckPayment(state.result?.order.status)&&<button className={button} disabled={state.phase==='creating'||transitionBusy} onClick={()=>{void controller?.check();}}>Проверить оплату</button>}
     {canResume&&<button className={button} disabled={state.phase==='creating'||transitionBusy} onClick={()=>void retry()}>Продолжить прежнюю оплату</button>}
     {state.result?.order.status==='applied'&&<button className={button} onClick={()=>{controller?.finish();onClose();}}>Вернуться к тарифам</button>}
     <button className={button} onClick={onConversations}>К беседам</button>

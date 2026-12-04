@@ -54,7 +54,16 @@ export function subscriptionRenewalCopy(off:boolean,otherAutoRenew:boolean){
 function Manage({subscription:s,onDisable,otherAutoRenew=false}:{subscription:ManagedSubscription;otherAutoRenew?:boolean;onDisable:()=>Promise<boolean>}){
  const {theme}=useTheme();
  const [cancelled,setCancelled]=React.useState(false),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(false);
+ const [confirming,setConfirming]=React.useState(false);
+ const dialog=React.useRef<HTMLDialogElement>(null),keep=React.useRef<HTMLButtonElement>(null),trigger=React.useRef<HTMLButtonElement>(null);
  const pending=React.useRef(false),heading=React.useId();
+ const confirmHeading=React.useId(),confirmBody=React.useId();
+ React.useEffect(()=>{
+  if(!confirming)return;
+  const node=dialog.current,opener=trigger.current;if(!node)return;
+  node.showModal();keep.current?.focus();
+  return()=>{node.close();opener?.focus();};
+ },[confirming]);
  const validDate=(value:string|null)=>value!==null&&Number.isFinite(Date.parse(value));
  const valid=s.id.length>0&&(s.planId==='basic'||s.planId==='premium')&&validDate(s.accessUntil)&&(!s.autoRenew||validDate(s.nextChargeAt))&&Number.isSafeInteger(s.nextAmountRub)&&s.nextAmountRub>0;
  if(!valid)return <p role="alert" className={`${theme.textPrimary} text-sm`}>Не удалось подтвердить состояние подписки. Обновите данные в «Тарифах».</p>;
@@ -64,17 +73,28 @@ function Manage({subscription:s,onDisable,otherAutoRenew=false}:{subscription:Ma
  const disable=async()=>{
   if(off||pending.current)return;
   pending.current=true;setBusy(true);setError(false);
-  try{if(await onDisable()!==true)throw Error('not_confirmed');setCancelled(true);}catch{setError(true);}finally{pending.current=false;setBusy(false);}
+  try{if(await onDisable()!==true)throw Error('not_confirmed');setCancelled(true);setConfirming(false);}catch{setError(true);}finally{pending.current=false;setBusy(false);}
  };
  return <section aria-labelledby={heading} className={`space-y-5 rounded-2xl border p-5 sm:p-7 ${theme.surface} ${theme.border} ${theme.textPrimary}`}>
   <header><p className={`text-sm ${theme.textSecondary}`}>Управление подпиской</p><h1 id={heading} className="mt-2 text-2xl">{PLANS[s.planId].label}</h1></header>
   <p role="status" className="text-lg">{renewalCopy.status}</p>
   <p>Доступ оплачен до <strong className="font-medium">{date(s.accessUntil)}</strong>.</p>
   {!off&&<p data-next-charge className={`text-sm leading-relaxed ${theme.textSecondary}`}>Следующее списание: {date(s.nextChargeAt!)} · {rub(s.nextAmountRub)}. Затем — каждые 30 дней, пока подписка включена.</p>}
-  <p className={`text-sm leading-relaxed ${theme.textSecondary}`}>{renewalCopy.body}</p>
-  <p className={`text-sm leading-relaxed ${theme.textSecondary}`}>Беседы и купленные пакеты не удаляются при отключении. После окончания тарифа действуют ограничения бесплатного режима.</p>
-  {error&&<p role="alert" className="text-sm leading-relaxed">Не удалось подтвердить отключение. Подписка пока не отмечена как отключённая. Обновите её состояние или попробуйте ещё раз.</p>}
-  {!off&&<button type="button" disabled={busy} aria-busy={busy} onClick={()=>void disable()} className={`min-h-11 w-full rounded-xl border px-4 py-3 ${theme.btnBg} ${theme.btnText} ${theme.btnBorder} disabled:opacity-50`}>{busy?'Отключаем…':'Отключить автопродление'}</button>}
+  {off&&<p className={`text-sm leading-relaxed ${theme.textSecondary}`}>{renewalCopy.body}</p>}
+  {!off&&<details className="text-sm"><summary className={`min-h-11 cursor-pointer py-3 ${theme.textSecondary}`}>Настройки подписки</summary><button ref={trigger} type="button" onClick={()=>{setError(false);setConfirming(true);}} className={`min-h-11 py-3 underline underline-offset-4 ${theme.textSecondary}`}>Отключить автопродление</button></details>}
+  {confirming&&<dialog ref={dialog} aria-labelledby={confirmHeading} aria-describedby={confirmBody} onCancel={event=>{if(pending.current)event.preventDefault();else setConfirming(false);}} className={`m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border p-6 shadow-2xl backdrop:bg-black/60 ${theme.surface} ${theme.border} ${theme.textPrimary}`}>
+   <h2 id={confirmHeading} className="text-xl font-normal">Отключить автопродление?</h2>
+   <div id={confirmBody} className={`mt-4 space-y-3 text-sm leading-relaxed ${theme.textSecondary}`}>
+    <p>Новых автоматических списаний не будет. Тариф «{PLANS[s.planId].label}» останется доступен до {date(s.accessUntil)}.</p>
+    <p>Затем кабинет перейдёт в бесплатный режим. Беседы и купленные пакеты сохранятся; возможности тарифа станут недоступны до новой оплаты.</p>
+    {otherAutoRenew&&<p>Автопродление ожидающих подписок тоже будет отключено.</p>}
+   </div>
+   {error&&<p role="alert" className="mt-4 text-sm">Не удалось подтвердить отключение. Автопродление пока не отключено. Попробуйте ещё раз.</p>}
+   <div className="mt-6 flex flex-col gap-3">
+    <button ref={keep} type="button" disabled={busy} onClick={()=>setConfirming(false)} className={`min-h-11 rounded-xl border px-4 py-3 ${theme.btnBg} ${theme.btnText} ${theme.btnBorder} disabled:opacity-50`}>Оставить автопродление</button>
+    <button type="button" disabled={busy} aria-busy={busy} onClick={()=>void disable()} className={`min-h-11 rounded-xl px-4 py-3 text-sm ${theme.textSecondary} disabled:opacity-50`}>{busy?'Отключаем…':'Да, отключить автопродление'}</button>
+   </div>
+  </dialog>}
   <PublicDocumentLink document="terms" pinned className={`inline-block min-h-11 py-3 text-sm underline underline-offset-4 ${theme.textSecondary}`}>Условия подписки и возврата</PublicDocumentLink>
  </section>;
 }
