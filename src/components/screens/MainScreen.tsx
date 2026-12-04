@@ -20,8 +20,6 @@ import { AppContainer } from '../layout';
 import { PlanVerificationNotice } from '../PlanVerificationNotice';
 import stayseeMark from '../../assets/staysee-mark-muted.webp';
 import { ThemePicker } from '../ThemePicker';
-import { FirstVisitTour } from '../FirstVisitTour';
-import { TOUR_ACCESS_NONE } from '../../lib/firstVisitTour';
 import {
   canCreateFromConversationList,
   roomLimitNotice,
@@ -36,7 +34,7 @@ export function MainScreen() {
   const { user } = useAuth();
   const { tier, loaded: planLoaded, maxConversations,accessRevision,verificationError,refresh } = usePlan();
   const { navigateTo, setMessages, conversations, setConversations } = useApp();
-  return <ConversationListScreen firstVisitTour userId={user?.id??null} tier={tier} planLoaded={planLoaded} maxConversations={maxConversations}
+  return <ConversationListScreen userId={user?.id??null} tier={tier} planLoaded={planLoaded} maxConversations={maxConversations}
    revision={accessRevision} planFailed={verificationError} onRetryPlan={refresh} navigateTo={navigateTo} setMessages={setMessages} conversations={conversations} setConversations={setConversations}/>;
 }
 async function createBrowserRoom(userId:string):Promise<Conversation>{
@@ -44,9 +42,7 @@ async function createBrowserRoom(userId:string):Promise<Conversation>{
  if(error||!data)throw Error(error?.message??'room_create_failed');return {...data,can_read:true};
 }
 /** Explicit application boundaries support production and isolated acceptance without live accounts. */
-export function ConversationListScreen({firstVisitTour=false,userId,tier,planLoaded,maxConversations,revision='',planFailed=false,onRetryPlan=()=>{},navigateTo,setMessages,conversations,setConversations,client=conversationClient,createRoom=createBrowserRoom}:{
- /** The walk through the buttons at the first visit: only the real app asks for it, the isolated test pages do not. */
- firstVisitTour?:boolean;
+export function ConversationListScreen({userId,tier,planLoaded,maxConversations,revision='',planFailed=false,onRetryPlan=()=>{},navigateTo,setMessages,conversations,setConversations,client=conversationClient,createRoom=createBrowserRoom}:{
  userId:string|null;tier:PlanId;planLoaded:boolean;maxConversations:number;
  revision?:string;
  planFailed?:boolean;onRetryPlan?:()=>void;
@@ -307,7 +303,6 @@ export function ConversationListScreen({firstVisitTour=false,userId,tier,planLoa
             <p className={`${theme.textMuted} text-sm font-light mb-10`}>Начните беседу, когда будете готовы.</p>
             <button
               onClick={createNewRoom}
-              data-tour="new-chat"
               disabled={busy}
               className={`px-8 py-3.5 rounded-lg border transition-all duration-300 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover}`}
             >
@@ -408,7 +403,6 @@ export function ConversationListScreen({firstVisitTour=false,userId,tier,planLoa
               <button
                 type="button"
                 onClick={createNewRoom}
-                data-tour="new-chat"
                 disabled={busy}
                 className={`
                   w-full flex items-center justify-center gap-2 py-4 rounded-xl border mt-1.5
@@ -425,9 +419,6 @@ export function ConversationListScreen({firstVisitTour=false,userId,tier,planLoa
         )}
       </div>
       </AppContainer>
-
-      {firstVisitTour && <FirstVisitTour part="list" userId={userId} access={TOUR_ACCESS_NONE}
-        ready={planLoaded && !loading && !error && listKey === identityKey && !modal && !openMenuId} />}
 
       {/* Modals */}
       {modal && (

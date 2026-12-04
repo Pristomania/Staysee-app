@@ -75,7 +75,6 @@ import { VoiceChoiceSheet } from '../chat/VoiceChoiceSheet';
 import { VOICE_PAUSED_TEXT } from '../../lib/voice/voiceMinutes';
 import { DEFAULT_VOICE_ID } from '../../lib/voiceCatalog';
 import { VOICE_CHOICE_COPY } from '../../lib/voice/voiceChoiceView';
-import { FirstVisitTour } from '../FirstVisitTour';
 import { VoicePreparingBar } from '../chat/VoicePreparingBar';
 import { usePlan } from '../../context/PlanContext';
 import {useConversationLease} from '../../context/ConversationLeaseContext';
@@ -189,7 +188,7 @@ export function ChatScreen() {
     setNotesCaptureLaunch,
   } = useApp();
   const { theme, interfaceSize } = useTheme();
-  const { has, tier, counter, refresh: refreshPlan, loaded: planLoaded } = usePlan();
+  const { has, tier, counter, refresh: refreshPlan } = usePlan();
   const { openPaywall } = usePaywall();
   const lease=useConversationLease();
 
@@ -2116,8 +2115,6 @@ ${built.message}` : built.message));
         </div>
       </div>
 
-      <FirstVisitTour part="chat" userId={user?.id ?? null} ready={planLoaded && !!currentConversation?.id && !voiceSheetOpen}
-        access={{ dynamics: has('conversationDynamics'), monthSummary: has('monthSummary'), voiceInput: has('voiceInput'), voiceChoice: has('voiceChoice') }} />
     </div>
   );
 }

@@ -1,18 +1,17 @@
 import {
   TOUR_MAX_STEPS,
   TOUR_TEXT_MAX_CHARS,
+  journeyFor,
   markTourClosed,
   markTourPartDone,
-  menuCaption,
+  partToStart,
+  pickTourElement,
   placeCard,
   readTourState,
-  resolveTourStops,
   spotlightBox,
-  tourStepsFor,
   tourStorageKey,
   type TourAccess,
   type TourStore,
-  type TourTarget,
 } from './firstVisitTour';
 
 function assert(condition: unknown, message = 'assertion failed'): asserts condition {
@@ -35,6 +34,7 @@ async function runCase(name: string, callback: () => void | Promise<void>): Prom
 const FREE: TourAccess = { dynamics: false, monthSummary: false, voiceInput: false, voiceChoice: false };
 const BASIC: TourAccess = { dynamics: true, monthSummary: false, voiceInput: true, voiceChoice: false };
 const PREMIUM: TourAccess = { dynamics: true, monthSummary: true, voiceInput: true, voiceChoice: true };
+const PLANS = [FREE, BASIC, PREMIUM];
 
 function memoryStore(initial: Record<string, string> = {}): TourStore & { data: Record<string, string> } {
   const data = { ...initial };
@@ -50,30 +50,60 @@ const brokenStore: TourStore = {
   setItem: () => { throw new Error('storage is closed'); },
 };
 
-await runCase('the list part shows the theme, the size, the cabinet and the new conversation on every plan', () => {
-  for (const access of [FREE, BASIC, PREMIUM]) {
-    assertList(tourStepsFor('list', access).map((step) => step.target), ['theme', 'size', 'cabinet', 'new-chat']);
+const targets = (part: 'list' | 'chat', access: TourAccess) => journeyFor(part, access).map((stop) => stop.target);
+
+await runCase('the list part goes theme, size, the cabinet button, then into the cabinet, on every plan', () => {
+  for (const access of PLANS) {
+    assertList(targets('list', access), ['theme', 'size', 'cabinet', 'cabinet-sections']);
+    assertList(journeyFor('list', access).map((stop) => stop.screen), ['main', 'main', 'main', 'profile']);
   }
 });
 
-await runCase('the chat part follows the plan: free sees only the notes', () => {
-  assertList(tourStepsFor('chat', FREE).map((step) => step.target), ['notes']);
+await runCase('the conversation part follows the plan: free sees only the notes', () => {
+  assertList(targets('chat', FREE), ['notes', 'notes-add']);
 });
 
-await runCase('the chat part follows the plan: basic adds the dynamics and the voice input, not the voice of the answers', () => {
-  assertList(tourStepsFor('chat', BASIC).map((step) => step.target), ['dynamics', 'notes', 'dictation']);
+await runCase('the conversation part follows the plan: basic adds the voice input and the dynamics', () => {
+  assertList(targets('chat', BASIC), ['dictation', 'notes', 'notes-add', 'dynamics', 'dynamics-create']);
 });
 
-await runCase('the chat part follows the plan: premium adds the choice of the voice and «Слушать»', () => {
+await runCase('the conversation part follows the plan: premium adds «Слушать» and the choice of the voice', () => {
   assertList(
-    tourStepsFor('chat', PREMIUM).map((step) => step.target),
-    ['dynamics', 'notes', 'voice-choice', 'listen', 'dictation'],
+    targets('chat', PREMIUM),
+    ['dictation', 'listen', 'voice-choice', 'notes', 'notes-add', 'dynamics', 'dynamics-create'],
   );
 });
 
+await runCase('the stops that stay in the conversation come first, the ones that lead away come after', () => {
+  const stops = journeyFor('chat', PREMIUM);
+  const firstAway = stops.findIndex((stop) => stop.go);
+  assert(firstAway > 0);
+  assert(stops.slice(0, firstAway).every((stop) => stop.screen === 'chat' && !stop.go), 'a stay-in stop after the first leaving one');
+});
+
+await runCase('a button that leads away is followed by a stop on the screen it leads to, and a stop with «back» brings the person home', () => {
+  for (const access of PLANS) {
+    for (const part of ['list', 'chat'] as const) {
+      const stops = journeyFor(part, access);
+      stops.forEach((stop, index) => {
+        if (stop.go) {
+          const after = stops[index + 1];
+          assert(after && after.screen !== stop.screen, `${part}: nothing to lead into after ${stop.target}`);
+        }
+        if (stop.back) {
+          const leaving = stops.slice(0, index).reverse().find((candidate) => candidate.go);
+          assert(leaving, `${part}: «back» without a stop that led away`);
+          const next = stops[index + 1];
+          if (next) assertEqual(next.screen, leaving.screen, `${part}: after «back» the next stop must be on the screen the person left`);
+        }
+      });
+    }
+  }
+});
+
 await runCase('the dynamics step says weekly on basic and weekly with the month on premium', () => {
-  const basic = tourStepsFor('chat', BASIC).find((step) => step.target === 'dynamics');
-  const premium = tourStepsFor('chat', PREMIUM).find((step) => step.target === 'dynamics');
+  const basic = journeyFor('chat', BASIC).find((stop) => stop.target === 'dynamics');
+  const premium = journeyFor('chat', PREMIUM).find((stop) => stop.target === 'dynamics');
   assert(basic && premium, 'both plans have the dynamics step');
   assert(/недел/i.test(basic.text) && !/месяц/i.test(basic.text), `basic: ${basic.text}`);
   assert(/недел/i.test(premium.text) && /месяц/i.test(premium.text), `premium: ${premium.text}`);
@@ -81,25 +111,35 @@ await runCase('the dynamics step says weekly on basic and weekly with the month 
 
 await runCase('the send button is never explained', () => {
   for (const part of ['list', 'chat'] as const) {
-    for (const access of [FREE, BASIC, PREMIUM]) {
-      for (const step of tourStepsFor(part, access)) {
-        assert(!/send/i.test(step.target), `target ${step.target}`);
-        assert(!/отправит/i.test(step.text), `text ${step.text}`);
+    for (const access of PLANS) {
+      for (const stop of journeyFor(part, access)) {
+        assert(!/send/i.test(stop.target), `target ${stop.target}`);
+        assert(!/отправит/i.test(stop.text), `text ${stop.text}`);
       }
     }
   }
 });
 
-await runCase('the tour is short: few steps and short words, so it takes under a minute', () => {
+await runCase('the tour is short: few steps and short words', () => {
   for (const part of ['list', 'chat'] as const) {
-    for (const access of [FREE, BASIC, PREMIUM]) {
-      const steps = tourStepsFor(part, access);
-      assert(steps.length >= 1 && steps.length <= TOUR_MAX_STEPS, `${part}: ${steps.length} steps`);
-      for (const step of steps) assert(step.text.length <= TOUR_TEXT_MAX_CHARS, `too long (${step.text.length}): ${step.text}`);
+    for (const access of PLANS) {
+      const stops = journeyFor(part, access);
+      assert(stops.length >= 1 && stops.length <= TOUR_MAX_STEPS, `${part}: ${stops.length} steps`);
+      for (const stop of stops) assert(stop.text.length <= TOUR_TEXT_MAX_CHARS, `too long (${stop.text.length}): ${stop.text}`);
     }
   }
-  const whole = tourStepsFor('list', PREMIUM).length + tourStepsFor('chat', PREMIUM).length;
-  assert(whole * 6 <= 60, `${whole} steps at six seconds are more than a minute`);
+});
+
+await runCase('each part starts on its own screen, once, and never while the other one is not seen yet on a wrong screen', () => {
+  const none = { list: false, chat: false };
+  assertEqual(partToStart('main', none), 'list');
+  assertEqual(partToStart('chat', none), 'chat');
+  assertEqual(partToStart('profile', none), null);
+  assertEqual(partToStart('tariffs', none), null);
+  assertEqual(partToStart('main', { list: true, chat: false }), null);
+  assertEqual(partToStart('chat', { list: true, chat: false }), 'chat');
+  assertEqual(partToStart('chat', { list: false, chat: true }), null);
+  assertEqual(partToStart('main', { list: true, chat: true }), null);
 });
 
 await runCase('a person who has not seen the tour sees both parts', () => {
@@ -138,7 +178,7 @@ await runCase('a closed or broken memory of the device means «do not show», ne
   markTourClosed(brokenStore, 'user-1');
 });
 
-await runCase('the same part is not shown a second time', () => {
+await runCase('the same part is not written twice', () => {
   const store = memoryStore();
   markTourPartDone(store, 'user-1', 'chat');
   markTourPartDone(store, 'user-1', 'chat');
@@ -169,6 +209,13 @@ await runCase('a card that fits neither below nor above is kept on the screen', 
   assert(place.top >= 12 && place.top + 120 <= 800 - 12, `top ${place.top}`);
 });
 
+await runCase('the card does not cover the open menu the lit row belongs to', () => {
+  const row = { top: 90, left: 200, width: 180, height: 44 };
+  const menu = { top: 50, left: 150, width: 240, height: 200 };
+  const place = placeCard(row, { width: 280, height: 120 }, { width: 390, height: 800 }, menu);
+  assert(place.top >= menu.top + menu.height, `the card (${place.top}) starts above the end of the menu (${menu.top + menu.height})`);
+});
+
 await runCase('the light around the button is a little wider than the button', () => {
   const box = spotlightBox({ top: 100, left: 50, width: 40, height: 30 });
   assertEqual(box.top, 94);
@@ -177,32 +224,35 @@ await runCase('the light around the button is a little wider than the button', (
   assertEqual(box.height, 42);
 });
 
-await runCase('a step whose button is not on the screen is skipped', () => {
-  const steps = tourStepsFor('chat', PREMIUM);
-  const present: Partial<Record<TourTarget, string>> = { dynamics: 'dyn', notes: 'notes', dictation: 'mic' };
-  const stops = resolveTourStops(steps, (target) => present[target] ?? null, () => false);
-  assertList(stops.map((stop) => stop.target), ['dynamics', 'notes', 'dictation']);
+await runCase('of two buttons for one step the menu row wins over the «⋯» button that holds it', () => {
+  const picked = pickTourElement([
+    { element: 'menu-button', shown: true, menu: true, inView: true },
+    { element: 'menu-row', shown: true, menu: false, inView: true },
+  ]);
+  assertEqual(picked?.element, 'menu-row');
+  assertEqual(picked?.viaMenu, false);
 });
 
-await runCase('the actions folded into one menu button become one stop with one caption', () => {
-  const steps = tourStepsFor('chat', PREMIUM);
-  const menu = 'menu-button';
-  const present: Partial<Record<TourTarget, string>> = { dynamics: menu, notes: menu, 'voice-choice': menu, dictation: 'mic' };
-  const stops = resolveTourStops(steps, (target) => present[target] ?? null, (element) => element === menu);
-  assertEqual(stops.length, 2);
-  assertEqual(stops[0].element, menu);
-  assertEqual(stops[0].text, menuCaption(['динамика', 'записки', 'выбор голоса']));
-  assertEqual(stops[1].element, 'mic');
+await runCase('with the menu closed the «⋯» button is the one to light', () => {
+  const picked = pickTourElement([
+    { element: 'menu-button', shown: true, menu: true, inView: true },
+    { element: 'hidden-wide-button', shown: false, menu: false, inView: false },
+  ]);
+  assertEqual(picked?.element, 'menu-button');
+  assertEqual(picked?.viaMenu, true);
 });
 
-await runCase('the menu caption lists what is inside in plain Russian', () => {
-  assertEqual(menuCaption(['записки']), 'В меню «⋯»: записки.');
-  assertEqual(menuCaption(['динамика', 'записки']), 'В меню «⋯»: динамика и записки.');
-  assertEqual(menuCaption(['динамика', 'записки', 'выбор голоса']), 'В меню «⋯»: динамика, записки и выбор голоса.');
-});
-
-await runCase('the tour never shows the same button twice outside a menu either', () => {
-  const steps = tourStepsFor('list', BASIC);
-  const stops = resolveTourStops(steps, () => 'same-button', () => false);
-  assertEqual(stops.length, 1);
+await runCase('a button that is not on the screen is not picked, and a button in view wins over one out of view', () => {
+  assertEqual(pickTourElement([{ element: 'gone', shown: false, menu: false, inView: false }]), null);
+  assertEqual(pickTourElement([]), null);
+  const picked = pickTourElement([
+    { element: 'old-answer', shown: true, menu: false, inView: false },
+    { element: 'latest-answer', shown: true, menu: false, inView: true },
+  ]);
+  assertEqual(picked?.element, 'latest-answer');
+  const lastInView = pickTourElement([
+    { element: 'a', shown: true, menu: false, inView: true },
+    { element: 'b', shown: true, menu: false, inView: true },
+  ]);
+  assertEqual(lastInView?.element, 'b', 'among buttons in view the last (the latest answer) is lit');
 });

@@ -6,15 +6,16 @@ import { createServer } from 'vite';
 // Uses the browser tooling that is already on the machine (STAYSEE_PLAYWRIGHT_MODULE, STAYSEE_BROWSER_PATH), never installs one.
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.STAYSEE_PLAYWRIGHT_MODULE || 'playwright');
-const PORT = 5201;
-const BASE = `http://127.0.0.1:${PORT}/tests/browser/first-visit-tour.html`;
-const OUT = 'output/first-visit-tour';
-const DESKTOP = { width: 1280, height: 900 };
-const PHONE = { width: 390, height: 844 };
-
 // The page imports the shared database module, which wants an address and a key. The page never calls it: the list comes from a fake client.
 process.env.VITE_SUPABASE_URL ||= 'http://127.0.0.1:9';
 process.env.VITE_SUPABASE_ANON_KEY ||= 'fixture-key-not-used';
+
+const PORT = 5201;
+const BASE = `http://127.0.0.1:${PORT}/tests/browser/first-visit-tour.html`;
+const OUT = 'output/first-visit-tour';
+const KEY = 'staysee-tour-v1:11111111-1111-4111-8111-111111111111';
+const DESKTOP = { width: 1280, height: 900 };
+const PHONE = { width: 390, height: 844 };
 
 const server = await createServer({ server: { host: '127.0.0.1', port: PORT, strictPort: true } });
 let browser;
@@ -32,129 +33,220 @@ async function open(viewport, query, { storage = true } = {}) {
 }
 
 const tour = (page) => page.locator('[data-first-visit-tour]');
-const waitTour = (page) => tour(page).waitFor({ state: 'visible', timeout: 6000 });
-const counter = async (page) => (await tour(page).locator('p').first().textContent()).trim();
-const caption = async (page) => (await tour(page).locator('[aria-live]').textContent()).trim();
-const nextLabel = async (page) => (await tour(page).locator('button').last().textContent()).trim();
+const frame = (page) => tour(page).locator('div[aria-hidden]');
+const card = (page) => tour(page).locator('div.pointer-events-auto');
+const counterText = (page) => page.evaluate(() => document.querySelector('[data-first-visit-tour] p')?.textContent?.trim() ?? '');
+const captionText = (page) => page.evaluate(() => document.querySelector('[data-first-visit-tour] [aria-live]')?.textContent?.trim() ?? '');
 const box = (locator) => locator.evaluate((el) => { const r = el.getBoundingClientRect(); return { top: r.top, left: r.left, width: r.width, height: r.height }; });
+const waitStep = (page, counter) => page.waitForFunction((text) => document.querySelector('[data-first-visit-tour] p')?.textContent?.trim() === text, counter, { timeout: 8000 });
+const next = (page) => card(page).locator('button').last().click();
+const settle = (page) => page.waitForTimeout(120);
 
-/** The lit frame (the first child) sits around the real button, and the card is wholly on the screen. */
+/** The real button for a target, as the walk picks it: a row of an open menu before the «⋯» button, the last one on the screen. */
+const realRect = (page, target) => page.evaluate((name) => {
+  const all = [...document.querySelectorAll(`[data-tour~="${name}"]`)].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+  const own = all.filter((el) => !el.hasAttribute('data-tour-menu'));
+  const el = (own.length ? own : all).at(-1);
+  const r = el.getBoundingClientRect();
+  return { top: r.top, left: r.left, width: r.width, height: r.height };
+}, target);
+
+/** The lit frame sits around the real button (a little wider), and the card is wholly on the screen. */
 async function assertLit(page, target, label) {
-  const lit = await box(tour(page).locator('div[aria-hidden]'));
-  const real = await page.evaluate((name) => {
-    const found = [...document.querySelectorAll(`[data-tour~="${name}"]`)].filter((el) => el.getBoundingClientRect().width > 0);
-    const el = found[found.length - 1];
-    const r = el.getBoundingClientRect();
-    return { top: r.top, left: r.left, width: r.width, height: r.height };
-  }, target);
-  for (const key of ['top', 'left']) assert.ok(Math.abs(lit[key] - (real[key] - 6)) <= 2, `${label}: frame ${key} ${lit[key]} vs button ${real[key]}`);
-  for (const key of ['width', 'height']) assert.ok(Math.abs(lit[key] - (real[key] + 12)) <= 2, `${label}: frame ${key}`);
-  const card = await box(tour(page).locator('div.pointer-events-auto'));
+  await settle(page);
+  const lit = await box(frame(page));
+  const real = await realRect(page, target);
+  for (const key of ['top', 'left']) assert.ok(Math.abs(lit[key] - (real[key] - 6)) <= 2, `${label}: frame ${key} ${lit[key]} vs button ${real[key] - 6}`);
+  for (const key of ['width', 'height']) assert.ok(Math.abs(lit[key] - (real[key] + 12)) <= 2, `${label}: frame ${key} ${lit[key]} vs ${real[key] + 12}`);
+  const c = await box(card(page));
   const view = page.viewportSize();
-  assert.ok(card.left >= 0 && card.top >= 0 && card.left + card.width <= view.width && card.top + card.height <= view.height, `${label}: card leaves the screen ${JSON.stringify(card)}`);
+  assert.ok(c.left >= 0 && c.top >= 0 && c.left + c.width <= view.width && c.top + c.height <= view.height, `${label}: card leaves the screen ${JSON.stringify(c)}`);
 }
 
-async function walk(page, expected, label) {
-  await waitTour(page);
-  for (let i = 0; i < expected.length; i += 1) {
-    assert.equal(await counter(page), `${i + 1} из ${expected.length}`, `${label}: counter at step ${i + 1}`);
-    await assertLit(page, expected[i].target, `${label} step ${i + 1}`);
-    if (expected[i].text) assert.match(await caption(page), expected[i].text, `${label}: caption at step ${i + 1}`);
-    assert.equal(await nextLabel(page), i === expected.length - 1 ? 'Готово' : 'Далее');
-    await page.screenshot({ path: `${OUT}/${label.replace(/\W+/g, '-')}-${i + 1}.png` });
-    await tour(page).locator('button').last().click();
-    await page.waitForTimeout(350);
-  }
-  await tour(page).waitFor({ state: 'detached', timeout: 3000 });
-}
+const state = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
+const snap = (page, name) => page.screenshot({ path: `${OUT}/${name}.png` });
 
 try {
   await server.listen();
   await mkdir(OUT, { recursive: true });
   browser = await chromium.launch({ headless: true, ...(process.env.STAYSEE_BROWSER_PATH ? { executablePath: process.env.STAYSEE_BROWSER_PATH } : {}) });
 
-  // The list: four lit buttons on every plan; once; the other part is still waiting.
+  // ── The list, pressing the real «Контекст» button instead of «Далее»: the walk follows into the cabinet.
   {
-    const { page, errors, context } = await open(DESKTOP, 'part=list&plan=premium');
-    await walk(page, [{ target: 'theme' }, { target: 'size' }, { target: 'cabinet' }, { target: 'new-chat' }], 'list desktop');
-    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('staysee-tour-v1:11111111-1111-4111-8111-111111111111'))), { list: true, chat: false });
+    const { page, errors, context } = await open(DESKTOP, 'plan=premium');
+    await waitStep(page, '1 из 4');
+    await assertLit(page, 'theme', 'theme');
+    await snap(page, 'list-1-theme');
+    await next(page);
+    await waitStep(page, '2 из 4');
+    await assertLit(page, 'size', 'size');
+    // The size of the interface moves the whole page; the frame must stay on the button at every size, up and down.
+    for (const press of ['Увеличить интерфейс', 'Увеличить интерфейс', 'Уменьшить интерфейс', 'Уменьшить интерфейс']) {
+      await page.locator(`[data-tour="size"] button[aria-label="${press}"]`).click();
+      await assertLit(page, 'size', `size after «${press}»`);
+    }
+    await next(page);
+    await waitStep(page, '3 из 4');
+    await assertLit(page, 'cabinet', 'cabinet');
+    await page.locator('[data-tour="cabinet"]').click(); // the real button, not «Далее»
+    await waitStep(page, '4 из 4');
+    await assertLit(page, 'cabinet-sections', 'cabinet sections');
+    assert.match(await captionText(page), /Как начать беседу/);
+    assert.equal(await card(page).locator('button').last().textContent(), 'Готово');
+    await snap(page, 'list-4-cabinet');
+    await next(page);
+    await tour(page).waitFor({ state: 'detached', timeout: 3000 });
+    assert.deepEqual(await state(page), { list: true, chat: false });
+    assert.deepEqual(errors, []);
+    await context.close();
+    ok('list: theme, size (the frame follows at every size), then the real «Контекст» press carries the walk into the cabinet');
+  }
+
+  // ── «Далее» on «Контекст» presses it for the person; the walk is there, and it is not shown a second time.
+  {
+    const { page, context } = await open(PHONE, 'plan=free&empty=1');
+    await waitStep(page, '1 из 4');
+    await next(page);
+    await waitStep(page, '2 из 4');
+    await next(page);
+    await waitStep(page, '3 из 4');
+    await assertLit(page, 'cabinet', 'cabinet on a phone');
+    await next(page);
+    await waitStep(page, '4 из 4');
+    await assertLit(page, 'cabinet-sections', 'cabinet sections on a phone');
+    await next(page);
+    await tour(page).waitFor({ state: 'detached', timeout: 3000 });
     await page.reload();
-    await page.waitForTimeout(2000);
+    await page.waitForTimeout(2200);
     assert.equal(await tour(page).count(), 0, 'the list tour came back after a reload');
-    assert.deepEqual(errors, []);
     await context.close();
-    ok('list part: four lit buttons, the frame sits on the real button, the card is on the screen, shown once, the chat part still waits');
+    ok('«Далее» on «Контекст» leads into the cabinet by itself; once only');
   }
 
-  // The empty list on a phone: «Начать беседу» is lit.
+  // ── The conversation on a computer, premium: every step, the walk goes into the notes and the dynamics and comes back.
   {
-    const { page, errors, context } = await open(PHONE, 'part=list&plan=free&empty=1');
-    await walk(page, [{ target: 'theme' }, { target: 'size' }, { target: 'cabinet' }, { target: 'new-chat' }], 'list phone empty');
+    const { page, errors, context } = await open(DESKTOP, 'start=chat&plan=premium');
+    await waitStep(page, '1 из 7');
+    await assertLit(page, 'dictation', 'dictation');
+    await snap(page, 'chat-desktop-1-dictation');
+    await next(page);
+    await waitStep(page, '2 из 7');
+    await assertLit(page, 'listen', 'listen');
+    await next(page);
+    await waitStep(page, '3 из 7');
+    await assertLit(page, 'voice-choice', 'voice choice');
+    await next(page);
+    await waitStep(page, '4 из 7');
+    await assertLit(page, 'notes', 'notes');
+    // A press of the size button while another step is lit: the frame stays on its button (it once slid onto the neighbour).
+    await page.locator('[data-tour="size"] button[aria-label="Увеличить интерфейс"]:visible').click();
+    await assertLit(page, 'notes', 'notes after the size press');
+    await page.locator('[data-tour="notes"]').click(); // the real button
+    await waitStep(page, '5 из 7');
+    await assertLit(page, 'notes-add', 'notes-add');
+    await snap(page, 'chat-desktop-5-notes-add');
+    await next(page); // «Далее» takes the person back to the conversation
+    await waitStep(page, '6 из 7');
+    await assertLit(page, 'dynamics', 'dynamics');
+    assert.match(await captionText(page), /за неделю и за месяц/);
+    await next(page); // «Далее» presses the real button
+    await waitStep(page, '7 из 7');
+    await assertLit(page, 'dynamics-create', 'dynamics-create');
+    assert.equal(await card(page).locator('button').last().textContent(), 'Готово');
+    await next(page);
+    await tour(page).waitFor({ state: 'detached', timeout: 3000 });
     assert.deepEqual(errors, []);
     await context.close();
-    ok('list part on a phone with an empty list');
+    ok('conversation on a computer, premium: seven steps, into the notes and the dynamics and home again, the frame stays on its button');
   }
 
-  // «Закрыть» ends both parts; Escape does the same; a press passes through the dim layer.
+  // ── The conversation on a phone, premium: the walk opens the «⋯» menu itself and lights the rows; the menu stays open and clear.
   {
-    const { page, context } = await open(DESKTOP, 'part=list&plan=premium');
-    await waitTour(page);
+    const { page, errors, context } = await open(PHONE, 'start=chat&plan=premium');
+    await waitStep(page, '1 из 7');
+    await assertLit(page, 'dictation', 'dictation on a phone');
+    await next(page);
+    await waitStep(page, '2 из 7');
+    await next(page);
+    await waitStep(page, '3 из 7');
+    await page.locator('[data-tour-panel]').waitFor({ state: 'visible', timeout: 4000 }); // opened by the walk
+    await assertLit(page, 'voice-choice', 'voice choice row');
+    const panel = await box(page.locator('[data-tour-panel]'));
+    const c = await box(card(page));
+    assert.ok(c.top >= panel.top + panel.height - 1 || c.top + c.height <= panel.top + 1, `the card covers the menu: card ${JSON.stringify(c)} menu ${JSON.stringify(panel)}`);
+    await snap(page, 'chat-phone-3-voice-row');
+    await next(page);
+    await waitStep(page, '4 из 7');
+    assert.equal(await page.locator('[data-tour-panel]').isVisible(), true, 'pressing «Далее» closed the menu');
+    await assertLit(page, 'notes', 'notes row');
+    await page.locator('[data-tour-panel] [data-tour="notes"]').click(); // the real row
+    await waitStep(page, '5 из 7');
+    await assertLit(page, 'notes-add', 'notes-add on a phone');
+    await next(page);
+    await waitStep(page, '6 из 7');
+    await page.locator('[data-tour-panel]').waitFor({ state: 'visible', timeout: 4000 });
+    await assertLit(page, 'dynamics', 'dynamics row');
+    await next(page);
+    await waitStep(page, '7 из 7');
+    await assertLit(page, 'dynamics-create', 'dynamics-create on a phone');
+    await next(page);
+    await tour(page).waitFor({ state: 'detached', timeout: 3000 });
+    assert.deepEqual(errors, []);
+    await context.close();
+    ok('conversation on a phone, premium: the walk opens the «⋯» menu, lights the rows, keeps the menu open and uncovered');
+  }
+
+  // ── The steps follow the plan.
+  for (const [plan, viewport, count, name] of [
+    ['basic', DESKTOP, 5, 'basic on a computer'],
+    ['free', DESKTOP, 2, 'free on a computer'],
+    ['basic', PHONE, 5, 'basic on a phone'],
+    ['free', PHONE, 2, 'free on a phone'],
+  ]) {
+    const { page, errors, context } = await open(viewport, `start=chat&plan=${plan}`);
+    await waitStep(page, `1 из ${count}`);
+    for (let i = 1; i <= count; i += 1) {
+      await waitStep(page, `${i} из ${count}`);
+      assert.doesNotMatch(await captionText(page), /отправ|слушать|выбер.*голос/i, `${name}: a step of a higher plan or the send button`);
+      await settle(page);
+      await next(page);
+      if (i < count) await waitStep(page, `${i + 1} из ${count}`);
+    }
+    await tour(page).waitFor({ state: 'detached', timeout: 3000 });
+    assert.deepEqual(errors, [], name);
+    await context.close();
+    ok(`${name}: ${count} steps follow the plan`);
+  }
+
+  // ── Closing, Escape, the real buttons under the dim layer, a device that cannot remember.
+  {
+    const { page, context } = await open(DESKTOP, 'plan=premium');
+    await waitStep(page, '1 из 4');
     const other = page.locator('[data-tour="theme"] button[aria-pressed="false"]').first();
     const name = await other.getAttribute('aria-label');
     await other.click({ timeout: 3000 });
     await page.locator(`[data-tour="theme"] button[aria-label="${name}"][aria-pressed="true"]`).waitFor({ timeout: 3000 });
-    await tour(page).getByRole('button', { name: 'Закрыть' }).click();
+    await assertLit(page, 'theme', 'theme after changing the theme');
+    await card(page).getByRole('button', { name: 'Закрыть' }).click();
     await tour(page).waitFor({ state: 'detached', timeout: 3000 });
-    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('staysee-tour-v1:11111111-1111-4111-8111-111111111111'))), { list: true, chat: true });
+    assert.deepEqual(await state(page), { list: true, chat: true });
     await context.close();
-    ok('«Закрыть» ends both parts; the real buttons keep working under the dim layer');
+    ok('«Закрыть» ends both parts; real buttons work under the dim layer and the frame stays put');
   }
   {
-    const { page, context } = await open(DESKTOP, 'part=list&plan=basic');
-    await waitTour(page);
+    const { page, context } = await open(DESKTOP, 'start=chat&plan=basic');
+    await waitStep(page, '1 из 5');
     await page.keyboard.press('Escape');
     await tour(page).waitFor({ state: 'detached', timeout: 3000 });
     await context.close();
     ok('Escape closes the tour');
   }
-
-  // A device that cannot remember: the tour stays quiet.
   {
-    const { page, context } = await open(DESKTOP, 'part=list&plan=premium', { storage: false });
-    await page.waitForTimeout(2500);
+    const { page, context } = await open(DESKTOP, 'plan=premium', { storage: false });
+    await page.waitForTimeout(3000);
     assert.equal(await tour(page).count(), 0, 'the tour showed on a device with closed memory');
     await context.close();
     ok('closed device memory: no tour');
-  }
-
-  // The conversation: the steps follow the plan.
-  const ENTRY = (target) => ({ target });
-  for (const [plan, viewport, expected, name] of [
-    ['premium', DESKTOP, [{ target: 'dynamics', text: /неделю и за месяц/ }, ENTRY('notes'), ENTRY('voice-choice'), ENTRY('listen'), ENTRY('dictation')], 'chat premium desktop'],
-    ['basic', DESKTOP, [{ target: 'dynamics', text: /за неделю\./ }, ENTRY('notes'), ENTRY('dictation')], 'chat basic desktop'],
-    ['free', DESKTOP, [ENTRY('notes')], 'chat free desktop'],
-    ['premium', PHONE, [{ target: 'dynamics', text: /^В меню «⋯»: динамика, записки и выбор голоса\.$/ }, ENTRY('listen'), ENTRY('dictation')], 'chat premium phone'],
-    ['basic', PHONE, [{ target: 'dynamics', text: /^В меню «⋯»: динамика и записки\.$/ }, ENTRY('dictation')], 'chat basic phone'],
-    ['free', PHONE, [{ target: 'notes', text: /^В меню «⋯»: записки\.$/ }], 'chat free phone'],
-  ]) {
-    const { page, errors, context } = await open(viewport, `part=chat&plan=${plan}`);
-    await walk(page, expected, name);
-    assert.deepEqual(errors, [], name);
-    await context.close();
-    ok(`${name}: ${expected.length} step(s) follow the plan`);
-  }
-
-  // The send button is never lit.
-  {
-    const { page, context } = await open(DESKTOP, 'part=chat&plan=premium');
-    await waitTour(page);
-    for (let i = 0; i < 5; i += 1) {
-      assert.doesNotMatch(await caption(page), /отправ/i);
-      await tour(page).locator('button').last().click();
-      await page.waitForTimeout(250);
-    }
-    await context.close();
-    ok('«Отправить» is not explained');
   }
 } finally {
   await browser?.close();

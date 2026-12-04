@@ -87,7 +87,7 @@ export function ProfileScreen() {
         </div>
       )}
 
-      <section className="mb-6 space-y-1.5" aria-label="Разделы и настройки">
+      <section className="mb-6 space-y-1.5" aria-label="Разделы и настройки" data-tour="cabinet-sections">
           <CabinetRow
             icon={Activity}
             title="Динамика бесед"

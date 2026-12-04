@@ -395,7 +395,7 @@ export function ConversationDynamicsScreen() {
             {notice.upgrade && <div className="mt-3"><UpgradeButton /></div>}
           </div>}
           <section>
-            <button type="button" disabled={weeklyDisabled}
+            <button type="button" disabled={weeklyDisabled} data-tour="dynamics-create"
               onClick={() => void handleWeekly()}
               className={`mb-6 w-full rounded-lg border px-4 py-3 text-sm disabled:cursor-default ${theme.btnBg} ${theme.btnBorder} ${weeklyDisabled ? theme.textSecondary : theme.btnText}`}>
               {weeklyBusy ? 'Готовлю динамику…' : weeklyWaiting && cooldown?.nextAvailableAt

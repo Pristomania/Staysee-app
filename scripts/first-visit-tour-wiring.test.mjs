@@ -1,5 +1,5 @@
 // Keeps the first-visit tour tied to the real buttons: every lit button of the tour has its mark in the real component,
-// the tour is mounted on both screens, and the narrow-screen menu is marked as a menu.
+// the tour is mounted once for the whole application, and the narrow-screen menu is marked so that the walk can open it.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -7,20 +7,23 @@ import { fileURLToPath } from 'node:url';
 
 const read = (path) => readFileSync(fileURLToPath(new URL(`../src/${path}`, import.meta.url)), 'utf8');
 
-// Where the mark of each target must stand. A target on the chat screen is also behind the «⋯» button of a narrow screen.
+// Where the mark of each target must stand. A target of the conversation header is also a row of the «⋯» menu of a narrow screen.
 const MARKS = {
   theme: ['components/ThemePicker.tsx'],
   size: ['components/InterfaceSizePicker.tsx'],
   cabinet: ['components/screens/MainScreen.tsx'],
-  'new-chat': ['components/screens/MainScreen.tsx'],
-  notes: ['components/screens/ChatScreen.tsx', 'components/chat/MobileChatActions.tsx'],
-  dynamics: ['components/screens/ChatScreen.tsx', 'components/chat/MobileChatActions.tsx'],
-  'voice-choice': ['components/screens/ChatScreen.tsx', 'components/chat/MobileChatActions.tsx'],
+  'cabinet-sections': ['components/screens/ProfileScreen.tsx'],
   dictation: ['components/screens/ChatScreen.tsx'],
   listen: ['components/chat/ListenButton.tsx'],
+  'voice-choice': ['components/screens/ChatScreen.tsx', 'components/chat/MobileChatActions.tsx'],
+  notes: ['components/screens/ChatScreen.tsx', 'components/chat/MobileChatActions.tsx'],
+  'notes-add': ['components/screens/ConversationNotesScreen.tsx'],
+  dynamics: ['components/screens/ChatScreen.tsx', 'components/chat/MobileChatActions.tsx'],
+  'dynamics-create': ['components/screens/ConversationDynamicsScreen.tsx'],
 };
 
 const hasMark = (source, target) => new RegExp(`data-tour="([^"]* )?${target}( [^"]*)?"`).test(source);
+const hasOwnMark = (source, target) => source.includes(`data-tour="${target}"`);
 
 test('the list of tour targets in the code and in this test are the same', () => {
   const source = read('lib/firstVisitTour.ts');
@@ -36,15 +39,26 @@ for (const [target, files] of Object.entries(MARKS)) {
   });
 }
 
-test('the «⋯» button of a narrow screen is marked as a menu and carries the actions folded into it', () => {
+test('the «⋯» button of a narrow screen carries the actions folded into it and is marked as a menu, with its panel', () => {
   const source = read('components/chat/MobileChatActions.tsx');
-  assert.match(source, /data-tour-menu/);
-  assert.ok(hasMark(source, 'notes') && hasMark(source, 'dynamics') && hasMark(source, 'voice-choice'));
+  assert.ok(source.includes('data-tour="dynamics notes voice-choice"') && /data-tour-menu/.test(source), 'the «⋯» button');
+  assert.match(source, /data-tour-panel/, 'the panel of the menu');
 });
 
-test('the tour is mounted on the list and on the conversation, each with its part', () => {
-  assert.match(read('components/screens/MainScreen.tsx'), /<FirstVisitTour[^>]*part="list"/);
-  assert.match(read('components/screens/ChatScreen.tsx'), /<FirstVisitTour[^>]*part="chat"/);
+test('each row of the narrow-screen menu that the walk lights has its own mark', () => {
+  const source = read('components/chat/MobileChatActions.tsx');
+  for (const target of ['dynamics', 'notes', 'voice-choice']) assert.ok(hasOwnMark(source, target), `the row ${target}`);
+});
+
+test('pressing the card of the walk does not close the menu the walk has opened', () => {
+  assert.match(read('components/chat/MobileChatActions.tsx'), /data-first-visit-tour/);
+});
+
+test('the tour is mounted once, for the whole application, not on a screen', () => {
+  assert.match(read('App.tsx'), /<FirstVisitTour\b/);
+  for (const screen of ['MainScreen', 'ChatScreen', 'ProfileScreen']) {
+    assert.doesNotMatch(read(`components/screens/${screen}.tsx`), /<FirstVisitTour\b/, screen);
+  }
 });
 
 test('the send button is not marked for the tour', () => {
