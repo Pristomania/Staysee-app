@@ -1,0 +1,11 @@
+[Unit]
+Description=Check StaySee payment preparation every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+RandomizedDelaySec=15s
+Unit=staysee-payment-monitor.service
+
+[Install]
+WantedBy=timers.target
