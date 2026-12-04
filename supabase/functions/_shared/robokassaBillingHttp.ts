@@ -25,7 +25,7 @@ export function createBillingHttp(deps:BillingHttpDeps,route:'create'|'subscript
  return async req=>{
   const origin=req.headers.get('origin'),allowed=['https://app.stayseeai.online','https://staysee.ru'];
   const headers:Record<string,string>={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','vary':'Origin'};
-  if(origin&&allowed.includes(origin))Object.assign(headers,{'access-control-allow-origin':origin,'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'authorization, apikey, content-type, x-client-info'});
+  if(origin&&allowed.includes(origin))Object.assign(headers,{'access-control-allow-origin':origin,'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'authorization, apikey, content-type, x-client-info, x-staysee-return-version'});
   const respond=(status:number,body:unknown)=>new Response(status===204?null:JSON.stringify(body),{status,headers});
   if(origin&&!allowed.includes(origin))return respond(403,{error:'origin_not_allowed'});
   if(req.method==='OPTIONS')return respond(204,null);
@@ -49,8 +49,10 @@ export function createBillingHttp(deps:BillingHttpDeps,route:'create'|'subscript
     if(Object.keys(body).sort().join(',')!=='addVoice,fiscalText,idempotencyKey,offerHash,productId,recurringText'
      ||!['basic','premium','pack100','voice60'].includes(String(body.productId))||!uuid(body.idempotencyKey)||typeof body.addVoice!=='boolean'
      ||typeof body.offerHash!=='string'||!/^[a-f0-9]{64}$/.test(body.offerHash)||typeof body.recurringText!=='string'||typeof body.fiscalText!=='string')throw new BadInput(400);
+    const returnVersion=req.headers.get('x-staysee-return-version');
+    if(returnVersion!==null&&returnVersion!=='1')throw new BadInput(400);
     const order=await deps.create(user.id,body,controller.signal);controller.signal.throwIfAborted();
-    const checkout=await buildLiveCheckout(order,deps.config,user.email,deps.now?.());
+    const checkout=await buildLiveCheckout(order,{...deps.config,returnOrigin:returnVersion==='1'?(origin??'https://app.stayseeai.online'):undefined},user.email,deps.now?.());
     return respond(200,{orderId:order.id,checkout});
    })()]);
   }catch(error){

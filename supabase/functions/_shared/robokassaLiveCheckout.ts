@@ -1,4 +1,4 @@
-export type LiveCheckoutConfig = {enabled:boolean;merchantLogin:string;password1:string;testPasswords?:readonly string[]};
+export type LiveCheckoutConfig = {enabled:boolean;merchantLogin:string;password1:string;testPasswords?:readonly string[];returnOrigin?:string};
 export type LiveCheckout = {action:string;method:'POST';fields:Record<string,string>};
 import {buildAccessReceipt} from './robokassaAccessReceipt.ts';
 import {isInvoiceId} from './robokassaTestProtocol.ts';
@@ -26,11 +26,18 @@ export async function buildLiveCheckout(snapshot:Record<string,unknown>,config:L
  });
  buildAccessReceipt(items,snapshot.amount_kopecks); // Validation only: never replace saved JSON bytes for signing.
  const amount=(snapshot.amount_kopecks/100).toFixed(2),receipt=encodeURIComponent(snapshot.receipt_json);
- const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${config.merchantLogin}:${amount}:${invoice}:${receipt}:${config.password1}:Shp_mode=live:Shp_shop=${config.merchantLogin}`));
+ const returnUrl=phase==='initial'&&config.returnOrigin?config.returnOrigin+'/':null;
+ if(returnUrl&&!['https://staysee.ru/','https://app.stayseeai.online/'].includes(returnUrl))throw Error('invalid_return_origin');
+ // Official ReturnURL protocol: URL-encoded destinations enter the signature;
+ // the form carries raw URLs (its normal form encoding applies once).
+ const destinations=returnUrl?`:${encodeURIComponent(returnUrl)}:GET:${encodeURIComponent(returnUrl)}:GET`:'';
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${config.merchantLogin}:${amount}:${invoice}:${receipt}${destinations}:${config.password1}:Shp_mode=live:Shp_shop=${config.merchantLogin}`));
  const fields:Record<string,string>={MerchantLogin:config.merchantLogin,InvoiceID:invoice,OutSum:amount,Description:snapshot.product_name,
   Receipt:receipt,Email:email,Culture:'ru',Encoding:'utf-8',Shp_mode:'live',Shp_shop:config.merchantLogin,
   SignatureValue:Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')};
  if(phase==='renewal') fields.PreviousInvoiceID=parentInvoice!;
- else {fields.ExpirationDate=new Date(String(snapshot.expires_at)).toISOString();if(isPlan)fields.Recurring='true';}
+ else {fields.ExpirationDate=new Date(String(snapshot.expires_at)).toISOString();if(isPlan)fields.Recurring='true';
+  if(returnUrl)Object.assign(fields,{SuccessUrl2:returnUrl,SuccessUrl2Method:'GET',FailUrl2:returnUrl,FailUrl2Method:'GET'});
+ }
  return {action:phase==='renewal'?'https://auth.robokassa.ru/Merchant/Recurring':'https://auth.robokassa.ru/Merchant/Index.aspx',method:'POST',fields};
 }

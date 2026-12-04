@@ -5,7 +5,20 @@ const path=new URL('../src/lib/billingClient.ts',import.meta.url);
 const lib=existsSync(path)?await import(path.href):null;
 const user='11111111-1111-4111-8111-111111111111',order='22222222-2222-4222-8222-222222222222';
 const cart={productId:'basic',addVoice:false,offerHash:'a'.repeat(64),recurringText:'Explicit monthly consent',fiscalText:'Explicit receipt terms'};
+test('new checkout client explicitly negotiates the signed same-origin return protocol',async()=>{
+ let version:string|null=null;
+ const api=lib.createBillingApi({baseUrl:'https://app.example.invalid/supabase',anonKey:'public',enabled:true,userId:user,session:async()=>({userId:user,token:'fictional-user-token'}),fetch:async(_url:RequestInfo|URL,init?:RequestInit)=>{version=new Headers(init?.headers).get('x-staysee-return-version');return Response.json({orderId:order,checkout:checkout()});}});
+ await api.create(cart,order,new AbortController().signal);assert.equal(version,'1');
+});
 function checkout(){return {action:'https://auth.robokassa.ru/Merchant/Index.aspx',method:'POST',fields:{MerchantLogin:'StaySee_AI',InvoiceID:'2000000000001',OutSum:'2490.00',Description:'StaySee basic',Receipt:encodeURIComponent(JSON.stringify({sno:'usn_income',items:[{name:'StaySee basic',quantity:1,sum:2490,payment_method:'full_payment',payment_object:'service',tax:'none'}]})),Email:'fictional@example.invalid',Culture:'ru',Encoding:'utf-8',Shp_mode:'live',Shp_shop:'StaySee_AI',SignatureValue:'b'.repeat(64),ExpirationDate:'2099-12-01T00:00:00Z',Recurring:'true'}};}
+
+test('checkout preserves signed fixed return URLs and rejects partial, external or non-GET destinations',()=>{
+ assert.ok(lib);const base=checkout();
+ const fields={...base.fields,SuccessUrl2:'https://staysee.ru/',SuccessUrl2Method:'GET',FailUrl2:'https://staysee.ru/',FailUrl2Method:'GET'};
+ assert.deepEqual(lib.validateBillingCheckout({...base,fields},cart).fields,fields);
+ for(const patch of [{SuccessUrl2:'https://outside.example.invalid/'},{SuccessUrl2:'https://staysee.ru/?token=secret'},{FailUrl2:'https://app.stayseeai.online/'},{SuccessUrl2Method:'POST'}])assert.throws(()=>lib.validateBillingCheckout({...base,fields:{...fields,...patch}},cart));
+ const partial=Object.fromEntries(Object.entries(fields).filter(([key])=>key!=='FailUrl2'));assert.throws(()=>lib.validateBillingCheckout({...base,fields:partial},cart));
+});
 test('closed creation makes no transport call but reading and cancellation remain available',async()=>{
  assert.ok(lib,'missing billing client');let calls=0;
  const api=lib.createBillingApi({baseUrl:'https://app.example.invalid/supabase',anonKey:'public',enabled:false,userId:user,session:async()=>({userId:user,token:'fictional-user-token'}),fetch:async(_url:RequestInfo|URL,init?:RequestInit)=>{calls++;return Response.json(init?.method==='GET'?null:{id:order,autoRenew:false});}});

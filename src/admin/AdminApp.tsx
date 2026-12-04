@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase';
 import { AdminContext, type AdminContextValue } from './adminContext';
 import { AdminLogin } from './AdminLogin';
 import { CostsSection } from './sections/CostsSection';
+import { BillingSection } from './sections/BillingSection';
 import { ErrorsSection } from './sections/ErrorsSection';
 import { FeedbackSection } from './sections/FeedbackSection';
 import { OverviewSection } from './sections/OverviewSection';
@@ -14,12 +15,13 @@ import { PeopleSection } from './sections/PeopleSection';
 import { Notice } from './ui';
 
 type Phase = 'checking' | 'login' | 'ready' | 'error';
-type Tab = 'overview' | 'people' | 'costs' | 'feedback' | 'errors';
+type Tab = 'overview' | 'people' | 'costs' | 'feedback' | 'errors' | 'billing';
 
 const TABS: Array<{ key: Tab; title: string }> = [
   { key: 'overview', title: 'Обзор' },
   { key: 'people', title: 'Люди' },
   { key: 'costs', title: 'Расходы' },
+  { key: 'billing', title: 'Платежи' },
   { key: 'feedback', title: 'Оценки' },
   { key: 'errors', title: 'Ошибки' },
 ];
@@ -109,6 +111,7 @@ export function AdminApp() {
         {tab === 'overview' && <OverviewSection />}
         {tab === 'people' && <PeopleSection />}
         {tab === 'costs' && <CostsSection />}
+        {tab === 'billing' && <BillingSection />}
         {tab === 'feedback' && <FeedbackSection />}
         {tab === 'errors' && <ErrorsSection />}
       </Shell>

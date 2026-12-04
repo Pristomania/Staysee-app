@@ -1,9 +1,10 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useTheme} from '../../context/ThemeContext';
+import {PublicDocumentLink} from '../legal/PublicLegalLinks';
 
 /** All cancellation paths share one deliberate confirmation; only the caller changes billing. */
-export function SubscriptionCancelAction({onDisable,paidUntil,planLabel,otherAutoRenew=false}:{onDisable:()=>Promise<boolean>;paidUntil?:string|null;planLabel?:string;otherAutoRenew?:boolean}){
+export function SubscriptionCancelAction({onDisable,paidUntil,planLabel,otherAutoRenew=false,allowCancellation=true}:{onDisable:()=>Promise<boolean>;paidUntil?:string|null;planLabel?:string;otherAutoRenew?:boolean;allowCancellation?:boolean}){
  const {theme}=useTheme();
  const [confirming,setConfirming]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const pending=useRef(false),dialog=useRef<HTMLDialogElement>(null),keep=useRef<HTMLButtonElement>(null),trigger=useRef<HTMLButtonElement>(null);
@@ -15,13 +16,19 @@ export function SubscriptionCancelAction({onDisable,paidUntil,planLabel,otherAut
   return()=>{node.close();opener?.focus();};
  },[confirming]);
  const disable=async()=>{
-  if(pending.current)return;
+  if(!allowCancellation||pending.current)return;
   pending.current=true;setBusy(true);setError(false);
   try{if(await onDisable()!==true)throw Error('not_confirmed');setConfirming(false);}catch{setError(true);}finally{pending.current=false;setBusy(false);}
  };
  const until=paidUntil?new Date(paidUntil).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})+' МСК':null;
  return <>
-  <details className="text-sm"><summary className={`min-h-11 cursor-pointer py-3 ${theme.textSecondary}`}>Настройки подписки</summary><button ref={trigger} type="button" onClick={()=>{setError(false);setConfirming(true);}} className={`min-h-11 py-3 underline underline-offset-4 ${theme.textSecondary}`}>Отключить автопродление</button></details>
+  <details className="text-sm">
+   <summary className={`min-h-11 cursor-pointer py-3 ${theme.textSecondary}`}>Настройки подписки</summary>
+   <div className="flex flex-col items-start">
+    <PublicDocumentLink document="terms" pinned className={`inline-block min-h-11 py-3 text-sm underline underline-offset-4 ${theme.textSecondary}`}>Условия подписки и возврата</PublicDocumentLink>
+    {allowCancellation&&<button ref={trigger} type="button" onClick={()=>{setError(false);setConfirming(true);}} className={`min-h-11 py-3 underline underline-offset-4 ${theme.textSecondary}`}>Отключить автопродление</button>}
+   </div>
+  </details>
   {confirming&&createPortal(<dialog ref={dialog} aria-labelledby={heading} aria-describedby={body} onCancel={event=>{if(pending.current)event.preventDefault();else setConfirming(false);}} className={`m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border p-6 shadow-2xl backdrop:bg-black/60 ${theme.surface} ${theme.border} ${theme.textPrimary}`}>
    <h2 id={heading} className="text-xl font-normal">Отключить автопродление?</h2>
    <div id={body} className={`mt-4 space-y-3 text-sm leading-relaxed ${theme.textSecondary}`}>
