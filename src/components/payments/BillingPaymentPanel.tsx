@@ -7,8 +7,10 @@ import type {BillingCart,BillingCheckout,BillingProduct,SubscriptionState} from 
 import {billingProductAvailable} from '../../lib/billingClient';
 import {paymentStatusCopy} from '../../lib/livePaymentStatus';
 import {canCheckPayment} from '../../lib/paymentPresentation';
+import {PLANS} from '../../lib/plans';
 import {OFFER_META} from '../../content/legal/offer';
 import {BillingPackCard} from './BillingPackCard';
+import {SubscriptionCancelAction} from './SubscriptionCancelAction';
 import {FISCAL_ACCESS_NOTICE,SubscriptionCheckoutCard,SubscriptionManageCard} from './SubscriptionApprovalCards';
 
 export type BillingPanelApi=BillingOrderApi&{
@@ -23,7 +25,7 @@ function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheck
  const [controller,setController]=useState<BillingAttemptController|null>(null);
  const [state,setState]=useState<BillingAttemptState>({phase:'loading'});
  const [subscription,setSubscription]=useState<SubscriptionState|null>(null),[subState,setSubState]=useState<'loading'|'ready'|'error'>('loading');
- const [revision,setRevision]=useState(0),[cancelBusy,setCancelBusy]=useState(false),[cancelError,setCancelError]=useState(false),[pollExhausted,setPollExhausted]=useState(false);
+ const [revision,setRevision]=useState(0),[cancelError,setCancelError]=useState(false),[pollExhausted,setPollExhausted]=useState(false);
  const [transitionError,setTransitionError]=useState(false),[transitionBusy,setTransitionBusy]=useState(false);
  const life=useRef(new AbortController()),cancelPending=useRef(false),refreshed=useRef<string|null>(null),pollBudget=useRef({used:0}),pollOrder=useRef<string|null>(null),transitionPending=useRef(false);
  const region=useRef<HTMLDivElement>(null);
@@ -44,9 +46,9 @@ function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheck
   return()=>{poller.dispose();document.removeEventListener('visibilitychange',visible);};
  },[controller,state.attempt?.orderId,state.result?.order.status]);
  const cancel=async(id:string)=>{
-  if(cancelPending.current)return false;cancelPending.current=true;setCancelBusy(true);setCancelError(false);
+  if(cancelPending.current)return false;cancelPending.current=true;setCancelError(false);
   try{const ok=await api.cancel(id,life.current.signal);if(life.current.signal.aborted)return false;if(ok!==true)throw Error();setSubscription(s=>s?{...s,autoRenew:false,nextChargeAt:null,pendingSubscriptions:s.pendingSubscriptions.map(p=>({...p,autoRenew:false}))}:s);setRevision(v=>v+1);return true;}
-  catch{if(!life.current.signal.aborted)setCancelError(true);return false;}finally{cancelPending.current=false;if(!life.current.signal.aborted)setCancelBusy(false);}
+  catch{if(!life.current.signal.aborted)setCancelError(true);return false;}finally{cancelPending.current=false;}
  };
  const handOff=async(cart:BillingCart,checkout:BillingCheckout)=>{
   if(transitionPending.current||life.current.signal.aborted)return 'cancelled';
@@ -91,7 +93,7 @@ function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheck
    {subState==='ready'&&subscription?.accessUntil&&subscription.status!=='failed'&&<SubscriptionManageCard subscription={{...subscription,accessUntil:subscription.accessUntil}} otherAutoRenew={subscription.pendingSubscriptions.some(p=>p.autoRenew)} onDisable={()=>cancel(subscription.id)}/>}
    {subState==='ready'&&subscription?.status==='failed'&&<p role="status" className="text-sm">Не удалось завершить оплату или продление этой подписки. Её автопродление отключено. Текущий доступ проверяйте в кабинете; если деньги списаны, обратитесь в поддержку с номером заказа.</p>}
    {subState==='ready'&&subscription&&subscription.status!=='failed'&&!subscription.accessUntil&&!subscription.autoRenew&&<p role="status" className="text-sm">Автопродление этой подписки отключено. Оплаченный доступ ещё не подтверждён.</p>}
-   {subState==='ready'&&subscription?.pendingSubscriptions.some(p=>p.autoRenew)&&<section className={`space-y-3 rounded-xl border p-5 ${theme.border}`}><h2>Ожидает подтверждения оплаты</h2><p className="text-sm">Этот заказ ещё не подтверждает оплаченный доступ. Можно заранее отключить автопродление текущей и ожидающих подписок; это не отменяет сам платёж.</p><button className={button} disabled={cancelBusy} onClick={()=>void cancel(subscription.id)}>{cancelBusy?'Отключаем…':'Отключить автопродление подписок'}</button></section>}
+   {subState==='ready'&&subscription?.pendingSubscriptions.some(p=>p.autoRenew)&&<section className={`space-y-3 rounded-xl border p-5 ${theme.border}`}><h2>Ожидает подтверждения оплаты</h2><p className="text-sm">Этот заказ ещё не подтверждает оплаченный доступ. Можно заранее отключить автопродление текущей и ожидающих подписок; это не отменяет сам платёж.</p><SubscriptionCancelAction paidUntil={subscription.accessUntil} planLabel={PLANS[subscription.planId].label} otherAutoRenew onDisable={()=>cancel(subscription.id)}/></section>}
    {cancelError&&<p role="alert" className="text-sm">Отключение не подтверждено сервером. Обновите состояние или попробуйте ещё раз.</p>}
   </>}
  </div>;
