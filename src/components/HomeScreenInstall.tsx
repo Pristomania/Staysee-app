@@ -1,19 +1,18 @@
 import { useState } from 'react';
 import { Smartphone } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
-import { currentInstallWay, currentIphoneGuide, HOME_SCREEN_HINT } from '../lib/homeScreenInstall';
+import { currentInstallGuide } from '../lib/homeScreenInstall';
 
 /**
  * «Добавить на главный экран»: a quiet line that only says where the phone's own button is (see src/lib/homeScreenInstall.ts). It does not
- * install anything. On an iPhone it opens numbered steps for the browser the person is in; on another phone, one line. `card` is a row of the cabinet; `link` is a small line under the entrance.
+ * install anything. It opens numbered steps for this phone and the browser the person is in. `card` is a row of the cabinet; `link` is a small line under the entrance.
  */
 export function HomeScreenInstall({ cardClass, variant }: { cardClass?: string; variant: 'card' | 'link' }) {
   const { theme } = useTheme();
   const [hintOpen, setHintOpen] = useState(false);
-  const way = currentInstallWay();
-  if (way === 'none') return null;
+  const guide = currentInstallGuide();
+  if (!guide) return null;
 
-  const guide = way === 'share' ? currentIphoneGuide() : null;
   const toggle = () => setHintOpen((open) => !open);
 
   return (
@@ -49,9 +48,6 @@ export function HomeScreenInstall({ cardClass, variant }: { cardClass?: string; 
             ))}
           </ol>
         </div>
-      )}
-      {hintOpen && !guide && (
-        <p className={`${theme.textSecondary} mt-2 px-1 text-xs font-light leading-relaxed ${variant === 'link' ? 'text-center' : ''}`} role="status">{HOME_SCREEN_HINT.menu}</p>
       )}
     </div>
   );

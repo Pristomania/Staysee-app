@@ -4,16 +4,13 @@
  * ask for. Now there is no manifest and no system window: the button only says where the phone's own button is, and the phone makes a shortcut
  * that opens this page. The APK (a real app, to download) is a different thing with a different button.
  *
- * Two kinds of words, by what the phone is: iPhone and iPad (numbered steps in the words of Apple's own guide, by the browser the person is in:
- * Safari, another browser, or a window inside another app), another phone (the menu of the browser).
+ * Numbered steps, by what the phone is and by the browser the person is in (owner's remarks of 04.12.2026: the words did not match what is on the
+ * screen): iPhone and iPad in the words of Apple's own guide (Safari, another browser, a window inside another app); Android in the words of the
+ * help of Chrome (Chrome, another browser, a window inside another app). For other Android browsers no official steps were found, so none are made up.
  * Nothing is shown where it is not needed: the page is already open from the home screen, it is inside the Android app, or it is a computer.
  */
 
 export type InstallWay = 'share' | 'menu' | 'none';
-
-export const HOME_SCREEN_HINT = {
-  menu: 'Откройте меню браузера (три точки) и выберите «Добавить на главный экран». Появится значок, который открывает эту страницу. Это не скачивание приложения.',
-} as const;
 
 /** Where the iPhone's person is: Safari itself, another browser (Chrome, Yandex Browser, Firefox...), or a window inside another app (Telegram, Instagram...). */
 export type IphoneBrowser = 'safari' | 'other' | 'inapp';
@@ -45,7 +42,7 @@ const SAFARI_STEPS = [
 export function iphoneGuide(browser: IphoneBrowser): InstallGuide {
   if (browser === 'other') {
     return {
-      intro: 'В этом браузере нужной кнопки может не быть, поэтому надёжнее добавить значок через Safari. Значок открывает эту страницу, приложение не скачивается. Это не скачивание приложения.',
+      intro: 'В этом браузере нужной кнопки может не быть, поэтому надёжнее добавить значок через Safari. Значок открывает эту страницу. Это не скачивание приложения.',
       steps: [
         'Нажмите на строку адреса и скопируйте адрес страницы.',
         'Откройте Safari (значок компаса). Вставьте скопированный адрес в строку и перейдите на страницу.',
@@ -65,6 +62,54 @@ export function iphoneGuide(browser: IphoneBrowser): InstallGuide {
   return {
     intro: 'Появится значок, который открывает эту страницу. Это не скачивание приложения.',
     steps: SAFARI_STEPS,
+  };
+}
+
+/** Where the Android person is: Chrome, another browser (Samsung, Yandex, Firefox, Edge, Opera...), or a window inside another app (a web view). */
+export type AndroidBrowser = 'chrome' | 'other' | 'inapp';
+
+// Samsung Internet, Edge, Opera and others carry the word «Chrome» in their user agent too: their own marks come first.
+const OTHER_ANDROID_BROWSER = /SamsungBrowser|YaBrowser|Firefox|EdgA|OPR\/|Opera|OPT\/|UCBrowser|Vivaldi|DuckDuckGo|MiuiBrowser|HuaweiBrowser|Brave/i;
+
+export function androidBrowser(userAgent: string): AndroidBrowser {
+  if (/; wv\)/.test(userAgent) || INSIDE_APP.test(userAgent)) return 'inapp';
+  if (OTHER_ANDROID_BROWSER.test(userAgent)) return 'other';
+  return /Chrome\//.test(userAgent) ? 'chrome' : 'other';
+}
+
+/** The steps in Chrome follow its help («Как создать ярлыки для сайтов в Chrome»); «Не нажимайте «Установить»» is the owner's correction of 04.12.2026 (an app is not wanted). */
+const CHROME_STEPS = [
+  'Нажмите три точки справа от адресной строки (значок меню).',
+  'Выберите «Установить и создать ярлык» (в более старых версиях Chrome этот пункт называется «Добавить на главный экран»).',
+  'Нажмите «Создать ярлык». Не нажимайте «Установить»: он ставит сайт как отдельное приложение, а нужен только значок.',
+  'Название по умолчанию длинное: сотрите его и напишите «StaySee». Нажмите «Добавить».',
+  'Телефон может спросить, куда положить значок: выберите «Добавить автоматически» (или перетащите значок на нужное место).',
+  'Значок «StaySee» появится на главном экране. Маленький значок Chrome в углу так и должен быть: страница открывается в Chrome.',
+];
+
+export function androidGuide(browser: AndroidBrowser): InstallGuide {
+  if (browser === 'other') {
+    return {
+      intro: 'Название нужного пункта зависит от браузера, а подробного описания для него у меня нет. Надёжнее добавить значок через Chrome. Значок открывает эту страницу. Это не скачивание приложения.',
+      steps: [
+        'Откройте меню браузера (три точки или три полоски) и поищите пункт «Добавить на главный экран», «Добавить ярлык» или «Добавить страницу в» с выбором «Главный экран». Если он есть, выберите его и подтвердите «Добавить»: на этом всё.',
+        'Если такого пункта нет, нажмите на строку адреса и скопируйте адрес страницы, откройте Chrome, вставьте адрес и перейдите на страницу. Дальше шаги ниже.',
+        ...CHROME_STEPS,
+      ],
+    };
+  }
+  if (browser === 'inapp') {
+    return {
+      intro: 'Вы открыли страницу внутри другого приложения (например, Telegram или Instagram). Там значок на главный экран добавить нельзя, сначала откройте страницу в браузере.',
+      steps: [
+        'Откройте меню окна (чаще всего три точки) и выберите «Открыть в браузере» (или «Открыть в Chrome»).',
+        ...CHROME_STEPS,
+      ],
+    };
+  }
+  return {
+    intro: 'Появится значок, который открывает эту страницу. Это не скачивание приложения.',
+    steps: CHROME_STEPS,
   };
 }
 
@@ -101,6 +146,13 @@ export function currentInstallWay(): InstallWay {
   return installWay({ userAgent: navigator.userAgent ?? '', standalone, native: isNativeApp() });
 }
 
-export function currentIphoneGuide(): InstallGuide {
-  return iphoneGuide(iphoneBrowser(typeof navigator === 'undefined' ? '' : (navigator.userAgent ?? '')));
+/** The steps for this phone and this browser, or null where nothing is shown. */
+export function guideFor(way: InstallWay, userAgent: string): InstallGuide | null {
+  if (way === 'share') return iphoneGuide(iphoneBrowser(userAgent));
+  if (way === 'menu') return androidGuide(androidBrowser(userAgent));
+  return null;
+}
+
+export function currentInstallGuide(): InstallGuide | null {
+  return guideFor(currentInstallWay(), typeof navigator === 'undefined' ? '' : (navigator.userAgent ?? ''));
 }

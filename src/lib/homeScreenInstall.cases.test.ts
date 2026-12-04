@@ -1,5 +1,5 @@
 /** «Добавить на главный экран»: a shortcut of the page, never an app (owner's correction of 04.12.2026). Run: npx tsx src/lib/homeScreenInstall.cases.test.ts */
-import { HOME_SCREEN_HINT, installWay, iphoneBrowser, iphoneGuide } from './homeScreenInstall.ts';
+import { androidBrowser, androidGuide, installWay, iphoneBrowser, iphoneGuide } from './homeScreenInstall.ts';
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -19,9 +19,44 @@ assert(installWay({ ...base, userAgent: ANDROID, native: true }) === 'none', 'in
 assert(installWay({ ...base, userAgent: DESKTOP }) === 'none', 'a computer: nothing');
 assert(installWay({ ...base, userAgent: '' }) === 'none', 'unknown');
 
-// The Android words name the real buttons and say plainly that nothing is downloaded.
-assert(HOME_SCREEN_HINT.menu.includes('Это не скачивание приложения'), 'Android: says it is not a download');
-assert(HOME_SCREEN_HINT.menu.includes('меню') && HOME_SCREEN_HINT.menu.includes('Добавить на главный экран'), 'menu hint');
+// ── Android: which browser the person is in ────────────────────────────────
+const SAMSUNG = 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36';
+const YANDEX_ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 YaBrowser/24.10.0.0 Mobile Safari/537.36';
+const FIREFOX_ANDROID = 'Mozilla/5.0 (Android 14; Mobile; rv:131.0) Gecko/131.0 Firefox/131.0';
+const EDGE_ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36 EdgA/130.0.0.0';
+const OPERA_ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36 OPR/80.0.0.0';
+const WEBVIEW_ANDROID = 'Mozilla/5.0 (Linux; Android 10; SM-A505F; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36';
+const INSTAGRAM_ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 7; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36 Instagram 330.0.0.12.114 Android (34/14; 420dpi; 1080x2400; Google/google; Pixel 7; panther; panther; ru_RU)';
+assert(androidBrowser(ANDROID) === 'chrome', 'Chrome');
+assert(androidBrowser(SAMSUNG) === 'other', 'Samsung Internet carries the word Chrome too, but it is another browser');
+assert(androidBrowser(YANDEX_ANDROID) === 'other', 'Yandex Browser');
+assert(androidBrowser(FIREFOX_ANDROID) === 'other', 'Firefox');
+assert(androidBrowser(EDGE_ANDROID) === 'other', 'Edge');
+assert(androidBrowser(OPERA_ANDROID) === 'other', 'Opera');
+assert(androidBrowser(WEBVIEW_ANDROID) === 'inapp', 'a window inside an app (the engine of Android, mark «wv»)');
+assert(androidBrowser(INSTAGRAM_ANDROID) === 'inapp', 'Instagram');
+
+// ── Android: the guide, in the words of the help of Chrome ──────────────────
+const chrome = androidGuide('chrome');
+const chromeText = chrome.steps.join(' ');
+assert(chrome.intro.includes('Это не скачивание приложения'), 'says it is not a download');
+for (const word of ['три точки', 'Установить и создать ярлык', 'Создать ярлык', 'Добавить', 'StaySee']) {
+  assert(chromeText.includes(word), `Chrome steps name «${word}»`);
+}
+assert(chromeText.includes('Добавить на главный экран'), 'the older name of the same item is named, for an older Chrome');
+assert(chromeText.includes('Не нажимайте «Установить»'), 'the app install is not what is wanted (owner\'s correction of 04.12.2026)');
+assert(chromeText.includes('Добавить автоматически'), 'the phone may ask where to put the icon');
+assert(chrome.steps.length >= 5 && chrome.steps.every((step) => step.length > 10), 'whole steps');
+
+const otherAndroid = androidGuide('other');
+assert(otherAndroid.steps[0].includes('Добавить на главный экран') && otherAndroid.steps[0].includes('Добавить ярлык'), 'another browser: look for the item by its usual names');
+assert(otherAndroid.steps[1].includes('Chrome') && otherAndroid.steps[1].includes('скопируйте'), 'and if there is none, copy the address and open it in Chrome');
+assert(otherAndroid.steps.slice(-chrome.steps.length).join('|') === chrome.steps.join('|'), 'then the steps of Chrome, to the end');
+
+const inappAndroid = androidGuide('inapp');
+assert(inappAndroid.intro.includes('внутри другого приложения'), 'says where the person is');
+assert(inappAndroid.steps[0].includes('Открыть в браузере'), 'inside another app: first open it in the browser');
+assert(inappAndroid.steps.slice(-chrome.steps.length).join('|') === chrome.steps.join('|'), 'then the steps of Chrome');
 
 // ── iPhone: which browser the person is in ──────────────────────────────────
 const CHROME_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0.6723.90 Mobile/15E148 Safari/604.1';
