@@ -23,6 +23,7 @@ import type { VoiceOption } from "../_shared/voice/voiceCatalog.ts";
 import { isHostFailure } from "../_shared/yandexRoute.ts";
 import { handleVoice, type VoiceAllowance, type VoiceDeps, voiceSwitchedOn } from "../_shared/voice/service.ts";
 import { describeVoiceFailure } from "../_shared/voice/failureNote.ts";
+import { openWithOneMoreTry } from "../_shared/voice/socketRetry.ts";
 import { openTlsStream } from "../_shared/voice/tlsStream.ts";
 import { openWebSocket } from "../_shared/voice/webSocket.ts";
 
@@ -73,11 +74,15 @@ async function noteCloudruTrouble(error: unknown): Promise<void> {
 /** One part spoken by Cloud.ru, in the voice of the person. */
 async function speakOnCloudru(part: string, voice: VoiceOption, onAudio: (audio: Uint8Array) => void, signal: AbortSignal): Promise<void> {
   const key = apiKey();
-  const socket = await openWebSocket(await openTlsStream(CLOUDRU_VOICE_HOST), {
-    host: CLOUDRU_VOICE_HOST,
-    path: CLOUDRU_REALTIME_PATH,
-    headers: { Authorization: `Bearer ${key}` },
-  });
+  // Cloud.ru now and then resets a fresh connection before any answer; one more try, a whole new connection, before the reserve is asked.
+  const socket = await openWithOneMoreTry(
+    async () => openWebSocket(await openTlsStream(CLOUDRU_VOICE_HOST), {
+      host: CLOUDRU_VOICE_HOST,
+      path: CLOUDRU_REALTIME_PATH,
+      headers: { Authorization: `Bearer ${key}` },
+    }),
+    { signal },
+  );
   const stop = () => socket.close();
   signal.addEventListener("abort", stop, { once: true });
   try {
