@@ -73,6 +73,8 @@ const kept = [
   "robokassa_test_orders", "billing_live_orders",
   // Billing136: financial consent/delivery journals, not conversation content. Auth purge nulls their owner FK.
   "billing_subscriptions", "billing_notification_outbox",
+  // Completed financial refunds retain no conversation content; deleting Auth nulls their owner.
+  "billing_manual_refunds",
   // Voluntary email permission/audit is not chat content; auth purge cascades both.
   "email_marketing_preferences", "email_marketing_events",
 ];

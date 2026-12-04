@@ -64,11 +64,12 @@ function Manage({subscription:s,onDisable,otherAutoRenew=false}:{subscription:Ma
  const renewalCopy=subscriptionRenewalCopy(off,otherAutoRenew);
  return <section aria-labelledby={heading} className={`space-y-5 rounded-2xl border p-5 sm:p-7 ${theme.surface} ${theme.border} ${theme.textPrimary}`}>
   <header><p className={`text-sm ${theme.textSecondary}`}>Управление подпиской</p><h1 id={heading} className="mt-2 text-2xl">{PLANS[s.planId].label}</h1></header>
-  <p role="status" className="text-lg">{renewalCopy.status}</p>
   <p>Доступ оплачен до <strong className="font-medium">{date(s.accessUntil)}</strong>.</p>
   {!off&&<p data-next-charge className={`text-sm leading-relaxed ${theme.textSecondary}`}>Следующее списание: {date(s.nextChargeAt!)} · {rub(s.nextAmountRub)}. Затем — каждые 30 дней, пока подписка включена.</p>}
   {off&&<p className={`text-sm leading-relaxed ${theme.textSecondary}`}>{renewalCopy.body}</p>}
-  {!off&&<SubscriptionCancelAction paidUntil={s.accessUntil} planLabel={PLANS[s.planId].label} otherAutoRenew={otherAutoRenew} onDisable={async()=>{if(off)return false;const ok=await onDisable();if(ok===true)setCancelled(true);return ok;}}/>}
-  <PublicDocumentLink document="terms" pinned className={`inline-block min-h-11 py-3 text-sm underline underline-offset-4 ${theme.textSecondary}`}>Условия подписки и возврата</PublicDocumentLink>
+  <div className="space-y-1">
+   <p role="status" className={`text-sm ${theme.textSecondary}`}>{renewalCopy.status}</p>
+   <SubscriptionCancelAction allowCancellation={!off} paidUntil={s.accessUntil} planLabel={PLANS[s.planId].label} otherAutoRenew={otherAutoRenew} onDisable={async()=>{if(off)return false;const ok=await onDisable();if(ok===true)setCancelled(true);return ok;}}/>
+  </div>
  </section>;
 }

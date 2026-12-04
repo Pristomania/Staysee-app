@@ -19,6 +19,23 @@ test('recurring child uses parent InvoiceID, never renews bundled voice, no Recu
  assert.equal(f.action,'https://auth.robokassa.ru/Merchant/Recurring');assert.equal(f.fields.PreviousInvoiceID,'1999999999999');assert.equal(f.fields.Recurring,undefined);assert.equal(f.fields.ExpirationDate,undefined);
  await assert.rejects(buildLiveCheckout({...order,phase:'renewal',add_voice:true},config,'person@example.invalid',now,'1999999999999'));
 });
+
+test('initial checkout signs a fixed return to its approved initiating origin, with no credential in URLs',async()=>{
+ for(const origin of ['https://staysee.ru','https://app.stayseeai.online']){
+  const form=await buildLiveCheckout(order,{...config,returnOrigin:origin},'person@example.invalid',now);
+  assert.equal(form.fields.SuccessUrl2,origin+'/');assert.equal(form.fields.FailUrl2,origin+'/');
+  assert.equal(form.fields.SuccessUrl2Method,'GET');assert.equal(form.fields.FailUrl2Method,'GET');
+  const encoded=encodeURIComponent(origin+'/');
+  const vector='StaySee_AI:2490.00:2000000000000:'+encodeURIComponent(receipt)+':'+encoded+':GET:'+encoded+':GET:fixture-password-one:Shp_mode=live:Shp_shop=StaySee_AI';
+  assert.equal(form.fields.SignatureValue,createHash('sha256').update(vector).digest('hex'));
+ }
+ await assert.rejects(buildLiveCheckout(order,{...config,returnOrigin:'https://unrelated.example.invalid'},'person@example.invalid',now),/invalid_return_origin/);
+});
+
+test('renewal dispatch never acquires browser return fields even when a caller has an origin',async()=>{
+ const form=await buildLiveCheckout({...order,phase:'renewal'},{...config,returnOrigin:'https://staysee.ru'},'person@example.invalid',now,'1999999999999');
+ assert.equal(form.fields.SuccessUrl2,undefined);assert.equal(form.fields.FailUrl2,undefined);
+});
 test('pack is one-time and tampering, expired snapshots and test credentials cannot produce a form',async()=>{
  const packReceipt=receipt.replace('2490','990').replace('Стэйси тебя помнит, 30 дней','100 сообщений');
  const f=await buildLiveCheckout({...order,product_id:'pack100',amount_kopecks:99000,base_amount_kopecks:99000,product_name:'StaySee AI: 100 сообщений',receipt_json:packReceipt},config,'person@example.invalid',now);

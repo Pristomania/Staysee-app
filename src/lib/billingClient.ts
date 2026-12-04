@@ -29,7 +29,10 @@ export function billingAmount(cart:BillingCart):number{
 export function validateBillingCheckout(raw:unknown,cart:BillingCart):BillingCheckout{
  if(!validBillingCart(cart)||!object(raw)||!exact(raw,['action','method','fields'])||raw.action!=='https://auth.robokassa.ru/Merchant/Index.aspx'||raw.method!=='POST'||!object(raw.fields))return bad();
  const f=raw.fields,isPlan=isBillingPlan(cart.productId);
- const keys=['MerchantLogin','InvoiceID','OutSum','Description','Receipt','Email','Culture','Encoding','Shp_mode','Shp_shop','SignatureValue','ExpirationDate',...(isPlan?['Recurring']:[])];
+ const returnKeys=['SuccessUrl2','SuccessUrl2Method','FailUrl2','FailUrl2Method'];
+ const hasReturn=returnKeys.some(k=>k in f);
+ const keys=['MerchantLogin','InvoiceID','OutSum','Description','Receipt','Email','Culture','Encoding','Shp_mode','Shp_shop','SignatureValue','ExpirationDate',...(isPlan?['Recurring']:[]),...(hasReturn?returnKeys:[])];
+ if(hasReturn&&(!['https://staysee.ru/','https://app.stayseeai.online/'].includes(String(f.SuccessUrl2))||f.FailUrl2!==f.SuccessUrl2||f.SuccessUrl2Method!=='GET'||f.FailUrl2Method!=='GET'))return bad();
  if(!exact(f,keys)||keys.some(k=>typeof f[k]!=='string'||(f[k] as string).length>16000)||f.MerchantLogin!=='StaySee_AI'||f.Shp_shop!=='StaySee_AI'||f.Shp_mode!=='live'||f.Culture!=='ru'||f.Encoding!=='utf-8'||(isPlan&&f.Recurring!=='true')||!/^[1-9]\d{0,15}$/.test(String(f.InvoiceID))||BigInt(String(f.InvoiceID))>BigInt(Number.MAX_SAFE_INTEGER)||f.OutSum!==billingAmount(cart).toFixed(2)||!date(f.ExpirationDate)||Date.parse(f.ExpirationDate as string)<=Date.now()||!/^[a-f0-9]{64}$/i.test(String(f.SignatureValue))||!/^\S+@[^\s@]+\.[^\s@]+$/.test(String(f.Email))||!String(f.Description).trim()||String(f.Description).length>160)return bad();
  try{
   const receipt:unknown=JSON.parse(decodeURIComponent(f.Receipt as string));
@@ -65,7 +68,7 @@ export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:s
    if(signal.aborted)throw Error('cancelled');
    const before=await options.session();abort.signal.throwIfAborted();
    if(!before||before.userId!==options.userId||!before.token.trim())throw Error('session_changed');
-   const res=await fetcher(base.href.replace(/\/$/,'')+'/functions/v1/'+route,{method,signal:abort.signal,cache:'no-store',credentials:'omit',redirect:'error',headers:{apikey:options.anonKey,Authorization:'Bearer '+before.token,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+   const res=await fetcher(base.href.replace(/\/$/,'')+'/functions/v1/'+route,{method,signal:abort.signal,cache:'no-store',credentials:'omit',redirect:'error',headers:{apikey:options.anonKey,Authorization:'Bearer '+before.token,'Content-Type':'application/json',...(route==='robokassa-live-create'?{'x-staysee-return-version':'1'}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
    const reader=res.body?.getReader();if(!reader)return bad();
    let size=0;const chunks:Uint8Array[]=[];
    try{for(;;){abort.signal.throwIfAborted();const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>32768){await reader.cancel();return bad();}chunks.push(part.value);}}finally{reader.releaseLock();}
