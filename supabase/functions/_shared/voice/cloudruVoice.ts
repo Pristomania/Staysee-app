@@ -15,11 +15,17 @@ const TRANSCRIBE_TIMEOUT_MS = 90_000;
 
 export class CloudruVoiceError extends Error {
   readonly status?: number;
-  constructor(message: string, status?: number) {
+  /** Cloud.ru refused this very text («Speech synthesis failed»), not the work: a half of it may be read. */
+  readonly textRefused: boolean;
+  constructor(message: string, status?: number, options: { textRefused?: boolean } = {}) {
     super(message);
     this.status = status;
+    this.textRefused = options.textRefused === true;
   }
 }
+
+/** A name of a kind of error as Cloud.ru gives it (`server_error`); anything else is not written down. */
+const errorName = (value: unknown): string | null => (typeof value === "string" && /^[a-z_]{1,40}$/u.test(value) ? value : null);
 
 export async function transcribeRussian(
   recording: Uint8Array,
@@ -64,7 +70,7 @@ export async function speakPart(
   while (true) {
     const message = await socket.receive();
     if (message === null) throw new CloudruVoiceError("speech ended early");
-    let event: { type?: string; delta?: string; response?: { status?: string } };
+    let event: { type?: string; delta?: string; response?: { status?: string }; error?: { type?: unknown; code?: unknown } };
     try {
       event = JSON.parse(message);
     } catch {
@@ -73,7 +79,12 @@ export async function speakPart(
     if (event.type === "response.output_audio.delta" && typeof event.delta === "string") {
       onAudio(Uint8Array.from(atob(event.delta), (character) => character.charCodeAt(0)));
     } else if (event.type === "error") {
-      throw new CloudruVoiceError("speech refused");
+      const kind = errorName(event.error?.type);
+      const code = errorName(event.error?.code);
+      const detail = [kind, code].filter(Boolean).join("/");
+      throw new CloudruVoiceError(detail ? `speech refused (${detail})` : "speech refused", undefined, {
+        textRefused: kind === "server_error" && code === "upstream_error",
+      });
     } else if (event.type === "response.done") {
       const status = event.response?.status;
       if (status === "failed" || status === "cancelled" || status === "incomplete") throw new CloudruVoiceError(`speech ${status}`);
