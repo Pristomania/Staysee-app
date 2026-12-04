@@ -2,7 +2,7 @@ import {useMemo} from 'react';
 import {useAuth} from '../../context/AuthContext';
 import {usePlan} from '../../context/PlanContext';
 import {useApp} from '../../context/AppContext';
-import {billingStorage,browserBillingApi,submitBillingCheckout} from '../../lib/billingBrowser';
+import {billingStorage,browserBillingApi,browserReferralApi,REFERRALS_AVAILABLE,submitBillingCheckout} from '../../lib/billingBrowser';
 import {PAYMENT_AVAILABLE} from '../../lib/payments';
 import type {BillingProduct} from '../../lib/billingClient';
 import {BillingPaymentPanel} from './BillingPaymentPanel';
@@ -10,6 +10,7 @@ export function BillingPaymentEntry({productId,onClose}:{productId:BillingProduc
  const {user}=useAuth(),{tier,loaded,ownerId,refresh}=usePlan(),{navigateTo}=useApp();
  const userId=user?.id;
  const api=useMemo(()=>userId?browserBillingApi(userId):null,[userId]);
+ const referralApi=useMemo(()=>userId&&REFERRALS_AVAILABLE?browserReferralApi(userId):undefined,[userId]);
  if(!userId||!api)return null;
- return <BillingPaymentPanel userId={userId} api={api} storage={billingStorage} enabled={PAYMENT_AVAILABLE} productId={productId} currentTier={loaded&&ownerId===userId?tier:null} onClose={onClose} onCheckout={(cart,checkout,signal)=>submitBillingCheckout(userId,cart,checkout,signal)} onConversations={()=>navigateTo('main')} onRefreshPlan={refresh}/>;
+ return <BillingPaymentPanel userId={userId} api={api} referralApi={referralApi} storage={billingStorage} enabled={PAYMENT_AVAILABLE} productId={productId} currentTier={loaded&&ownerId===userId?tier:null} onClose={onClose} onCheckout={(cart,checkout,signal)=>submitBillingCheckout(userId,cart,checkout,signal)} onConversations={()=>navigateTo('main')} onRefreshPlan={refresh}/>;
 }

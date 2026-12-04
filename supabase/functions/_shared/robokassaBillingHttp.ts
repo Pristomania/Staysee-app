@@ -3,7 +3,8 @@ import {validLiveResultConfig} from './robokassaLiveResult.ts';
 export type BillingIdentity={id:string;email:string};
 export type BillingHttpDeps={config:LiveCheckoutConfig & {password2?:string;resultEnabled?:boolean};authenticate:(r:Request)=>Promise<BillingIdentity|null>;
  create:(userId:string,body:Record<string,unknown>,signal:AbortSignal)=>Promise<Record<string,unknown>>;
- manage:(request:Request,subscriptionId:string|null,signal:AbortSignal)=>Promise<unknown>;now?:()=>number};
+ manage:(request:Request,subscriptionId:string|null,signal:AbortSignal)=>Promise<unknown>;now?:()=>number;
+ referralsEnabled?:boolean;createReferral?:(userId:string,body:Record<string,unknown>,signal:AbortSignal)=>Promise<Record<string,unknown>>};
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 class BadInput extends Error{constructor(readonly status:number){super('invalid_request');}}
 async function smallBody(req:Request,signal:AbortSignal):Promise<Record<string,unknown>>{
@@ -25,7 +26,7 @@ export function createBillingHttp(deps:BillingHttpDeps,route:'create'|'subscript
  return async req=>{
   const origin=req.headers.get('origin'),allowed=['https://app.stayseeai.online','https://staysee.ru'];
   const headers:Record<string,string>={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','vary':'Origin'};
-  if(origin&&allowed.includes(origin))Object.assign(headers,{'access-control-allow-origin':origin,'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'authorization, apikey, content-type, x-client-info, x-staysee-return-version'});
+  if(origin&&allowed.includes(origin))Object.assign(headers,{'access-control-allow-origin':origin,'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'authorization, apikey, content-type, x-client-info, x-staysee-return-version, x-staysee-billing-version'});
   const respond=(status:number,body:unknown)=>new Response(status===204?null:JSON.stringify(body),{status,headers});
   if(origin&&!allowed.includes(origin))return respond(403,{error:'origin_not_allowed'});
   if(req.method==='OPTIONS')return respond(204,null);
@@ -46,19 +47,24 @@ export function createBillingHttp(deps:BillingHttpDeps,route:'create'|'subscript
      if(Object.keys(body).join(',')!=='subscriptionId'||!uuid(body.subscriptionId))throw new BadInput(400);
      return respond(200,await deps.manage(req,body.subscriptionId,controller.signal));
     }
-    if(Object.keys(body).sort().join(',')!=='addVoice,fiscalText,idempotencyKey,offerHash,productId,recurringText'
+    const billingVersion=req.headers.get('x-staysee-billing-version');
+    if(billingVersion!==null&&billingVersion!=='2')throw new BadInput(400);
+    const version2=billingVersion==='2';
+    if(Object.keys(body).sort().join(',')!==(version2?'addVoice,fiscalText,idempotencyKey,offerHash,productId,quoteId,recurringText,useBonuses':'addVoice,fiscalText,idempotencyKey,offerHash,productId,recurringText')
      ||!['basic','premium','pack100','voice60'].includes(String(body.productId))||!uuid(body.idempotencyKey)||typeof body.addVoice!=='boolean'
-     ||typeof body.offerHash!=='string'||!/^[a-f0-9]{64}$/.test(body.offerHash)||typeof body.recurringText!=='string'||typeof body.fiscalText!=='string')throw new BadInput(400);
+     ||typeof body.offerHash!=='string'||!/^[a-f0-9]{64}$/.test(body.offerHash)||typeof body.recurringText!=='string'||typeof body.fiscalText!=='string'
+     ||version2&&(!uuid(body.quoteId)||typeof body.useBonuses!=='boolean'))throw new BadInput(400);
     const returnVersion=req.headers.get('x-staysee-return-version');
     if(returnVersion!==null&&returnVersion!=='1')throw new BadInput(400);
-    const order=await deps.create(user.id,body,controller.signal);controller.signal.throwIfAborted();
+    if(version2&&(!deps.referralsEnabled||!deps.createReferral))return respond(503,{error:'referrals_disabled'});
+    const order=await (version2?deps.createReferral!(user.id,body,controller.signal):deps.create(user.id,body,controller.signal));controller.signal.throwIfAborted();
     const checkout=await buildLiveCheckout(order,{...deps.config,returnOrigin:returnVersion==='1'?(origin??'https://app.stayseeai.online'):undefined},user.email,deps.now?.());
-    return respond(200,{orderId:order.id,checkout});
+    return respond(200,{orderId:order.id,checkout,...(version2?{pricing:order.referral_pricing}:{})});
    })()]);
   }catch(error){
    if(error instanceof BadInput)return respond(error.status,{error:'invalid_request'});
    const reason=error instanceof Error?error.message:'';
-   if(['idempotency_conflict','monthly_order_pending','consent_mismatch','monthly_plan_not_purchasable','terms_not_effective','expired_order','subscription_not_found','voice_pack_needs_plan','renewal_not_resolved'].includes(reason))return respond(409,{error:reason});
+   if(['idempotency_conflict','monthly_order_pending','consent_mismatch','monthly_plan_not_purchasable','terms_not_effective','expired_order','subscription_not_found','voice_pack_needs_plan','renewal_not_resolved','referral_quote_changed','referral_quote_invalid','referral_first_order_pending','referral_client_update_required','referrals_disabled'].includes(reason))return respond(409,{error:reason});
    if(reason==='too_many_orders')return respond(429,{error:reason});
    return respond(503,{error:'temporarily_unavailable'});
   }finally{clearTimeout(timer);controller.abort();}

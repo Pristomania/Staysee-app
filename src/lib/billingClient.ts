@@ -1,7 +1,9 @@
 import {PACK,PLANS,VOICE_PACK} from './plans';
+import {parseReferralQuote} from './referralParsing';
+import type {ReferralQuote} from './referralTypes';
 
 export type BillingProduct='basic'|'premium'|'pack100'|'voice60';
-export type BillingCart={productId:BillingProduct;addVoice:boolean;offerHash:string;recurringText:string;fiscalText:string};
+export type BillingCart={productId:BillingProduct;addVoice:boolean;offerHash:string;recurringText:string;fiscalText:string;referral?:{quote:ReferralQuote;useBonuses:boolean}};
 export type BillingCheckout={action:string;method:'POST';fields:Record<string,string>};
 export type BillingCreated={orderId:string;checkout:BillingCheckout};
 export type BillingSession={userId:string;token:string}|null;
@@ -21,7 +23,14 @@ export function billingProductAvailable(product:BillingProduct,tier:'free'|'basi
  return product==='pack100'||product==='basic'&&tier==='free'||product==='premium'&&tier!=='premium';
 }
 export function validBillingCart(v:unknown):v is BillingCart{
- if(!object(v)||!exact(v,['productId','addVoice','offerHash','recurringText','fiscalText'])||!['basic','premium','pack100','voice60'].includes(String(v.productId))||typeof v.addVoice!=='boolean'||typeof v.offerHash!=='string'||!/^[a-f0-9]{64}$/.test(v.offerHash)||typeof v.recurringText!=='string'||v.recurringText.length>4096||typeof v.fiscalText!=='string'||!v.fiscalText.trim()||v.fiscalText.length>4096)return false;
+ if(!object(v)||!exact(v,['productId','addVoice','offerHash','recurringText','fiscalText',...('referral' in v?['referral']:[])])||!['basic','premium','pack100','voice60'].includes(String(v.productId))||typeof v.addVoice!=='boolean'||typeof v.offerHash!=='string'||!/^[a-f0-9]{64}$/.test(v.offerHash)||typeof v.recurringText!=='string'||v.recurringText.length>4096||typeof v.fiscalText!=='string'||!v.fiscalText.trim()||v.fiscalText.length>4096)return false;
+ if('referral' in v){
+  const r=v.referral;if(!object(r)||!exact(r,['quote','useBonuses'])||typeof r.useBonuses!=='boolean')return false;
+  try{const q=parseReferralQuote(r.quote),c=v as unknown as BillingCart;
+   if(q.productId!==v.productId||q.addVoice!==v.addVoice||q.grossKopecks!==Math.round(billingAmount(c)*100)||(!r.useBonuses&&q.bonusDiscountKopecks!==0)||(r.useBonuses&&q.welcomeDiscountKopecks!==0)
+    ||isBillingPlan(c.productId)&&q.renewalPriceKopecks!==PLANS[c.productId].priceRub*100)return false;
+  }catch{return false;}
+ }
  return plan(v.productId)?!!v.recurringText.trim():v.recurringText===''&&v.addVoice===false;
 }
 export function billingAmount(cart:BillingCart):number{
@@ -35,12 +44,16 @@ export function validateBillingCheckout(raw:unknown,cart:BillingCart):BillingChe
  const hasReturn=returnKeys.some(k=>k in f);
  const keys=['MerchantLogin','InvoiceID','OutSum','Description','Receipt','Email','Culture','Encoding','Shp_mode','Shp_shop','SignatureValue','ExpirationDate',...(isPlan?['Recurring']:[]),...(hasReturn?returnKeys:[])];
  if(hasReturn&&(!['https://staysee.ru/','https://app.stayseeai.online/'].includes(String(f.SuccessUrl2))||f.FailUrl2!==f.SuccessUrl2||f.SuccessUrl2Method!=='GET'||f.FailUrl2Method!=='GET'))return bad();
- if(!exact(f,keys)||keys.some(k=>typeof f[k]!=='string'||(f[k] as string).length>16000)||f.MerchantLogin!=='StaySee_AI'||f.Shp_shop!=='StaySee_AI'||f.Shp_mode!=='live'||f.Culture!=='ru'||f.Encoding!=='utf-8'||(isPlan&&f.Recurring!=='true')||!/^[1-9]\d{0,15}$/.test(String(f.InvoiceID))||BigInt(String(f.InvoiceID))>BigInt(Number.MAX_SAFE_INTEGER)||f.OutSum!==billingAmount(cart).toFixed(2)||!date(f.ExpirationDate)||Date.parse(f.ExpirationDate as string)<=Date.now()||!/^[a-f0-9]{64}$/i.test(String(f.SignatureValue))||!/^\S+@[^\s@]+\.[^\s@]+$/.test(String(f.Email))||!String(f.Description).trim()||String(f.Description).length>160)return bad();
+ const payable=cart.referral?cart.referral.quote.payableKopecks/100:billingAmount(cart);
+ if(!exact(f,keys)||keys.some(k=>typeof f[k]!=='string'||(f[k] as string).length>16000)||f.MerchantLogin!=='StaySee_AI'||f.Shp_shop!=='StaySee_AI'||f.Shp_mode!=='live'||f.Culture!=='ru'||f.Encoding!=='utf-8'||(isPlan&&f.Recurring!=='true')||!/^[1-9]\d{0,15}$/.test(String(f.InvoiceID))||BigInt(String(f.InvoiceID))>BigInt(Number.MAX_SAFE_INTEGER)||f.OutSum!==payable.toFixed(2)||!date(f.ExpirationDate)||Date.parse(f.ExpirationDate as string)<=Date.now()||!/^[a-f0-9]{64}$/i.test(String(f.SignatureValue))||!/^\S+@[^\s@]+\.[^\s@]+$/.test(String(f.Email))||!String(f.Description).trim()||String(f.Description).length>160)return bad();
  try{
   const receipt:unknown=JSON.parse(decodeURIComponent(f.Receipt as string));
   if(!object(receipt)||!exact(receipt,['sno','items'])||receipt.sno!=='usn_income'||!Array.isArray(receipt.items)||receipt.items.length!==(cart.addVoice?2:1))return bad();
   receipt.items.forEach((item:unknown,index:number)=>{
-   const amount=index===0?billingAmount(cart)-(cart.addVoice?VOICE_PACK.priceRub:0):VOICE_PACK.priceRub;
+   const baseGross=Math.round((billingAmount(cart)-(cart.addVoice?VOICE_PACK.priceRub:0))*100);
+   const q=cart.referral?.quote;
+   const baseNet=q?baseGross-Number(BigInt(q.welcomeDiscountKopecks+q.bonusDiscountKopecks)*BigInt(baseGross)/BigInt(q.grossKopecks)):baseGross;
+   const amount=q?(index===0?baseNet:q.payableKopecks-baseNet)/100:index===0?baseGross/100:VOICE_PACK.priceRub;
    // Reject control characters in fiscal item names, including ASCII C0.
    // eslint-disable-next-line no-control-regex
    if(!object(item)||!exact(item,['name','quantity','sum','payment_method','payment_object','tax'])||typeof item.name!=='string'||!item.name.trim()||/[\u0000-\u001f\u007f-\u009f]/.test(item.name)||item.name.length>160||(index===0&&item.name!==f.Description)||item.quantity!==1||item.sum!==amount||item.payment_method!=='full_payment'||item.payment_object!=='service'||item.tax!=='none')bad();
@@ -59,7 +72,7 @@ export function parseSubscription(raw:unknown):SubscriptionState|null{
 }
 export class BillingClientError extends Error{constructor(message:string,readonly orderId?:string){super(message);}}
 /** Only explicit SQL refusals checked after lookup of an existing idempotency key and before insertion. */
-export class BillingPrecreationError extends Error{constructor(code:'terms_not_effective'|'consent_mismatch'|'monthly_plan_not_purchasable'){super(code);}}
+export class BillingPrecreationError extends Error{constructor(code:'terms_not_effective'|'consent_mismatch'|'monthly_plan_not_purchasable'|'referral_quote_invalid'|'referral_quote_changed'|'referral_first_order_pending'|'referral_client_update_required'|'referrals_disabled'){super(code);}}
 export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:string;session:()=>Promise<BillingSession>;enabled:boolean;fetch?:typeof fetch;timeoutMs?:number}){
  const base=new URL(options.baseUrl);if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash||!isBillingUuid(options.userId))throw Error('invalid_api_config');
  const fetcher=options.fetch??fetch;
@@ -70,7 +83,8 @@ export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:s
    if(signal.aborted)throw Error('cancelled');
    const before=await options.session();abort.signal.throwIfAborted();
    if(!before||before.userId!==options.userId||!before.token.trim())throw Error('session_changed');
-   const res=await fetcher(base.href.replace(/\/$/,'')+'/functions/v1/'+route,{method,signal:abort.signal,cache:'no-store',credentials:'omit',redirect:'error',headers:{apikey:options.anonKey,Authorization:'Bearer '+before.token,'Content-Type':'application/json',...(route==='robokassa-live-create'?{'x-staysee-return-version':'1'}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+   const version2=route==='robokassa-live-create'&&object(body)&&'quoteId' in body;
+   const res=await fetcher(base.href.replace(/\/$/,'')+'/functions/v1/'+route,{method,signal:abort.signal,cache:'no-store',credentials:'omit',redirect:'error',headers:{apikey:options.anonKey,Authorization:'Bearer '+before.token,'Content-Type':'application/json',...(route==='robokassa-live-create'?{'x-staysee-return-version':'1'}:{}),...(version2?{'x-staysee-billing-version':'2'}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
    const reader=res.body?.getReader();if(!reader)return bad();
    let size=0;const chunks:Uint8Array[]=[];
    try{for(;;){abort.signal.throwIfAborted();const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>32768){await reader.cancel();return bad();}chunks.push(part.value);}}finally{reader.releaseLock();}
@@ -82,7 +96,7 @@ export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:s
     throw Error('session_changed');
    }
    if(!res.ok){const code=object(value)?value.error:null;
-    if(route==='robokassa-live-create'&&res.status===409&&(code==='terms_not_effective'||code==='consent_mismatch'||code==='monthly_plan_not_purchasable'))throw new BillingPrecreationError(code);
+    if(route==='robokassa-live-create'&&res.status===409&&(code==='terms_not_effective'||code==='consent_mismatch'||code==='monthly_plan_not_purchasable'||code==='referral_quote_invalid'||code==='referral_quote_changed'||code==='referral_first_order_pending'||code==='referral_client_update_required'||code==='referrals_disabled'))throw new BillingPrecreationError(code);
     throw Error(typeof code==='string'&&['payments_disabled','terms_not_effective','consent_mismatch','monthly_plan_not_purchasable','monthly_order_pending','voice_pack_needs_plan','renewal_not_resolved','too_many_orders','subscription_not_found','authentication_required'].includes(code)?code:'billing_unavailable');}
    return value;
   };
@@ -92,8 +106,10 @@ export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:s
   async create(cart:BillingCart,key:string,signal:AbortSignal):Promise<BillingCreated>{
    if(!options.enabled)throw Error('payments_disabled');
    if(!validBillingCart(cart)||!isBillingUuid(key))throw Error('invalid_cart');
-   const raw=await request('robokassa-live-create','POST',{...cart,idempotencyKey:key},signal);
-   if(!object(raw)||!exact(raw,['orderId','checkout'])||!isBillingUuid(raw.orderId))return bad();
+   const {referral,...plain}=cart;
+   const raw=await request('robokassa-live-create','POST',{...plain,idempotencyKey:key,...(referral?{quoteId:referral.quote.id,useBonuses:referral.useBonuses}:{})},signal);
+   if(!object(raw)||!exact(raw,['orderId','checkout',...(referral?['pricing']:[])])||!isBillingUuid(raw.orderId))return bad();
+   if(referral){const pricing=parseReferralQuote(raw.pricing);if(Object.keys(pricing).some(k=>pricing[k as keyof ReferralQuote]!==referral.quote[k as keyof ReferralQuote]))throw new BillingClientError('checkout_not_confirmed',raw.orderId);}
    try{return {orderId:raw.orderId,checkout:validateBillingCheckout(raw.checkout,cart)};}catch{throw new BillingClientError('checkout_not_confirmed',raw.orderId);}
   },
   async subscription(signal:AbortSignal){

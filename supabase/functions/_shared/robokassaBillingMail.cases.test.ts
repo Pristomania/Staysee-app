@@ -1,5 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';import{existsSync}from'node:fs';
 const path=new URL('./robokassaBillingMail.ts',import.meta.url),lib=existsSync(path)?await import(path.href):null;
+
+test('renewal reminder names the selected net debit, never the gross price as the amount to be charged',()=>{
+ const text=lib.billingNotificationText({event:'renewal_reminder',amount_kopecks:249000,referral_bonus_kopecks:74700,target_due_at:'2026-12-03T21:00:00Z'});
+ assert.match(text,/1743\.00/);assert.match(text,/747\.00/);
+ assert.throws(()=>lib.billingNotificationText({event:'renewal_reminder',amount_kopecks:249000,referral_bonus_kopecks:100000,target_due_at:'2026-12-03T21:00:00Z'}));
+});
 test('renewal reminder names amount and Moscow due date without exposing unrelated stored fields',()=>{
  assert.ok(lib,'missing independently verifiable billing notice');const text=lib.billingNotificationText({event:'renewal_reminder',amount_kopecks:249000,target_due_at:'2026-12-03T21:00:00Z',content:'PRIVATE_CHAT',email:'private@example.invalid'});
  assert.match(text,/2490\.00/);assert.match(text,/04\.12\.2026/);assert.match(text,/00:00/);assert.match(text,/Москве/);assert.doesNotMatch(text,/PRIVATE_CHAT|private@example/);

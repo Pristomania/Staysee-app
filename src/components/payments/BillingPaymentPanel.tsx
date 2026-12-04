@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {useTheme} from '../../context/ThemeContext';
 import {BillingAttemptController,type BillingAttemptState,type BillingOrderApi,type BillingStorage} from '../../lib/billingAttempt';
 import {createBillingPoller} from '../../lib/billingPolling';
@@ -12,15 +12,18 @@ import {OFFER_META} from '../../content/legal/offer';
 import {BillingPackCard} from './BillingPackCard';
 import {SubscriptionCancelAction} from './SubscriptionCancelAction';
 import {FISCAL_ACCESS_NOTICE,SubscriptionCheckoutCard,SubscriptionManageCard} from './SubscriptionApprovalCards';
+import {ReferralCheckout,ReferralRenewalChoice,type ReferralApi} from './ReferralBonusChoice';
+import {ReferralWallet} from './ReferralWallet';
+import type {ReferralQuote} from '../../lib/referralTypes';
 
 export type BillingPanelApi=BillingOrderApi&{
  subscription:(signal:AbortSignal)=>Promise<SubscriptionState|null>;
  cancel:(id:string,signal:AbortSignal)=>Promise<boolean>;
 };
-type Props={userId:string;api:BillingPanelApi;storage:BillingStorage;enabled:boolean;productId:BillingProduct|null;currentTier:'free'|'basic'|'premium'|null;onClose:()=>void;onCheckout:(cart:BillingCart,checkout:BillingCheckout,signal:AbortSignal)=>Promise<void>;onConversations:()=>void;onRefreshPlan:()=>Promise<void>};
+type Props={userId:string;api:BillingPanelApi;storage:BillingStorage;enabled:boolean;productId:BillingProduct|null;currentTier:'free'|'basic'|'premium'|null;onClose:()=>void;onCheckout:(cart:BillingCart,checkout:BillingCheckout,signal:AbortSignal)=>Promise<void>;onConversations:()=>void;onRefreshPlan:()=>Promise<void>;referralApi?:ReferralApi};
 /** Changing the owner synchronously discards all prior screen state. */
 export function BillingPaymentPanel(props:Props){return <Panel key={props.userId} {...props}/>;}
-function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheckout,onConversations,onRefreshPlan}:Props){
+function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheckout,onConversations,onRefreshPlan,referralApi}:Props){
  const {theme}=useTheme();
  const [controller,setController]=useState<BillingAttemptController|null>(null);
  const [state,setState]=useState<BillingAttemptState>({phase:'loading'});
@@ -62,6 +65,12 @@ function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheck
  const result=state.result?paymentStatusCopy(state.result):null;
  const eligible=productId!==null&&billingProductAvailable(productId,currentTier);
  const canResume=billingCheckoutCanResume(enabled,state);
+ const purchase=(quote:ReferralQuote|null=null,ready=true,useBonuses=false,bonusControl?:ReactNode)=>{
+  if(!productId)return null;
+  const withQuote=(cart:BillingCart):BillingCart=>quote?{...cart,referral:{quote,useBonuses}}:cart;
+  const checkout=(cart:BillingCart)=>{if(quote&&Date.parse(quote.expiresAt)<=Date.now())return Promise.reject(Error('quote_expired'));return pay(withQuote(cart));};
+  return productId==='basic'||productId==='premium'?<SubscriptionCheckoutCard key={`${productId}:${state.error??''}`} planId={productId} paymentEnabled={enabled&&eligible&&ready} payableKopecks={quote?.payableKopecks} originalKopecks={quote?.grossKopecks} bonusControl={bonusControl} onConfirm={v=>checkout({productId:v.planId,addVoice:v.addVoice,offerHash:v.offerHash,fiscalText:v.fiscalText,recurringText:v.recurringText})}/>:<BillingPackCard key={`${productId}:${state.error??''}`} productId={productId} enabled={enabled&&eligible&&ready} payableKopecks={quote?.payableKopecks} originalKopecks={quote?.grossKopecks} bonusControl={bonusControl} onConfirm={()=>checkout({productId,addVoice:false,offerHash:OFFER_META.sha256,recurringText:'',fiscalText:FISCAL_ACCESS_NOTICE})}/>;
+ };
  return <div ref={region} tabIndex={-1} className={`space-y-5 outline-none ${theme.textPrimary}`}>
   {!state.attempt&&state.phase==='ready'&&state.error&&<p role="alert" className="text-sm">Заказ не создан: условия или доступность покупки изменились. Вернитесь к тарифам и примите актуальные условия заново.</p>}
   {state.phase==='loading'&&<p role="status">Загружаем состояние оплаты…</p>}
@@ -85,12 +94,13 @@ function Panel({userId,api,storage,enabled,productId,currentTier,onClose,onCheck
    {currentTier==='basic'&&productId==='premium'&&<p className="text-sm leading-relaxed">Повышение тарифа: полная стоимость Premium, новые 30 дней с подтверждения оплаты. Остаток сообщений прежнего тарифа не переносится; докупленные пакеты сохраняются.</p>}
    {enabled&&!eligible&&<p role="status" className="text-sm">Покупка сейчас недоступна для текущего тарифа. Обновите состояние кабинета.</p>}
    {productId==='voice60'&&currentTier==='free'&&<p className="text-sm">Пакет голоса доступен на платных тарифах.</p>}
-   {productId==='basic'||productId==='premium'?<SubscriptionCheckoutCard key={`${productId}:${state.error??''}`} planId={productId} paymentEnabled={enabled&&eligible} onConfirm={v=>pay({productId:v.planId,addVoice:v.addVoice,offerHash:v.offerHash,fiscalText:v.fiscalText,recurringText:v.recurringText})}/>:<BillingPackCard key={`${productId}:${state.error??''}`} productId={productId} enabled={enabled&&eligible} onConfirm={()=>pay({productId,addVoice:false,offerHash:OFFER_META.sha256,recurringText:'',fiscalText:FISCAL_ACCESS_NOTICE})}/>} 
+   {referralApi?<ReferralCheckout key={productId} api={referralApi} productId={productId}>{purchase}</ReferralCheckout>:purchase()}
   </>:null}
   {!productId&&<>
+   {referralApi&&<ReferralWallet key={revision} api={referralApi}/>}
    {subState==='loading'&&<p role="status" className={`text-sm ${theme.textSecondary}`}>Загружаем подписку…</p>}
    {subState==='error'&&<div role="alert"><p className="text-sm">Не удалось подтвердить состояние подписки.</p><button className={button} onClick={()=>setRevision(v=>v+1)}>Обновить подписку</button></div>}
-   {subState==='ready'&&subscription?.accessUntil&&subscription.status!=='failed'&&<SubscriptionManageCard subscription={{...subscription,accessUntil:subscription.accessUntil}} otherAutoRenew={subscription.pendingSubscriptions.some(p=>p.autoRenew)} onDisable={()=>cancel(subscription.id)}/>}
+   {subState==='ready'&&subscription?.accessUntil&&subscription.status!=='failed'&&<SubscriptionManageCard subscription={{...subscription,accessUntil:subscription.accessUntil}} showNextPrice={!referralApi} renewalControl={referralApi&&subscription.status==='active'&&subscription.autoRenew?<ReferralRenewalChoice api={referralApi} subscriptionId={subscription.id} onChanged={()=>setRevision(v=>v+1)}/>:undefined} otherAutoRenew={subscription.pendingSubscriptions.some(p=>p.autoRenew)} onDisable={()=>cancel(subscription.id)}/>}
    {subState==='ready'&&subscription?.status==='failed'&&<p role="status" className="text-sm">Не удалось завершить оплату или продление этой подписки. Её автопродление отключено. Текущий доступ проверяйте в кабинете; если деньги списаны, обратитесь в поддержку с номером заказа.</p>}
    {subState==='ready'&&subscription&&subscription.status!=='failed'&&!subscription.accessUntil&&!subscription.autoRenew&&<p role="status" className="text-sm">Автопродление этой подписки отключено. Оплаченный доступ ещё не подтверждён.</p>}
    {subState==='ready'&&subscription?.pendingSubscriptions.some(p=>p.autoRenew)&&<section className={`space-y-3 rounded-xl border p-5 ${theme.border}`}><h2>Ожидает подтверждения оплаты</h2><p className="text-sm">Этот заказ ещё не подтверждает оплаченный доступ. Можно заранее отключить автопродление текущей и ожидающих подписок; это не отменяет сам платёж.</p><SubscriptionCancelAction paidUntil={subscription.accessUntil} planLabel={PLANS[subscription.planId].label} otherAutoRenew onDisable={()=>cancel(subscription.id)}/></section>}
