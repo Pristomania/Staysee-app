@@ -1,4 +1,5 @@
 import { isAppBusy } from './appBusy';
+import { reloadPage } from './clientErrorReporter';
 import {
   CHECK_EVERY_MS,
   MIN_GAP_BETWEEN_CHECKS_MS,
@@ -84,7 +85,7 @@ export function startAppUpdateWatcher(onNotice: () => void): () => void {
       });
       if (action === 'reload' && latest) {
         writeStored(RELOADED_FOR_KEY, latest);
-        window.location.reload();
+        reloadPage();
       } else if (action === 'notice') {
         onNotice();
       }
@@ -112,7 +113,7 @@ export function startAppUpdateWatcher(onNotice: () => void): () => void {
     const last = Number(readStored(PRELOAD_RELOAD_KEY) ?? 0);
     if (Date.now() - last < PRELOAD_RELOAD_GAP_MS) return;
     writeStored(PRELOAD_RELOAD_KEY, String(Date.now()));
-    window.location.reload();
+    reloadPage();
   }
   function onPreloadError(event: Event): void {
     event.preventDefault();

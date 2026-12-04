@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { UPDATE_NOTICE_COPY } from '../lib/appUpdate';
 import { startAppUpdateWatcher } from '../lib/appUpdateWatcher';
+import { reloadPage } from '../lib/clientErrorReporter';
 
 /**
  * Watches for a new version of the site while the page is open, and says so with one quiet line and a button when the
@@ -20,7 +21,7 @@ export function UpdateNotice() {
       <span>{UPDATE_NOTICE_COPY.text}</span>
       <button
         type="button"
-        onClick={() => window.location.reload()}
+        onClick={() => reloadPage()}
         className="rounded-full border border-[#c9a96e]/40 px-3 py-1 text-[#c9a96e]"
       >
         {UPDATE_NOTICE_COPY.button}

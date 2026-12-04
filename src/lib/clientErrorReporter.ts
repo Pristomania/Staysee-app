@@ -223,6 +223,15 @@ const INSTALL_ID_KEY = 'staysee:install-id';
 let currentRoute = '';
 let started = false;
 let leavingPage = false;
+
+/**
+ * The one door for reloading the page by itself (a new version, the button of a notice, a screen that broke): it says «I am leaving» BEFORE it asks
+ * the browser. The requests cut off by a reload came earlier than the browser's own «pagehide», and were reported as «no answer from the server».
+ */
+export function reloadPage(): void {
+  leavingPage = true;
+  window.location.reload();
+}
 let readyHook: (() => void) | null = null;
 
 /** The app tells which screen the person is on (a word like «chat»); reports carry it. */
@@ -304,6 +313,8 @@ export function startClientErrorReporting(isSignedIn: () => boolean, target: { u
   });
 
   // The page going away (a reload for a new version, a closed tab) cuts off what is in flight; a page brought back from the cache is a page again.
+  // «beforeunload» comes first (a pressed F5, a closed tab); no part of the app holds it back with a question, so the mark cannot stay by mistake.
+  window.addEventListener('beforeunload', () => { leavingPage = true; });
   window.addEventListener('pagehide', () => { leavingPage = true; });
   window.addEventListener('pageshow', () => { leavingPage = false; });
 

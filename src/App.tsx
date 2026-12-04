@@ -12,7 +12,7 @@ import {ConversationLeaseProvider} from './context/ConversationLeaseContext';
 import { FirstVisitTour } from './components/FirstVisitTour';
 import { canWriteAppHistory, isAppHistoryState, replaceAppHistory } from './lib/appHistory';
 import { hasAuthCallbackNotice } from './lib/authCallbackNotice';
-import { markAppReady, setReportRoute } from './lib/clientErrorReporter';
+import { markAppReady, reloadPage, setReportRoute } from './lib/clientErrorReporter';
 import { hasRoomDeletedNotice } from './lib/roomDeletedNotice';
 import {readCheckoutEntry,checkoutEntryDecision,clearCheckoutEntryUrl} from './lib/checkoutEntry';
 import {
@@ -173,7 +173,7 @@ function AppContent() {
             <div className="flex flex-wrap items-center justify-center gap-4">
               <button
                 type="button"
-                onClick={() => window.location.reload()}
+                onClick={() => reloadPage()}
                 className={`${theme.textMuted} text-xs font-light underline underline-offset-4 decoration-dotted opacity-70 hover:opacity-100 transition-opacity duration-200`}
               >
                 Обновить

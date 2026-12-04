@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { reportRenderError } from '../lib/clientErrorReporter';
+import { reloadPage, reportRenderError } from '../lib/clientErrorReporter';
 
 /**
  * The safety net around the whole app (02.12.2026). Until now a mistake while drawing a screen left the person a white page and nobody
@@ -45,7 +45,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, { faile
         </p>
         <button
           type="button"
-          onClick={() => window.location.reload()}
+          onClick={() => reloadPage()}
           style={{
             marginTop: 8,
             padding: '12px 28px',
