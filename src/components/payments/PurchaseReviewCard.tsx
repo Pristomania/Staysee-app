@@ -52,14 +52,14 @@ export function PurchaseReviewCard(
         сервер; этот тест не даёт доступ.
       </p>
       <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
-        <button
+        <button data-usage-id="PurchaseReviewCard.button.1"
           type="button"
           className={`${button} flex-1`}
           onClick={onConfirm}
         >
           Создать тестовый заказ
         </button>
-        <button type="button" className={`${button} flex-1`} onClick={onCancel}>
+        <button data-usage-id="PurchaseReviewCard.button.2" type="button" className={`${button} flex-1`} onClick={onCancel}>
           Отмена
         </button>
       </div>

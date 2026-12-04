@@ -8,7 +8,7 @@ export function GreetingScreen() {
   return (
     <div className={`min-h-screen ${theme.bg} flex flex-col`}>
       {/* Back */}
-      <button
+      <button data-usage-id="GreetingScreen.button.1"
         onClick={() => setCurrentScreen('welcome')}
         className={`absolute top-8 left-6 ${theme.textMuted} transition-colors duration-300 text-lg`}
       >
@@ -36,7 +36,7 @@ export function GreetingScreen() {
         </div>
 
         {/* Button */}
-        <button
+        <button data-usage-id="GreetingScreen.button.2"
           onClick={() => setCurrentScreen('login')}
           className={`
             w-full py-4 rounded-xl border transition-all duration-300

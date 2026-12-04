@@ -1,3 +1,5 @@
+import { usageRange, SERVER_USAGE_ACTIONS } from './productUsageReport.ts';
+import { USAGE_SCREENS, USAGE_ACTIONS } from './productUsageCatalog.ts';
 /**
  * Who may call admin-api and what a request may ask for. Pure logic: no Supabase, no Deno, so it is tested under Node.
  * Design: docs/superpowers/specs/2026-11-20-admin-panel-design.md.
@@ -85,9 +87,9 @@ export function decideAdminAccess(input: {
 
 // ── The request ──────────────────────────────────────────────────────────────────────────────────────────
 
-export type AdminAction = "overview" | "people" | "person" | "usage" | "costs" | "feedback" | "errors" | "labels" | "set_label" | "restore_resource" | "grant_messages" | "billing_orders" | "confirm_full_refund";
+export type AdminAction = "overview" | "people" | "person" | "usage" | "costs" | "feedback" | "errors" | "labels" | "set_label" | "restore_resource" | "grant_messages" | "billing_orders" | "confirm_full_refund" | "product_usage";
 
-const ACTIONS: readonly AdminAction[] = ["overview", "people", "person", "usage", "costs", "feedback", "errors", "labels", "set_label", "restore_resource", "grant_messages", "billing_orders", "confirm_full_refund"];
+const ACTIONS: readonly AdminAction[] = ["overview", "people", "person", "usage", "costs", "feedback", "errors", "labels", "set_label", "restore_resource", "grant_messages", "billing_orders", "confirm_full_refund", "product_usage"];
 
 export type AdminRequestResult =
   | { ok: true; action: AdminAction; params: Record<string, unknown> }
@@ -120,6 +122,20 @@ export function parseAdminRequest(body: unknown, nowMs: number = Date.now()): Ad
   const raw: Record<string, unknown> = isRecord(body.params) ? body.params : {};
 
   switch (action) {
+    case "product_usage": {
+      const today = new Date(nowMs + 3 * 3600_000).toISOString().slice(0, 10);
+      const range = usageRange(raw.since ?? new Date(Date.parse(today) - 29 * DAY_MS).toISOString().slice(0, 10), raw.until ?? today);
+      if (!range || range.until > today) return BAD;
+      for (const k of ['screen', 'action', 'tier', 'device']) if (raw[k] !== undefined && typeof raw[k] !== 'string') return BAD;
+      if (raw.screen && !Object.prototype.hasOwnProperty.call(USAGE_SCREENS, raw.screen as string)) return BAD;
+      if (raw.action && !Object.prototype.hasOwnProperty.call(USAGE_ACTIONS, raw.action as string) && !Object.prototype.hasOwnProperty.call(SERVER_USAGE_ACTIONS, raw.action as string)) return BAD;
+      if (raw.tier && !['visitor', 'free', 'basic', 'premium', 'unknown'].includes(raw.tier as string)) return BAD;
+      if (raw.device && !['phone', 'computer', 'unknown'].includes(raw.device as string)) return BAD;
+      if (raw.include_technical !== undefined && typeof raw.include_technical !== 'boolean') return BAD;
+      if (raw.granularity !== undefined && !['day', 'week', 'month'].includes(String(raw.granularity))) return BAD;
+      return { ok: true, action, params: { since: range.since, until: range.until, screen: raw.screen ?? '', action: raw.action ?? '', tier: raw.tier ?? '',
+        device: raw.device ?? '', include_technical: raw.include_technical ?? false, granularity: raw.granularity ?? 'day' } };
+    }
     case "billing_orders": {
       const limit=intIn(raw.limit,50,1,100),offset=intIn(raw.offset,0,0,100000);
       if(limit===null||offset===null||(raw.search!==undefined&&(typeof raw.search!=="string"||raw.search.length>100)))return BAD;
@@ -213,6 +229,10 @@ export function adminRpcCall(
   adminId: string,
 ): { name: string; args: Record<string, unknown> } {
   switch (action) {
+    case "product_usage": {
+      const range = usageRange(params.since, params.until);
+      return { name: 'admin_product_usage', args: { p_since: range?.previousSince, p_until: range?.until } };
+    }
     case "billing_orders":
       return {name:"admin_billing_orders",args:{p_admin_id:adminId,p_search:params.search??'',p_limit:params.limit??50,p_offset:params.offset??0}};
     case "confirm_full_refund":

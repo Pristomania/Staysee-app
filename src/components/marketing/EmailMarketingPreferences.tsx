@@ -22,6 +22,6 @@ function Preferences({userId,cardClass}:{userId:string;cardClass:string}){
   <MarketingConsentControl checked={state?.enabled??false} disabled={!state||busy} onChange={value=>void change(value)}/>
   <p className={`text-[11px] leading-relaxed ${theme.textMuted}`}>Служебные письма об аккаунте, безопасности и оплате приходят независимо от этого выбора.</p>
   {busy&&<p role="status" className={`text-xs ${theme.textMuted}`}>Сохраняем…</p>}{notice&&<p role="status" className={`text-xs ${theme.textSecondary}`}>{notice}</p>}
-  {error&&<div role="alert" className={`space-y-2 text-xs ${theme.textMuted}`}><p>Не удалось подтвердить настройку. Изменение не считаем сохранённым.</p><button type="button" className="underline underline-offset-2" disabled={busy} onClick={()=>setRevision(n=>n+1)}>Проверить ещё раз</button></div>}
+  {error&&<div role="alert" className={`space-y-2 text-xs ${theme.textMuted}`}><p>Не удалось подтвердить настройку. Изменение не считаем сохранённым.</p><button data-usage-id="EmailMarketingPreferences.button.1" type="button" className="underline underline-offset-2" disabled={busy} onClick={()=>setRevision(n=>n+1)}>Проверить ещё раз</button></div>}
  </div>}</div>;
 }

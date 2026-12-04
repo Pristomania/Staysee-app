@@ -69,7 +69,7 @@ export function DeleteRoomSection({ cardClass, onDeleted }: DeleteRoomSectionPro
 
   if (!open) {
     return (
-      <button
+      <button data-usage-id="DeleteRoomSection.button.1"
         type="button"
         onClick={() => setOpen(true)}
         className={`
@@ -85,7 +85,7 @@ export function DeleteRoomSection({ cardClass, onDeleted }: DeleteRoomSectionPro
   }
 
   return (
-    <form
+    <form data-usage-id="DeleteRoomSection.form.2"
       onSubmit={(e) => void handleSubmit(e)}
       className={`rounded-xl border border-red-400/20 ${cardClass} px-4 py-4 space-y-3`}
     >
@@ -93,7 +93,7 @@ export function DeleteRoomSection({ cardClass, onDeleted }: DeleteRoomSectionPro
         {ROOM_COPY.deleteRoomHint}
       </p>
 
-      <button
+      <button data-usage-id="DeleteRoomSection.button.3"
         type="button"
         onClick={() => void download()}
         disabled={busy || file === 'working'}
@@ -130,7 +130,7 @@ export function DeleteRoomSection({ cardClass, onDeleted }: DeleteRoomSectionPro
       )}
 
       <div className="flex gap-2">
-        <button
+        <button data-usage-id="DeleteRoomSection.button.4"
           type="button"
           onClick={close}
           disabled={busy}
@@ -138,7 +138,7 @@ export function DeleteRoomSection({ cardClass, onDeleted }: DeleteRoomSectionPro
         >
           {ROOM_COPY.deleteRoomCancel}
         </button>
-        <button
+        <button data-usage-id="DeleteRoomSection.button.5"
           type="submit"
           disabled={busy || !password}
           className="flex-1 py-2.5 rounded-xl border border-red-400/30 text-red-400/90 text-xs font-light disabled:opacity-50"

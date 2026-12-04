@@ -271,7 +271,7 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
             </div>
           </div>
           <div className={`${interfaceSize === 100 ? 'order-2 col-span-1' : 'order-3 col-span-2'} sm:order-2 sm:col-span-1`}><ThemePicker compact inline dense={interfaceSize === 100} /></div>
-          <button
+          <button data-usage-id="MainScreen.button.1"
             onClick={() => navigateTo('profile')}
             aria-label="Контекст"
             data-tour="cabinet"
@@ -283,8 +283,8 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
 
       {/* Limit notice */}
       {error&&!modal&&<div role="alert" className={`mb-4 text-sm ${theme.textSecondary}`}><p>{error}</p>
-       {!modal&&<button type="button" className="underline p-2" onClick={()=>void fetchConversations()}>Обновить список</button>}
-       {error.includes('после оплаты')&&<button type="button" className="underline p-2" onClick={()=>navigateTo('tariffs')}>Посмотреть тарифы</button>}
+       {!modal&&<button data-usage-id="MainScreen.button.2" type="button" className="underline p-2" onClick={()=>void fetchConversations()}>Обновить список</button>}
+       {error.includes('после оплаты')&&<button data-usage-id="MainScreen.button.3" type="button" className="underline p-2" onClick={()=>navigateTo('tariffs')}>Посмотреть тарифы</button>}
       </div>}
       {canReorder&&<p className={`mb-4 text-xs ${theme.textMuted}`}>После окончания оплаты останется доступна верхняя беседа. Переместите наверх ту, которую хотите оставить.</p>}
       {limitReached && (
@@ -301,7 +301,7 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
           <div className="flex flex-col items-center justify-center h-full pb-16">
             <p className={`${theme.textSecondary} text-lg font-light mb-2`}>Здесь пока тихо.</p>
             <p className={`${theme.textMuted} text-sm font-light mb-10`}>Начните беседу, когда будете готовы.</p>
-            <button
+            <button data-usage-id="MainScreen.button.4"
               onClick={createNewRoom}
               disabled={busy}
               className={`px-8 py-3.5 rounded-lg border transition-all duration-300 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover}`}
@@ -320,7 +320,7 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
 
               return (
                 <div key={conv.id} className={`relative ${orderingId===conv.id?'ring-1 ring-[#c9a96e] rounded-xl':''}`}>
-                  <button
+                  <button data-usage-id="MainScreen.button.5"
                     onClick={() => openRoom(conv)}
                     className={`
                       w-full text-left px-5 py-4 rounded-xl border transition-all duration-200
@@ -343,7 +343,7 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
                   </button>
 
                   {/* Menu trigger */}
-                  <button
+                  <button data-usage-id="MainScreen.button.6"
                     onClick={(e) => openMenu(e, conv)}
                     type="button" aria-label={`Меню беседы «${title}»`}
                     aria-expanded={isMenuOpen}
@@ -370,13 +370,13 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
                       className={`absolute right-3 top-10 z-20 min-w-[148px] rounded-xl border shadow-lg overflow-hidden ${theme.surface} ${theme.border}`}
                       style={{ boxShadow: '0 8px 24px rgba(0,0,0,0.18)' }}
                     >
-                      <button
+                      <button data-usage-id="MainScreen.button.7"
                         onClick={() => startRename(conv)}
                         className={`w-full text-left px-4 py-3 text-sm font-light transition-colors duration-150 ${theme.textSecondary} ${theme.surfaceHover}`}
                       >
                         Переименовать
                       </button>
-                      <button
+                      <button data-usage-id="MainScreen.button.8"
                         type="button"
                         disabled={busy}
                         onClick={() => void download(conv)}
@@ -384,9 +384,9 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
                       >
                         Скачать
                       </button>
-                      {canReorder&&conversations.length>1&&<button type="button" disabled={busy} onClick={()=>{setOrderingId(conv.id);setOpenMenuId(null);}} className={`w-full text-left px-4 py-3 text-sm ${theme.textSecondary}`}><ArrowUp className="inline w-3.5 h-3.5 mr-1"/>Изменить порядок</button>}
+                      {canReorder&&conversations.length>1&&<button data-usage-id="MainScreen.button.9" type="button" disabled={busy} onClick={()=>{setOrderingId(conv.id);setOpenMenuId(null);}} className={`w-full text-left px-4 py-3 text-sm ${theme.textSecondary}`}><ArrowUp className="inline w-3.5 h-3.5 mr-1"/>Изменить порядок</button>}
                       <div className={`h-px ${theme.divider}`} />
-                      <button
+                      <button data-usage-id="MainScreen.button.10"
                         onClick={() => startDelete(conv)}
                         className={`w-full text-left px-4 py-3 text-sm font-light transition-colors duration-150 text-red-400/70 ${theme.surfaceHover}`}
                       >
@@ -400,7 +400,7 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
             })}
 
             {(
-              <button
+              <button data-usage-id="MainScreen.button.11"
                 type="button"
                 onClick={createNewRoom}
                 disabled={busy}
@@ -440,14 +440,14 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
                 placeholder="Название беседы"
               />
               <div className="flex gap-2">
-                <button
+                <button data-usage-id="MainScreen.button.12"
                   onClick={() => setModal(null)}
                   disabled={busy}
                   className={`flex-1 py-2.5 rounded-lg border text-sm font-light transition-colors duration-200 ${theme.btnBg} ${theme.btnBorder} ${theme.textMuted}`}
                 >
                   Отмена
                 </button>
-                <button
+                <button data-usage-id="MainScreen.button.13"
                   onClick={confirmRename}
                   disabled={busy}
                   className={`flex-1 py-2.5 rounded-lg border text-sm font-light transition-colors duration-200 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`}

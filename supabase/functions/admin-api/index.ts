@@ -11,6 +11,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { adminRpcCall, decideAdminAccess, decodeJwtClaims, parseAdminRequest } from "../_shared/adminGuard.ts";
+import { buildUsageReport, type UsageParams } from '../_shared/productUsageReport.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -102,5 +103,12 @@ Deno.serve(async (req) => {
     return respond(500, { error: "admin_call_failed" });
   }
 
+  if (parsed.action === 'product_usage') {
+    try {
+      const report = buildUsageReport(result.data, parsed.params as unknown as UsageParams);
+      report.meta.enabled = report.meta.enabled === true && Deno.env.get('STAYSEE_PRODUCT_USAGE') === 'on';
+      return respond(200, { ok: true, data: report });
+    } catch { return respond(500, { error: 'admin_call_failed' }); }
+  }
   return respond(200, { ok: true, data: result.data });
 });

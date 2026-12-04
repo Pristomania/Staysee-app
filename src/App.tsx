@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ProductUsageObserver } from './components/ProductUsageObserver';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppProvider, useApp } from './context/AppContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
@@ -33,7 +34,7 @@ import {
   PrivacyPolicyScreen,
   ConsentScreen,
   TariffsScreen,
-} from './components/screens';
+} from './components/screens/usageScreens';
 
 const LOADING_RESET_MS = 8000;
 
@@ -258,6 +259,7 @@ function App() {
         <AppProvider>
           <ThemeProvider>
             <ConversationLeaseProvider>
+              <ProductUsageObserver />
               <CodedApp>
                 <PaywallProvider>
                   <AppContent />

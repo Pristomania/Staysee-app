@@ -51,7 +51,7 @@ export function CrossMemoryToggle({
   const statusShort = enabled ? 'включена' : 'отключена';
 
   const toggleButton = (
-        <button
+        <button data-usage-id="CrossMemoryToggle.button.1"
           type="button"
           role="switch"
           aria-checked={enabled}

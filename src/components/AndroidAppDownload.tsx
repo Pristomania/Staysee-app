@@ -33,7 +33,7 @@ export function AndroidAppDownload({ cardClass, variant }: { cardClass?: string;
   return (
     <div data-android-app-download>
       {variant === 'card' ? (
-        <button
+        <button data-usage-id="AndroidAppDownload.button.1"
           type="button"
           onClick={toggle}
           aria-expanded={open}
@@ -44,7 +44,7 @@ export function AndroidAppDownload({ cardClass, variant }: { cardClass?: string;
         </button>
       ) : (
         <div className="mt-3 text-center">
-          <button
+          <button data-usage-id="AndroidAppDownload.button.2"
             type="button"
             onClick={toggle}
             aria-expanded={open}
@@ -57,7 +57,7 @@ export function AndroidAppDownload({ cardClass, variant }: { cardClass?: string;
       {open && (
         <div className={`${theme.textSecondary} mt-2 px-1 text-xs font-light leading-relaxed ${variant === 'link' ? 'text-center' : ''}`} role="status">
           <p>{ANDROID_DOWNLOAD_HINT}</p>
-          <a href={ANDROID_APK_PATH} download className={`${theme.btnText} mt-2 inline-block underline underline-offset-4`}>
+          <a data-usage-id="AndroidAppDownload.a.3" href={ANDROID_APK_PATH} download className={`${theme.btnText} mt-2 inline-block underline underline-offset-4`}>
             Скачать файл (версия {info.version}, {info.megabytes.toLocaleString('ru-RU')} МБ)
           </a>
         </div>

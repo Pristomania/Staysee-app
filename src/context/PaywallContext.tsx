@@ -34,7 +34,7 @@ export function PaywallDialog({ onGo, onClose, verification }: { onGo: () => voi
           {LOCKED_LABEL}
         </p></>}
         <div className="flex flex-col gap-2">
-          {!verification && <button
+          {!verification && <button data-usage-id="PaywallContext.button.1"
             type="button"
             autoFocus
             onClick={onGo}
@@ -42,7 +42,7 @@ export function PaywallDialog({ onGo, onClose, verification }: { onGo: () => voi
           >
             {PAYWALL_GO}
           </button>}
-          <button
+          <button data-usage-id="PaywallContext.button.2"
             type="button"
             onClick={onClose}
             className={`w-full py-2.5 text-sm font-light ${theme.textMuted} hover:opacity-80`}

@@ -19,7 +19,7 @@ export function HomeScreenInstall({ cardClass, variant }: { cardClass?: string; 
   return (
     <div data-home-screen-install>
       {variant === 'card' ? (
-        <button
+        <button data-usage-id="HomeScreenInstall.button.1"
           type="button"
           onClick={toggle}
           aria-expanded={hintOpen}
@@ -30,7 +30,7 @@ export function HomeScreenInstall({ cardClass, variant }: { cardClass?: string; 
         </button>
       ) : (
         <div className="mt-5 text-center">
-          <button
+          <button data-usage-id="HomeScreenInstall.button.2"
             type="button"
             onClick={toggle}
             aria-expanded={hintOpen}

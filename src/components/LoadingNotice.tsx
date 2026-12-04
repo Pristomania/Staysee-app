@@ -31,8 +31,8 @@ export function LoadingNotice({failed=false,busy=false,fullscreen=false,delayed=
    <p className="text-sm leading-relaxed">{failed?'Не удалось загрузить. Проверьте соединение и попробуйте ещё раз.':'Загружаем…'}</p>
    {!failed&&slow&&<p className={`text-sm ${theme.textSecondary}`}>Загрузка занимает больше времени, чем обычно.</p>}
    {failed&&errorHint&&<p className={`text-sm ${theme.textSecondary}`}>{errorHint}</p>}
-   {(failed||slow)&&onRetry&&<button type="button" disabled={busy} className={action} onClick={retry}>Попробовать снова</button>}
-   {onBack&&<button type="button" className={`${action} block mx-auto`} onClick={onBack}>К беседам</button>}
+   {(failed||slow)&&onRetry&&<button data-usage-id="LoadingNotice.button.1" type="button" disabled={busy} className={action} onClick={retry}>Попробовать снова</button>}
+   {onBack&&<button data-usage-id="LoadingNotice.button.2" type="button" className={`${action} block mx-auto`} onClick={onBack}>К беседам</button>}
   </section>
  </div>;
 }

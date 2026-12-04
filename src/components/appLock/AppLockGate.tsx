@@ -6,6 +6,7 @@ import { appLockSession, rememberAppCodeNotice } from '../../lib/appLockSession'
 import { askFingerprint, nativeBridge } from '../../lib/nativeBiometric';
 import { CodePad } from './CodePad';
 import { NewCode } from './NewCode';
+import { ProductUsageScreenView } from '../ProductUsageScreenView';
 
 /**
  * Covers the app while it waits for the person's code: when the app is opened, after five minutes away from it and after
@@ -157,25 +158,27 @@ export function AppLockGate(props: {
         {children}
       </div>
       {locked && (
-        <div data-app-lock role="dialog" aria-modal="true" aria-label="Введите код" className={`fixed inset-0 z-[2147483000] ${theme.bg} flex flex-col items-center justify-center overflow-y-auto px-6 py-8`}>
+        <div data-app-lock data-usage-screen="app-lock" role="dialog" aria-modal="true" aria-label="Введите код" className={`fixed inset-0 z-[2147483000] ${theme.bg} flex flex-col items-center justify-center overflow-y-auto px-6 py-8`}>
+          <ProductUsageScreenView screen="app-lock" />
           <p className={`${theme.textPrimary} text-lg font-light mb-2`}>Введите код</p>
           <p className={`min-h-5 mb-5 text-xs font-light text-center ${problem ? 'text-red-400/80' : theme.textMuted}`} role="status">
             {problem ?? ''}
           </p>
           <CodePad onCode={(code) => void enter(code)} busy={busy} />
           {touchable && (
-            <button type="button" disabled={busy} onClick={() => void withFingerprint()} className={`mt-6 flex items-center gap-2 text-sm font-light ${theme.btnText}`}>
+            <button data-usage-id="AppLockGate.button.1" type="button" disabled={busy} onClick={() => void withFingerprint()} className={`mt-6 flex items-center gap-2 text-sm font-light ${theme.btnText}`}>
               <Fingerprint className="w-5 h-5 shrink-0" strokeWidth={1.5} />
               Открыть отпечатком
             </button>
           )}
-          <button type="button" disabled={busy} onClick={() => void withPassword()} className={`mt-7 text-xs font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}>
+          <button data-usage-id="AppLockGate.button.2" type="button" disabled={busy} onClick={() => void withPassword()} className={`mt-7 text-xs font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}>
             Забыли код? Войти с паролем
           </button>
         </div>
       )}
       {offering && userId && (
-        <div data-app-code-offer role="dialog" aria-modal="true" aria-label="Код на вход" className={`fixed inset-0 z-[2147483000] ${theme.bg} flex flex-col items-center justify-center overflow-y-auto px-6 py-8`}>
+        <div data-app-code-offer data-usage-screen="app-lock" role="dialog" aria-modal="true" aria-label="Код на вход" className={`fixed inset-0 z-[2147483000] ${theme.bg} flex flex-col items-center justify-center overflow-y-auto px-6 py-8`}>
+          <ProductUsageScreenView screen="app-lock" />
           <p className={`${theme.textPrimary} text-lg font-light mb-4 text-center`}>Поставить код на вход?</p>
           <div className="w-full max-w-xs">
             <NewCode
@@ -187,7 +190,7 @@ export function AppLockGate(props: {
               }}
             />
           </div>
-          <button
+          <button data-usage-id="AppLockGate.button.skipSetup"
             type="button"
             onClick={() => noCode(userId)}
             className={`mt-7 text-sm font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}

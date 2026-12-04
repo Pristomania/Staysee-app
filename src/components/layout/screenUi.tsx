@@ -50,7 +50,7 @@ export function ScreenBackHeader({
     <header
       className={`flex items-center gap-3 sm:gap-4 ${pinned ? 'mb-0' : 'mb-5 sm:mb-6'}`}
     >
-      <button
+      <button data-usage-id="screenUi.button.1"
         type="button"
         onClick={onBack}
         className={`

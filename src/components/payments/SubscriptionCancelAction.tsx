@@ -23,10 +23,10 @@ export function SubscriptionCancelAction({onDisable,paidUntil,planLabel,otherAut
  const until=paidUntil?new Date(paidUntil).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})+' МСК':null;
  return <>
   <details className="text-sm">
-   <summary className={`min-h-11 cursor-pointer py-3 ${theme.textSecondary}`}>Настройки подписки</summary>
+   <summary data-usage-id="SubscriptionCancelAction.summary.1" className={`min-h-11 cursor-pointer py-3 ${theme.textSecondary}`}>Настройки подписки</summary>
    <div className="flex flex-col items-start">
     <PublicDocumentLink document="terms" pinned className={`inline-block min-h-11 py-3 text-sm underline underline-offset-4 ${theme.textSecondary}`}>Условия подписки и возврата</PublicDocumentLink>
-    {allowCancellation&&<button ref={trigger} type="button" onClick={()=>{setError(false);setConfirming(true);}} className={`min-h-11 py-3 underline underline-offset-4 ${theme.textSecondary}`}>Отключить автопродление</button>}
+    {allowCancellation&&<button data-usage-id="SubscriptionCancelAction.button.2" ref={trigger} type="button" onClick={()=>{setError(false);setConfirming(true);}} className={`min-h-11 py-3 underline underline-offset-4 ${theme.textSecondary}`}>Отключить автопродление</button>}
    </div>
   </details>
   {confirming&&createPortal(<dialog ref={dialog} aria-labelledby={heading} aria-describedby={body} onCancel={event=>{if(pending.current)event.preventDefault();else setConfirming(false);}} className={`m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border p-6 shadow-2xl backdrop:bg-black/60 ${theme.surface} ${theme.border} ${theme.textPrimary}`}>
@@ -38,8 +38,8 @@ export function SubscriptionCancelAction({onDisable,paidUntil,planLabel,otherAut
    </div>
    {error&&<p role="alert" className="mt-4 text-sm">Не удалось подтвердить отключение. Автопродление пока не отключено. Попробуйте ещё раз.</p>}
    <div className="mt-6 flex flex-col gap-3">
-    <button ref={keep} type="button" disabled={busy} onClick={()=>setConfirming(false)} className={`min-h-11 rounded-xl border px-4 py-3 ${theme.btnBg} ${theme.btnText} ${theme.btnBorder} disabled:opacity-50`}>Оставить автопродление</button>
-    <button type="button" disabled={busy} aria-busy={busy} onClick={()=>void disable()} className={`min-h-11 rounded-xl px-4 py-3 text-sm ${theme.textSecondary} disabled:opacity-50`}>{busy?'Отключаем…':'Да, отключить автопродление'}</button>
+    <button data-usage-id="SubscriptionCancelAction.button.3" ref={keep} type="button" disabled={busy} onClick={()=>setConfirming(false)} className={`min-h-11 rounded-xl border px-4 py-3 ${theme.btnBg} ${theme.btnText} ${theme.btnBorder} disabled:opacity-50`}>Оставить автопродление</button>
+    <button data-usage-id="SubscriptionCancelAction.button.4" type="button" disabled={busy} aria-busy={busy} onClick={()=>void disable()} className={`min-h-11 rounded-xl px-4 py-3 text-sm ${theme.textSecondary} disabled:opacity-50`}>{busy?'Отключаем…':'Да, отключить автопродление'}</button>
    </div>
   </dialog>,document.body)}
  </>;

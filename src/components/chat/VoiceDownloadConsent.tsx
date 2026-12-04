@@ -46,7 +46,7 @@ export function VoiceDownloadConsent(props: {
           {`Для этого нужно один раз скачать голосовой пакет, около ${sizeLabel}. Потом он останется в браузере, и качать заново не придётся.`}
         </p>
         <div className="flex gap-2 mt-2.5">
-          <button
+          <button data-usage-id="VoiceDownloadConsent.button.1"
             ref={downloadButtonRef}
             type="button"
             onClick={onAccept}
@@ -55,7 +55,7 @@ export function VoiceDownloadConsent(props: {
           >
             Скачать
           </button>
-          <button
+          <button data-usage-id="VoiceDownloadConsent.button.2"
             type="button"
             onClick={onCancel}
             aria-label="Отказаться от загрузки голосового пакета"

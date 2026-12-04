@@ -75,7 +75,7 @@ export function ConversationCrossMemoryToggle({
             </p>
           )}
         </div>
-        <button
+        <button data-usage-id="ConversationCrossMemoryToggle.button.1"
           type="button"
           role="switch"
           aria-checked={confirmedEnabled}

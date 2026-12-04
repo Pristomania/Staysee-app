@@ -37,7 +37,7 @@ export function ImagesConsentCard(props: {
           Нажимая «Даю согласие», вы соглашаетесь на обработку картинок на этих условиях. Согласие запоминается, больше мы не спросим.
         </p>
         <div className="flex gap-2 mt-2.5">
-          <button
+          <button data-usage-id="ImagesConsentCard.button.1"
             ref={acceptRef}
             type="button"
             onClick={onAccept}
@@ -46,7 +46,7 @@ export function ImagesConsentCard(props: {
           >
             Даю согласие
           </button>
-          <button
+          <button data-usage-id="ImagesConsentCard.button.2"
             type="button"
             onClick={onCancel}
             aria-label="Не прикреплять картинку"

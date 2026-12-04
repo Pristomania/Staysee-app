@@ -75,7 +75,7 @@ export function ConversationScopePicker({
       ref={detailsRef}
       className={`group rounded-lg border ${theme.border} ${theme.surface}`}
     >
-      <summary className={`flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 outline-offset-4 [&::-webkit-details-marker]:hidden ${theme.textPrimary}`}>
+      <summary data-usage-id="ConversationScopePicker.summary.1" className={`flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 outline-offset-4 [&::-webkit-details-marker]:hidden ${theme.textPrimary}`}>
         <span className={`${theme.textSecondary} text-xs`}>Беседа:</span>
         <span className="min-w-0 flex-1 truncate text-sm">{selectedTitle}</span>
         <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" strokeWidth={1.5} />
@@ -83,7 +83,7 @@ export function ConversationScopePicker({
       <ul aria-label="Выбрать беседу" className={`max-h-60 overflow-y-auto overscroll-contain border-t p-1 ${theme.border}`}>
         {options.map((option) => (
           <li key={option.id}>
-            <button type="button" aria-pressed={option.id === selectedId}
+            <button data-usage-id="ConversationScopePicker.button.2" type="button" aria-pressed={option.id === selectedId}
               className={`w-full rounded-md px-3 py-3 text-left text-sm break-words ${theme.surfaceHover} ${theme.textPrimary} ${option.id === selectedId ? 'font-medium underline decoration-current/40 underline-offset-4' : ''}`}
               onClick={(event) => {
                 const container = event.currentTarget.closest('details');
@@ -103,7 +103,7 @@ export function ConversationScopePicker({
 
   return (
     <div className="relative">
-      <button
+      <button data-usage-id="ConversationScopePicker.button.1"
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={`${card} flex items-center gap-3 px-4 py-3 text-left ${theme.surfaceHover} transition-colors`}
@@ -137,7 +137,7 @@ export function ConversationScopePicker({
             const isActive = c.id === selectedId;
             return (
               <li key={c.id}>
-                <button
+                <button data-usage-id="ConversationScopePicker.button.2"
                   type="button"
                   role="option"
                   aria-selected={isActive}

@@ -10,7 +10,7 @@ export function PublicDocumentLink({document, children, className, pinned = fals
   const link = PUBLIC_LEGAL_LINKS[document];
   const meta = document in PUBLIC_DOCUMENT_META ? PUBLIC_DOCUMENT_META[document as keyof typeof PUBLIC_DOCUMENT_META] : null;
   const path = pinned && meta ? link.path.replace('.html', `-v${meta.version}-${meta.sha256.slice(0, 12)}.html`) : link.path;
-  return <a href={`${PUBLIC_SITE_URL}${path}`} target="_blank" rel="noopener noreferrer" className={className}>
+  return <a data-usage-id="PublicLegalLinks.a.1" data-usage-variant={document} href={`${PUBLIC_SITE_URL}${path}`} target="_blank" rel="noopener noreferrer" className={className}>
     {children ?? link.label}
   </a>;
 }
