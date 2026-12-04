@@ -7,6 +7,11 @@ export const ROOM_COPY = {
   createRoom: 'Создать комнату',
   alreadyHaveRoom: 'У меня уже есть комната',
   leaveRoom: 'Выйти из комнаты',
+  // After the press: where to leave. «Only here» keeps the room open on the other phones and computers of the person.
+  leaveRoomWhere: 'Где выйти?',
+  leaveRoomHere: 'Только на этом устройстве',
+  leaveRoomEverywhere: 'На всех устройствах',
+  leaveRoomCancel: 'Отмена',
   // Also true for a room deleted in the last 3 months: its sign-in record is kept that long (migration 093), then the
   // daily clean-up erases it. The exact day is shown after signing in (it is not given to whoever only types an address).
   roomExistsEmail:

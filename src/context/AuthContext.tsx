@@ -46,7 +46,7 @@ interface AuthContextType {
   /** `captchaToken`: the proof of the "I am not a robot" check, asked by the gateway after 3 wrong passwords (src/lib/signInGuard.ts). */
   signIn: (email: string, password: string, captchaToken?: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, consents?: SignUpConsents, captchaToken?: string) => Promise<SignUpResult>;
-  signOut: (options?: { resetAppCode?: boolean }) => Promise<void>;
+  signOut: (options?: { resetAppCode?: boolean; scope?: 'local' | 'global' }) => Promise<void>;
   refreshProfile: () => Promise<void>;
   completePasswordRecovery: () => void;
   /** Выйти со смены пароля без сохранения — сброс флага, URL и сессии recovery. */
@@ -376,14 +376,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  async function signOut(options: { resetAppCode?: boolean } = {}) {
+  async function signOut(options: { resetAppCode?: boolean; scope?: 'local' | 'global' } = {}) {
     // Keep the device code on ordinary logout; only the explicit password fallback resets it.
     const leaving = identityRef.current.ownerId;
     if (options.resetAppCode && leaving) removeAppCode(window.localStorage, leaving);
     appLockSession.close();
     clearPasswordRecoveryPending();
     setPasswordRecoveryPending(false);
-    await supabase.auth.signOut();
+    // «local» closes only this device; without a word every device of the account is signed out (the default of the library).
+    await supabase.auth.signOut({ scope: options.scope ?? 'global' });
   }
 
   function completePasswordRecovery() {

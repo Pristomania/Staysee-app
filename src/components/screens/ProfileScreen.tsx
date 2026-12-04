@@ -9,7 +9,6 @@ import {
   Feather,
   FileText,
   Gauge,
-  LogOut,
   MessageCircle,
   ScrollText,
   Shield,
@@ -25,6 +24,7 @@ import { DeleteRoomSection } from '../DeleteRoomSection';
 import { AppLockSection } from '../appLock/AppLockSection';
 import { CabinetRow } from '../CabinetRow';
 import { HomeScreenInstall } from '../HomeScreenInstall';
+import { LeaveRoomSection } from '../LeaveRoomSection';
 import { EmailMarketingPreferences } from '../marketing/EmailMarketingPreferences';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
 
@@ -176,14 +176,7 @@ export function ProfileScreen() {
       </section>
 
       <section className="space-y-1.5" aria-label="Управление комнатой">
-      <button
-        type="button"
-        onClick={() => void signOut()}
-        className={`${card} w-full flex items-center gap-3 px-4 py-3.5 ${theme.surfaceHover}`}
-      >
-        <LogOut className={`w-4 h-4 ${theme.textSecondary} opacity-75`} strokeWidth={1.5} />
-        <span className={`${theme.textSecondary} text-sm font-light`}>{ROOM_COPY.leaveRoom}</span>
-      </button>
+      <LeaveRoomSection cardClass={card} />
 
       <ThemePicker />
 
