@@ -1,0 +1,54 @@
+name: Functions build safety
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/build-functions-safe*'
+      - 'scripts/build-functions-checked.sh'
+      - 'scripts/prepare-functions-safe.mjs'
+      - 'scripts/functions-build-safety-install.py'
+      - 'docs/operations/functions-build-safety.md'
+      - '.github/workflows/functions-build-safety.yml'
+  push:
+    branches:
+      - 'codex/functions-build-safety-public-20261204'
+    paths:
+      - 'scripts/build-functions-safe*'
+      - 'scripts/build-functions-checked.sh'
+      - 'scripts/prepare-functions-safe.mjs'
+      - 'scripts/functions-build-safety-install.py'
+      - '.github/workflows/functions-build-safety.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-fixtures:
+    name: Linux builder failure fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate compatibility entrypoint
+        run: node --check scripts/prepare-functions-safe.mjs
+      - name: Exercise atomic exchange, locks and guarded installation
+        run: python3 scripts/build-functions-safe.test.py
+
+  offline-regression:
+    name: Application offline regression
+    # Existing memory CLI fixtures intentionally use absolute Windows paths.
+    # Linux-specific builder behavior is exercised by linux-fixtures above.
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:offline
