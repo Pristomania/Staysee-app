@@ -1,5 +1,5 @@
--- 170: conditional future discounts; absorbed losses never become customer debt.
--- New conditional selection stays blocked until reviewed legal version/hash are configured.
+-- 171: conditional future discounts; absorbed losses never become customer debt.
+-- Rules1.1 are already published; admissions remain OFF until an explicit rollout.
 ALTER TABLE public.referral_settings ADD COLUMN conditional_rules_version text,
  ADD COLUMN conditional_rules_hash text CHECK(conditional_rules_hash IS NULL OR conditional_rules_hash~'^[a-f0-9]{64}$');
 ALTER TABLE public.referral_reservations ADD COLUMN conditional_discount boolean NOT NULL DEFAULT false,
@@ -160,6 +160,14 @@ BEGIN
     INSERT INTO public.referral_service_costs(user_id,source_order_id,reservation_id,reference,amount_kopecks,state)
      VALUES(reward.beneficiary_id,o.id,r.id,p_operator_reference||':'||r.id::text,amount,'committed');
     left_cover:=left_cover-amount;
+    IF r.subscription_id IS NOT NULL AND r.due_at IS NOT NULL THEN
+     SELECT * INTO s FROM public.billing_subscriptions WHERE id=r.subscription_id;
+     SELECT * INTO p FROM public.billing_product_prices WHERE product_id=s.plan_id;
+     INSERT INTO public.referral_notices(user_id,reference,reservation_id,subscription_id,due_at,base_kopecks,previous_bonus_kopecks,bonus_kopecks,reversed_kopecks)
+      VALUES(reward.beneficiary_id,p_operator_reference||':protected:'||r.id::text,r.id,r.subscription_id,r.due_at,
+       CASE WHEN r.price_revision=p.revision THEN p.amount_kopecks ELSE NULL END,r.amount_kopecks,r.amount_kopecks,delta);
+     notified:=true;
+    END IF;
    END IF;
   END LOOP;
   -- Attribute already consumed points to their spend, so a later own return
@@ -202,7 +210,10 @@ BEGIN
   FROM public.referral_notices n
   LEFT JOIN LATERAL(
    SELECT o.paid_at,o.amount_kopecks FROM public.billing_checkout_details d JOIN public.billing_live_orders o ON o.id=d.order_id
-   WHERE n.subscription_id=d.subscription_id AND n.due_at=d.due_at AND d.phase='renewal'
+   WHERE o.user_id=auth.uid() AND d.phase='renewal' AND (
+    n.subscription_id=d.subscription_id AND n.due_at=d.due_at
+    OR d.order_id=(SELECT order_id FROM public.referral_reservations WHERE id=n.reservation_id)
+   )
    LIMIT 1
   )paid ON true
   WHERE n.user_id=auth.uid() AND n.dismissed_at IS NULL ORDER BY n.created_at DESC,n.id DESC LIMIT p_limit OFFSET p_offset
@@ -252,3 +263,40 @@ BEGIN
 END$$;
 REVOKE ALL ON FUNCTION public.admin_referral_expenses(uuid,timestamptz,timestamptz,integer,integer) FROM PUBLIC,anon,authenticated,service_role,staysee_billing_worker;
 GRANT EXECUTE ON FUNCTION public.admin_referral_expenses(uuid,timestamptz,timestamptz,integer,integer) TO service_role;
+
+-- Only new invitations/selections use published rules1.1. Existing consent is immutable.
+ALTER TABLE public.referral_links ALTER COLUMN rules_version SET DEFAULT '1.1',
+ ALTER COLUMN rules_hash SET DEFAULT '381d6a4ed94b99f5edd3ed13dfcbd906ee8e80eafb462fd512a46d56fb8fe1dc';
+UPDATE public.referral_settings SET conditional_rules_version='1.1',
+ conditional_rules_hash='381d6a4ed94b99f5edd3ed13dfcbd906ee8e80eafb462fd512a46d56fb8fe1dc' WHERE singleton;
+
+-- Admissions must cross the authenticated edge handler as well as the DB flag.
+-- Read/history/dismissal stay owner-scoped. Only the server's service key can
+-- invoke mutation wrappers with the user verified by Auth; the browser cannot
+-- forge that argument or bypass the edge pause flag through PostgREST.
+REVOKE ALL ON FUNCTION public.claim_referral_invitation(text),public.set_my_renewal_bonus(uuid,boolean,bigint,integer,timestamptz,bigint,boolean,text,text) FROM authenticated;
+CREATE FUNCTION public.claim_referral_from_api(p_user_id uuid,p_code text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE prior_sub text:=current_setting('request.jwt.claim.sub',true); result jsonb;
+BEGIN
+ IF p_user_id IS NULL THEN RAISE EXCEPTION 'unauthorized'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',p_user_id::text,true);
+ BEGIN result:=public.claim_referral_invitation(p_code);
+ EXCEPTION WHEN OTHERS THEN PERFORM set_config('request.jwt.claim.sub',coalesce(prior_sub,''),true); RAISE; END;
+ PERFORM set_config('request.jwt.claim.sub',coalesce(prior_sub,''),true);
+ RETURN result;
+END$$;
+CREATE FUNCTION public.set_referral_bonus_from_api(p_user_id uuid,p_subscription_id uuid,p_enabled boolean,p_expected_bonus_kopecks bigint,
+ p_expected_price_kopecks integer DEFAULT NULL,p_expected_due_at timestamptz DEFAULT NULL,p_expected_price_revision bigint DEFAULT NULL,
+ p_conditional_discount boolean DEFAULT false,p_rules_version text DEFAULT NULL,p_rules_hash text DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE prior_sub text:=current_setting('request.jwt.claim.sub',true); result jsonb;
+BEGIN
+ IF p_user_id IS NULL THEN RAISE EXCEPTION 'unauthorized'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',p_user_id::text,true);
+ BEGIN result:=public.set_my_renewal_bonus(p_subscription_id,p_enabled,p_expected_bonus_kopecks,p_expected_price_kopecks,p_expected_due_at,p_expected_price_revision,p_conditional_discount,p_rules_version,p_rules_hash);
+ EXCEPTION WHEN OTHERS THEN PERFORM set_config('request.jwt.claim.sub',coalesce(prior_sub,''),true); RAISE; END;
+ PERFORM set_config('request.jwt.claim.sub',coalesce(prior_sub,''),true);
+ RETURN result;
+END$$;
+REVOKE ALL ON FUNCTION public.claim_referral_from_api(uuid,text),public.set_referral_bonus_from_api(uuid,uuid,boolean,bigint,integer,timestamptz,bigint,boolean,text,text) FROM PUBLIC,anon,authenticated,service_role,staysee_billing_worker;
+GRANT EXECUTE ON FUNCTION public.claim_referral_from_api(uuid,text),public.set_referral_bonus_from_api(uuid,uuid,boolean,bigint,integer,timestamptz,bigint,boolean,text,text) TO service_role;

@@ -4,7 +4,7 @@ export function conditionalRenewalReady(version:string|null,hash:string|null,doc
  return version!==null&&version!=='1.0'&&hash!==null&&version===document.version&&hash===document.hash;
 }
 export function referralNoticeText(n:ReferralNotice):string{
- const reason='По покупке по вашему приглашению оформлен возврат. Бонусный баланс скорректирован.';
+ const reason='После возврата покупки по вашему приглашению бонусный баланс скорректирован. Отменено баллов: '+money(n.reversedKopecks)+'.';
  if(n.paidAt!==null&&n.paidKopecks!==null)return reason+' За продление '+new Date(n.paidAt).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'})+' списано '+money(n.paidKopecks)+' ₽.';
  if(n.payableKopecks!==null&&n.previousPayableKopecks!==null)return reason+' Стоимость следующего продления после корректировки — '+money(n.payableKopecks)+' ₽'+(n.payableKopecks!==n.previousPayableKopecks?' вместо '+money(n.previousPayableKopecks)+' ₽':'')+(n.dueAt?' · '+new Date(n.dueAt).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'}):'')+'.';
  return reason+' Уже проведённые оплаты не меняются; дополнительных списаний нет.';

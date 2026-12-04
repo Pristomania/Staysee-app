@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {referralDatabase,referralQuote,referralBuy,uid,other,rpc,scalar,selectRenewalBonus} from './lib/referral-test-db.mjs';
+import {referralDatabase,referralQuote,referralBuy,uid,other,rpc,scalar,selectRenewalBonus,asUser} from './lib/referral-test-db.mjs';
 const confirm=(db,o)=>scalar(db,'select confirm_billing_live_order($1,$2) as value',[o.id,o.amount_kopecks]);
 const refund=(db,o,n=o.amount_kopecks,key='correction-return')=>scalar(db,'select apply_referral_refund($1,$2,$3) as value',[o.id,n,key]);
 async function setup(){
@@ -70,7 +70,7 @@ test('legacy promised reserve is service-funded and becomes a realized cost only
   await db.query('update billing_subscriptions set paid_until=(select paid_access_until from user_usage_tiers where user_id=$1),next_charge_at=(select paid_access_until from user_usage_tiers where user_id=$1) where id=$2',[uid,s.id]);
   await db.query('update referral_reservations set due_at=(select next_charge_at from billing_subscriptions where id=$1) where subscription_id=$1',[s.id]);
   const o=await scalar(db,'select prepare_billing_renewal($1) as value',[s.id]);await confirm(db,o);
-  assert.equal(await costs(db),11827);assert.equal((await rpc(db,'get_my_referral_notices',[0,20])).rows.length,1);
+  assert.equal(await costs(db),11827);const notices=await rpc(db,'get_my_referral_notices',[0,20]);assert.equal(notices.rows.length,1);assert.equal(notices.rows[0].paidKopecks,237173);
  }finally{await db.close();}
 });
 test('conditional consent is unavailable against old or mismatching published rules',async()=>{
@@ -121,5 +121,12 @@ test('a refund notice remains visible after the affected charge and reports its 
   const o=await scalar(db,'select prepare_billing_renewal($1) as value',[s.id]);assert.equal(o.amount_kopecks,249000);await confirm(db,o);
   const notices=await rpc(db,'get_my_referral_notices',[0,20]);assert.equal(notices.rows.length,1);assert.equal(notices.rows[0].paidKopecks,249000);assert.ok(notices.rows[0].paidAt);
   assert.notEqual(notices.rows[0].dueAt,(await rpc(db,'get_my_referral_renewal',[s.id])).nextChargeAt);
+ }finally{await db.close();}
+});
+test('ordinary PostgREST clients cannot bypass the edge admission gate through direct mutation RPCs',async()=>{
+ const {db,s}=await setup();try{
+  await assert.rejects(asUser(db,()=>db.query('select claim_referral_invitation($1)',['a'.repeat(32)])),/permission denied/);
+  await assert.rejects(asUser(db,()=>db.query('select set_my_renewal_bonus($1,false,0)',[s.id])),/permission denied/);
+  await assert.rejects(asUser(db,()=>db.query('select claim_referral_from_api($1,$2)',[other,'a'.repeat(32)])),/permission denied/);
  }finally{await db.close();}
 });

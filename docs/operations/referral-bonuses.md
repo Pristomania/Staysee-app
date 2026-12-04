@@ -1,4 +1,4 @@
-# Referral bonuses: disabled preparation and rollout gates
+# Referral bonuses: rollout gates and servicing
 
 This branch prepares5% off the invitee's first purchase and5% of its paid service amount for the inviter, after72hours. One point=one ruble; all calculations use integer kopecks, floor percentages, bonus cap30%. No reward for later purchases/renewals. There is no live activation migration or test charge here.
 
@@ -6,13 +6,13 @@ This branch prepares5% off the invitee's first purchase and5% of its paid servic
 
 1. Reconcile public program/offer/privacy rules and operational refund handling. Do not silently add an advertisement permission or open signup.
 2. Verify unused migration numbers166–169 against current main and production migration history. These were renumbered after main published offer165. Back up DB and complete functions tree. Never deploy a four-handler partial overlay.
-3. Apply166ledger,167checkout,168renewal,169admin in timestamp order. `referral_settings.enabled` remainsfalse. These functions are interdependent; no user traffic to the new feature before all four migrations.
+3. Apply166ledger,167checkout,168renewal,169admin and171refund corrections atomically. Migration170 belongs to the independently published offer1.17; do not reapply it. `referral_settings.enabled` remainsfalse. These functions are interdependent; no user traffic to the new feature before all five migrations.
 4. Publish the entire checked backend, including `robokassa-referral`, updated billing/admin functions and shared modules. Keep `verify_jwt=true` on the referral route; it is not a public webhook. Preserve existing webhook signature and billing-worker bearer protection.
 5. Only after schema and backend are verified, set `STAYSEE_REFERRALS_INSTALLED=1`. This is the **servicing** switch: wallet/history reads, release of existing reserves and maturation of promised rewards. Leave it1 when later pausing admissions.
 6. Publish customer UI with `VITE_STAYSEE_REFERRALS_ENABLED=1` only when the installed route is healthy. This is a build-time UI flag, not authorization or an admission toggle. Old customer tabs retain legacy full-price protocol; eligible invitation purchases require an updated tab.
 7. Admission requires BOTH server `STAYSEE_REFERRALS_ENABLED=1` and DB `referral_settings.enabled=true`, after separate authorization. Until then no new invited purchases or bonus selections. Existing signed order snapshots and liabilities must remain serviceable.
 
-The current task does not perform steps1–7 on production, does not alter Robokassa settings, and does not change public prices or registration.
+Publication is authorized by the owner after verification. Do not alter Robokassa settings, public prices or registration as part of this rollout. Keep admissions disabled until the backend and customer bundle have been verified.
 
 ## Pause, not erasure
 
@@ -24,7 +24,7 @@ To pause an admitted program, disable DBadmissions and the server admission flag
 - Bonus renewal selection carries exact current gross price, revision, due timestamp and discount. UI shows the proposed net debit before selection. Stale consent is rejected.
 - Price/cycle changes hold that subscription for re-consent and enqueue a fixed owner/customer message. Removing a stale reserve does NOT authorize a higher full debit. A new valid bonus selection or a separate explicit full-price confirmation releases the hold; existing notice requirements remain in force. Held subscriptions are excluded from subsequent batches without starving others.
 - Callback after a definitive failure/release records paid-but-unfulfilled money for reconciliation, never blindly fulfils a discounted pack. Unknown transport outcome keeps its reservation and is never automatically retried as another financial operation.
-- A paid-but-unfulfilled order still settles its own held points. Verified full refund restores only customer-funded points, once. Migration170 replaces referral-refund debt with service absorption: reverse free points, then explicitly conditional future renewal discounts; immutable order prices and legacy guarantees remain protected. No card top-up or future-reward withholding.
+- A paid-but-unfulfilled order still settles its own held points. Verified full refund restores only customer-funded points, once. Migration171 replaces referral-refund debt with service absorption: reverse free points, then explicitly conditional future renewal discounts; immutable order prices and legacy guarantees remain protected. No card top-up or future-reward withholding.
 - Existing full-refund admin button invokes exact-order entitlement+bonus correction atomically. Partial-refund screen records cumulative returned money for bonus reconciliation only; separately reconcile access/remaining package. It does not call provider refund APIs.
 - Owner history shows only that owner's operation kind, time and deltas. No counterparty identity, order/source ID, tier or conversation data. Admin financial operations require current authenticated admin and recent password as before.
 
@@ -34,9 +34,10 @@ PGlite SQL tests run in the default offline suite; no production DB environment 
 
 Deferred nonblocking polish: owner/time quote index, bounded retention cleanup of unused expired quotes; per-account direct invitation-claim attempt limit and scaling of the global invitation graph lock. Review these before broad program traffic. Do not imply the disabled preparation already collected any referral data.
 
-## Refund correction supplement (170, prepared only)
+## Refund correction supplement (171)
 
-- Conditional renewal selection requires reviewed `referral_settings.conditional_rules_version/hash` and matching published frontend metadata, explicit full-price/reduced-discount consent. Both DB fields start NULL; do not enable new admissions until the document chat supplies the approved version/hash and all source constants/pinned URLs match. Old1.0 terms cannot authorize the new mechanism.
+- Conditional renewal selection requires reviewed `referral_settings.conditional_rules_version/hash` and matching published frontend metadata, explicit full-price/reduced-discount consent. Migration171 installs approved rules1.1, SHA256 `381d6a4ed94b99f5edd3ed13dfcbd906ee8e80eafb462fd512a46d56fb8fe1dc`, without enabling admissions. Existing consents retain their recorded version. Old1.0 terms cannot authorize the new mechanism.
+- Invitation claims and renewal bonus mutations are service-role-only RPCs (`claim_referral_from_api`, `set_referral_bonus_from_api`), called after Auth verifies the bearer owner. Ordinary authenticated clients cannot bypass the edge admission switch through direct mutation RPCs. Owner reads, history and notice dismissal remain owner-scoped.
 - Old six-argument clients can remove an existing reservation, but cannot create new guaranteed reservations. A previously confirmed guaranteed reserve never becomes conditional retroactively.
 - Frozen payment forms and sent/unknown charges are never repriced. Revoked funding becomes a `referral_service_costs` commitment; payment realizes the expense, definitive release cancels it without returning invalid points. Already spent rewards become a service expense. A later refund of that discounted purchase recovers the service-funded portion instead of minting it as user points.
 - Financial costs include the source order, beneficiary, reservation, original/recovered amounts and state/timestamps. Admin “Баллы” has a separate expense report, by recording dates (Moscow), showing current states for that cohort. This is management accounting for discounts, not tax expense recognition under USN6%.

@@ -6,6 +6,7 @@ const id='11111111-1111-4111-8111-111111111111';
 const notice={id,reason:'invited_purchase_refund',createdAt:'2026-12-04T10:00:00Z',reversedKopecks:60000,previousPayableKopecks:189000,payableKopecks:249000,dueAt:'2026-12-20T10:00:00Z',paidAt:null,paidKopecks:null} as const;
 const api=(value:unknown)=>createReferralApi({baseUrl:'https://example.invalid/supabase',anonKey:'public',userId:id,session:async()=>({userId:id,token:'fictional'}),fetch:async()=>Response.json(value)});
 test('notice explains a future correction and actual affected-cycle debit after payment, never next-cycle price',()=>{
+ assert.match(referralNoticeText(notice),/600/,'the amount of reversed points must be visible');
  assert.match(referralNoticeText(notice),/следующего продления/i);assert.match(referralNoticeText(notice),/2.490/);assert.doesNotMatch(referralNoticeText(notice),/списано/i);
  const paid=referralNoticeText({...notice,paidAt:'2026-12-20T10:01:00Z',paidKopecks:249000});assert.match(paid,/списано/i);assert.doesNotMatch(paid,/будет списано/i);
  assert.match(referralNoticeText({...notice,previousPayableKopecks:null,payableKopecks:null,dueAt:null}),/бонусный баланс/i);
