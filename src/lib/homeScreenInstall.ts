@@ -4,16 +4,69 @@
  * ask for. Now there is no manifest and no system window: the button only says where the phone's own button is, and the phone makes a shortcut
  * that opens this page. The APK (a real app, to download) is a different thing with a different button.
  *
- * Two hints, by what the phone is: iPhone and iPad (the button is under «Поделиться»), another phone (the menu of the browser).
+ * Two kinds of words, by what the phone is: iPhone and iPad (numbered steps in the words of Apple's own guide, by the browser the person is in:
+ * Safari, another browser, or a window inside another app), another phone (the menu of the browser).
  * Nothing is shown where it is not needed: the page is already open from the home screen, it is inside the Android app, or it is a computer.
  */
 
 export type InstallWay = 'share' | 'menu' | 'none';
 
 export const HOME_SCREEN_HINT = {
-  share: 'В Safari нажмите «Поделиться» внизу экрана и выберите «На экран «Домой»». Появится значок, который открывает эту страницу. Это не скачивание приложения.',
   menu: 'Откройте меню браузера (три точки) и выберите «Добавить на главный экран». Появится значок, который открывает эту страницу. Это не скачивание приложения.',
 } as const;
+
+/** Where the iPhone's person is: Safari itself, another browser (Chrome, Yandex Browser, Firefox...), or a window inside another app (Telegram, Instagram...). */
+export type IphoneBrowser = 'safari' | 'other' | 'inapp';
+
+export interface InstallGuide {
+  intro: string;
+  steps: string[];
+}
+
+const OTHER_BROWSER = /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|YaBrowser|DuckDuckGo|GSA\/|Vivaldi|Brave|Mercury/i;
+const INSIDE_APP = /Instagram|FBAN|FBAV|FB_IAB|Line\/|MicroMessenger|VKClient|Telegram|Snapchat|Twitter|TikTok|musical_ly|Pinterest|LinkedInApp|WhatsApp|Viber|OKApp/i;
+
+export function iphoneBrowser(userAgent: string): IphoneBrowser {
+  if (INSIDE_APP.test(userAgent)) return 'inapp';
+  if (OTHER_BROWSER.test(userAgent)) return 'other';
+  // A window inside an app is the engine of Safari without its mark.
+  return /Safari\//.test(userAgent) ? 'safari' : 'inapp';
+}
+
+/** The steps in Safari follow Apple's guide («Добавление значка сайта на экран «Домой»»). Where the Share button is depends on the layout of the tabs. */
+const SAFARI_STEPS = [
+  'Нажмите кнопку «Поделиться»: квадрат со стрелкой вверх. Если такой кнопки не видно, нажмите «Меню страницы» (три точки рядом со строкой адреса) и в нём «Поделиться».',
+  'Листайте список вниз и нажмите «На экран "Домой"».',
+  'Если такого пункта нет, в самом низу списка нажмите «Редактировать действия» и добавьте «На экран "Домой"», затем найдите его в списке.',
+  'Если на экране есть «Открыть как веб-приложение»: с этим вариантом страница открывается на весь экран, как приложение, без него в Safari. Оставьте как удобнее.',
+  'Нажмите «Добавить». Значок «StaySee» появится на экране «Домой». Если его не видно, пролистайте экраны вправо: он мог встать на следующий экран.',
+];
+
+export function iphoneGuide(browser: IphoneBrowser): InstallGuide {
+  if (browser === 'other') {
+    return {
+      intro: 'В этом браузере нужной кнопки может не быть, поэтому надёжнее добавить значок через Safari. Значок открывает эту страницу, приложение не скачивается. Это не скачивание приложения.',
+      steps: [
+        'Нажмите на строку адреса и скопируйте адрес страницы.',
+        'Откройте Safari (значок компаса). Вставьте скопированный адрес в строку и перейдите на страницу.',
+        ...SAFARI_STEPS,
+      ],
+    };
+  }
+  if (browser === 'inapp') {
+    return {
+      intro: 'Вы открыли страницу внутри другого приложения (например, Telegram или Instagram). Там значок на экран «Домой» добавить нельзя, сначала откройте страницу в Safari.',
+      steps: [
+        'Откройте меню страницы (чаще всего три точки или значок компаса в углу окна) и выберите «Открыть в Safari» (в некоторых приложениях «Открыть в браузере»).',
+        ...SAFARI_STEPS,
+      ],
+    };
+  }
+  return {
+    intro: 'Появится значок, который открывает эту страницу. Это не скачивание приложения.',
+    steps: SAFARI_STEPS,
+  };
+}
 
 export interface InstallEnv {
   userAgent: string;
@@ -46,4 +99,8 @@ export function currentInstallWay(): InstallWay {
     standalone = false;
   }
   return installWay({ userAgent: navigator.userAgent ?? '', standalone, native: isNativeApp() });
+}
+
+export function currentIphoneGuide(): InstallGuide {
+  return iphoneGuide(iphoneBrowser(typeof navigator === 'undefined' ? '' : (navigator.userAgent ?? '')));
 }

@@ -29,7 +29,7 @@ export function buildVersionedPages() {
   const docs = readLegalDocs();
   const pages = buildSitePages(docs);
   const pinned = {};
-  for (const [key, file, splitLevel] of [['offer', 'offer', 2], ['privacy', 'app-privacy', 2], ['consent', 'consent', 3]]) {
+  for (const [key, file, splitLevel] of [['offer', 'offer', 2], ['privacy', 'app-privacy', 2], ['consent', 'consent', 3], ['referralRules', 'referral-rules', 2]]) {
     const version = parseLegalDocument(docs[key], {splitLevel}).version;
     const hash = createHash('sha256').update(docs[key]).digest('hex');
     pinned[`${file}-v${version}-${hash.slice(0, 12)}.html`] = pages[`${file}.html`];
