@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DynamicsReadyBell } from '../DynamicsReadyBell';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
@@ -19,6 +19,7 @@ import { counterLine, renewalLine } from '../../lib/messageCounter';
 import { VoiceMinutesLine } from '../VoiceMinutesLine';
 import { BillingCheckNotice } from '../payments/BillingCheckNotice';
 import { ROOM_COPY } from '../../lib/roomCopy';
+import { documentsOpenOnReturn, setDocumentsOpenOnReturn } from '../../lib/cabinetDocuments';
 import { DeleteAccountDataSection } from '../DeleteAccountDataSection';
 import { DeleteRoomSection } from '../DeleteRoomSection';
 import { AppLockSection } from '../appLock/AppLockSection';
@@ -40,7 +41,10 @@ export function ProfileScreen() {
   } = useApp();
   const { theme } = useTheme();
   const { tier, plan: currentPlan, counter, loaded: planLoaded, checking, verificationError, refresh: refreshBilling } = usePlan();
-  const [legalOpen, setLegalOpen] = useState(false);
+  const [legalOpen, setLegalOpen] = useState(() => documentsOpenOnReturn());
+  // The list stays open on the way back from a document; leaving for anything else forgets it.
+  const keepDocuments = useRef(false);
+  useEffect(() => () => { setDocumentsOpenOnReturn(keepDocuments.current); }, []);
 
   const card = `rounded-xl border ${theme.surface} ${theme.border}`;
 
@@ -64,6 +68,11 @@ export function ProfileScreen() {
         />
       )}
     >
+      {user?.email && (
+        <p className={`${theme.textMuted} mb-4 text-xs font-light leading-relaxed`}>
+          {ROOM_COPY.signedInAs} <span className={`${theme.textSecondary} break-all`}>{user.email}</span>
+        </p>
+      )}
       {(!planLoaded || verificationError) && <BillingCheckNotice checking={checking} error={verificationError} onRetry={() => void refreshBilling()} />}
       {counter && (
         <div className={`${card} px-4 py-3 mb-6`}>
@@ -149,6 +158,7 @@ export function ProfileScreen() {
                 theme={theme}
                 cardClass={card}
                 onClick={() => {
+                  keepDocuments.current = true;
                   navigateTo(screen, { legalReturnScreen: 'profile' });
                 }}
               />
