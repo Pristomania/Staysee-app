@@ -18,6 +18,25 @@ describe('the home screen shortcut', () => {
   });
 });
 
+describe('the icon and the name of the shortcut on the iPhone', () => {
+  const html = readFileSync('index.html', 'utf8');
+
+  it('has a short name of its own: the title of the page is far too long to stand under an icon', () => {
+    const name = /<meta name="apple-mobile-web-app-title" content="([^"]+)"/.exec(html);
+    assert.ok(name, 'apple-mobile-web-app-title is set');
+    assert.ok(name[1].length <= 12, name[1]);
+  });
+
+  it('has an icon of 180 x 180 that is not transparent (an iPhone fills a transparent one with black)', () => {
+    assert.match(html, /<link rel="apple-touch-icon" sizes="180x180" href="\/apple-touch-icon\.png"/);
+    const png = readFileSync('public/apple-touch-icon.png');
+    assert.equal(png.readUInt32BE(16), 180, 'width');
+    assert.equal(png.readUInt32BE(20), 180, 'height');
+    assert.equal(png[25], 2, 'colour type 2: red, green, blue, no alpha channel');
+    assert.ok(!png.includes('tRNS'), 'no transparent colour');
+  });
+});
+
 describe('the mailings in the cabinet', () => {
   const profile = readFileSync('src/components/screens/ProfileScreen.tsx', 'utf8');
 
