@@ -32,9 +32,9 @@
 
 **Interfaces:** classify bounded provider observation into `healthy | provider_rejected | unavailable | unknown`; decide incidents from observations and previous durable state, without network or database effects.
 
-- [ ] Write and run failing fixtures for error29 inside HTTP200, valid form redirect, arbitrary HTML, oversized body, timeout, skipped probe, two-sample uncertain failure, recovery, per-channel retry and restart.
-- [ ] Implement allowlisted classifier and incident policy; never emit raw input in output.
-- [ ] Run tests and inspect all failure outputs for secret leakage.
+- [x] Write and run failing fixtures for error29 inside HTTP200, valid form redirect, arbitrary HTML, oversized body, timeout, skipped probe, two-sample uncertain failure, recovery, per-channel retry and restart.
+- [x] Implement allowlisted classifier and incident policy; never emit raw input in output.
+- [x] Run tests and inspect all failure outputs for secret leakage.
 
 ### Task 2: Read-only runner and delivery
 
@@ -42,18 +42,22 @@
 
 **Interfaces:** runner produces sanitized observation, runs policy, persists per-channel outcomes under root-only state and reports exit status without secrets. Checkout signing must use actual deployed builder, not copied signature code.
 
-- [ ] Inventory effective server configuration, existing alert recipients and timer without printing values. Check deployment coordination and pin source manifests.
-- [ ] Write failing runner tests: only eligible initial order selection, no financial SQL/Recurring/new-order calls, redirects/limits, mode guards, locking, atomic state and independent delivery failures.
-- [ ] Implement bounded runner and both existing transports. Probe only an existing fresh pending initial order; never use an expired historical order or fabricate a new one.
-- [ ] Test with fictional fixtures and injected transports, including simulated29 delivery to both channels. Synthetic incident is explicitly labelled TEST and has no financial effects.
-- [ ] Run affected tests, full offline suite/typecheck/lint as appropriate, independent review and resolve findings.
+- [x] Inventory effective server configuration, existing alert recipients and timer without printing values. Check deployment coordination and pin source manifests.
+- [x] Write failing runner tests: only eligible initial order selection, no financial SQL/Recurring/new-order calls, redirects/limits, mode guards, locking, atomic state and independent delivery failures.
+- [x] Implement bounded runner and both existing transports. Probe only an existing fresh pending initial order; never use an expired historical order or fabricate a new one.
+- [x] Test with fictional fixtures and injected transports, including simulated29 delivery to both channels. Synthetic incident is explicitly labelled TEST and has no financial effects.
+- [x] Run affected tests, full offline suite/typecheck/lint as appropriate, independent review and resolve findings.
 
 ### Task 3: Coordinated rollout and evidence
 
-- [ ] Back up affected config/runtime/state; apply complete-tree safe builder if functions changed. Install only new monitor service/timer; leave billing-worker behavior unchanged.
-- [ ] Send one clearly labelled test alert through BOTH channels; verify each transport accepted it. Do not equate transport acceptance with user reading.
-- [ ] Enable timer, verify one bounded normal cycle and durable suppression/retry state. Confirm other containers/registration/payment flags unchanged.
-- [ ] Publish PR and checks under existing release authority. Record exact deployment/test results and limits in `knowledge/codex-payment-alerts-2026-12-05.md`.
+- [x] Back up affected config/runtime/state; apply complete-tree safe builder if functions changed. Install only new monitor service/timer; leave billing-worker behavior unchanged.
+- [x] Send one clearly labelled test alert through BOTH channels; verify each transport accepted it. Do not equate transport acceptance with user reading.
+- [x] Enable timer, verify one bounded normal cycle and durable suppression/retry state. Confirm other containers/registration/payment flags unchanged.
+- [x] Publish PR and checks under existing release authority. Record exact deployment/test results and limits in `knowledge/codex-payment-alerts-2026-12-05.md`.
+
+## Release status
+
+Host monitor installed and active; no functions rebuild or application deployment. Source PR388 is open; dedicated Linux/Windows safety checks passed. Merging this PR is separate from the already active host installation.
 
 ## Self-review
 
