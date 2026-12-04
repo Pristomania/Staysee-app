@@ -28,8 +28,8 @@ const UNAVAILABLE = new Set(['biometryLockout', 'biometryNotAvailable', 'biometr
 const STRONG = 1;
 
 /** The bridge of the app, or null anywhere else (a browser, the site on a computer, a shortcut on the home screen). */
-export function nativeBridge(win: { Capacitor?: unknown } | undefined = typeof window === 'undefined' ? undefined : window): NativeBridge | null {
-  const capacitor = win?.Capacitor as { isNativePlatform?: () => boolean; nativePromise?: NativeBridge['nativePromise'] } | undefined;
+export function nativeBridge(win: object | undefined = typeof window === 'undefined' ? undefined : window): NativeBridge | null {
+  const capacitor = (win as { Capacitor?: { isNativePlatform?: () => boolean; nativePromise?: NativeBridge['nativePromise'] } } | undefined)?.Capacitor;
   if (typeof capacitor?.isNativePlatform !== 'function' || capacitor.isNativePlatform() !== true) return null;
   if (typeof capacitor.nativePromise !== 'function') return null;
   const call = capacitor.nativePromise.bind(capacitor);
