@@ -14,15 +14,18 @@ import {FISCAL_ACCESS_NOTICE,SubscriptionCheckoutCard,SubscriptionManageCard} fr
 import {ReferralCheckout,ReferralRenewalChoice,type ReferralApi} from './ReferralBonusChoice';
 import {ReferralWallet} from './ReferralWallet';
 import type {ReferralQuote} from '../../lib/referralTypes';
+import type {BillingRecoveryApi,RecoveredCheckout} from '../../lib/billingRecovery';
+import {PendingBillingOrders} from './PendingBillingOrders';
+import {PaymentCheckingNotice} from './PaymentCheckingNotice';
 
-export type BillingPanelApi=BillingOrderApi&{
+export type BillingPanelApi=BillingOrderApi&Partial<BillingRecoveryApi>&{
  subscription:(signal:AbortSignal)=>Promise<SubscriptionState|null>;
  cancel:(id:string,signal:AbortSignal)=>Promise<boolean>;
 };
-type Props={userId:string;api:BillingPanelApi;storage:BillingStorage;enabled:boolean;productId:BillingProduct|null;currentTier:'free'|'basic'|'premium'|null;purchasedAccessUntil?:string|null;onSelectProduct?:(product:BillingProduct)=>void;onClose:()=>void;onCheckout:(cart:BillingCart,checkout:BillingCheckout,signal:AbortSignal)=>Promise<void>;onConversations:()=>void;onRefreshPlan:()=>Promise<void>;referralApi?:ReferralApi};
+type Props={userId:string;api:BillingPanelApi;storage:BillingStorage;enabled:boolean;productId:BillingProduct|null;currentTier:'free'|'basic'|'premium'|null;purchasedAccessUntil?:string|null;onSelectProduct?:(product:BillingProduct)=>void;onClose:()=>void;onCheckout:(cart:BillingCart,checkout:BillingCheckout,signal:AbortSignal)=>Promise<void>;onRecoveryCheckout?:(value:RecoveredCheckout,signal:AbortSignal)=>Promise<void>;onConversations:()=>void;onRefreshPlan:()=>Promise<void>;referralApi?:ReferralApi};
 /** Changing the owner synchronously discards all prior screen state. */
 export function BillingPaymentPanel(props:Props){return <Panel key={props.userId} {...props}/>;}
-function Panel({userId,api,storage,enabled,productId,currentTier,purchasedAccessUntil=null,onSelectProduct,onClose,onCheckout,onConversations,onRefreshPlan,referralApi}:Props){
+function Panel({userId,api,storage,enabled,productId,currentTier,purchasedAccessUntil=null,onSelectProduct,onClose,onCheckout,onRecoveryCheckout,onConversations,onRefreshPlan,referralApi}:Props){
  const {theme}=useTheme();
  const [controller,setController]=useState<BillingAttemptController|null>(null);
  const [state,setState]=useState<BillingAttemptState>({phase:'loading'});
@@ -64,6 +67,8 @@ function Panel({userId,api,storage,enabled,productId,currentTier,purchasedAccess
  const result=state.result?paymentStatusCopy(state.result,{tier:currentTier,purchasedAccessUntil}):null;
  const eligible=productId!==null&&billingProductAvailable(productId,currentTier);
  const canResume=billingCheckoutCanResume(enabled,state);
+ const recovery=!!(api.recoveries&&api.resumeCheckout&&onRecoveryCheckout);
+ const serverOwnsPending=recovery&&!!state.attempt?.orderId&&state.result?.order.status!=='applied'&&state.result?.order.status!=='paid_unfulfilled';
  const purchase=(quote:ReferralQuote|null=null,ready=true,useBonuses=false,bonusControl?:ReactNode)=>{
   if(!productId)return null;
   const withQuote=(cart:BillingCart):BillingCart=>quote?{...cart,referral:{quote,useBonuses}}:cart;
@@ -73,9 +78,10 @@ function Panel({userId,api,storage,enabled,productId,currentTier,purchasedAccess
  return <div ref={region} tabIndex={-1} className={`space-y-5 outline-none ${theme.textPrimary}`}>
   {!state.attempt&&state.phase==='ready'&&state.error&&<p role="alert" className="text-sm">Заказ не создан: условия или доступность покупки изменились. Вернитесь к тарифам и примите актуальные условия заново.</p>}
   {state.phase==='loading'&&<p role="status">Загружаем состояние оплаты…</p>}
-  {state.attempt||state.error==='storage'?<section className={`space-y-4 rounded-2xl border p-5 ${theme.surface} ${theme.border}`}>
+  {recovery&&<PendingBillingOrders userId={userId} api={api as BillingPanelApi&BillingRecoveryApi} storage={storage} enabled={enabled} localOrderId={state.attempt?.orderId} revision={state.result?.order.status} currentTier={currentTier} purchasedAccessUntil={purchasedAccessUntil} onSubmit={onRecoveryCheckout!} onClosed={id=>controller?.forgetClosedOrder(id)} onRefreshPlan={onRefreshPlan} onConversations={onConversations}/>}
+  {!serverOwnsPending&&(state.attempt||state.error==='storage')?<section className={`space-y-4 rounded-2xl border p-5 ${theme.surface} ${theme.border}`}>
    <h1 className="text-xl">{result?.title??'Проверка заказа'}</h1>
-   <p role="status" className={`text-sm leading-relaxed ${theme.textSecondary}`}>{result?.body??'Результат перехода к оплате пока не подтверждён. Сохранили прежнюю попытку: новый заказ не создаётся.'}</p>
+   {(!result||result.kind==='pending'||result.kind==='expired')?<PaymentCheckingNotice orderId={state.attempt?.orderId}/>:<p role="status" className={`text-sm leading-relaxed ${theme.textSecondary}`}>{result.body}</p>}
    {result?.dateLine&&<p>{result.dateLine}</p>}
    {!!result?.benefits.length&&<ul className="list-disc space-y-2 pl-5 text-sm">{result.benefits.map(text=><li key={text}>{text}</li>)}</ul>}
    {state.attempt?.orderId&&<p className="break-all text-xs">Номер заказа: {state.attempt.orderId}</p>}
@@ -99,8 +105,9 @@ function Panel({userId,api,storage,enabled,productId,currentTier,purchasedAccess
    {referralApi&&<ReferralWallet key={revision} api={referralApi}/>}
    {subState==='loading'&&<p role="status" className={`text-sm ${theme.textSecondary}`}>Загружаем подписку…</p>}
    {subState==='error'&&<div role="alert"><p className="text-sm">Не удалось подтвердить состояние подписки.</p><button data-usage-id="BillingPaymentPanel.button.6" className={button} onClick={()=>setRevision(v=>v+1)}>Обновить подписку</button></div>}
-   {subState==='ready'&&subscription&&<SubscriptionManageCard subscription={subscription} currentTier={currentTier} purchasedAccessUntil={purchasedAccessUntil} onRenew={enabled?onSelectProduct:undefined} showNextPrice={!referralApi} renewalControl={referralApi&&subscription.status==='active'&&subscription.autoRenew?<ReferralRenewalChoice api={referralApi} subscriptionId={subscription.id} onChanged={()=>setRevision(v=>v+1)}/>:undefined} otherAutoRenew={subscription.pendingSubscriptions.some(p=>p.autoRenew&&p.id!==subscription.id)} onDisable={()=>cancel(subscription.id)}/>}
-   {subState==='ready'&&subscription?.pendingSubscriptions.some(p=>p.autoRenew&&p.id!==subscription.id)&&<section className={`space-y-3 rounded-xl border p-5 ${theme.border}`}><h2>Ожидает подтверждения оплаты</h2><p className="text-sm">Этот заказ ещё не подтверждает оплаченный доступ. Можно заранее отключить автопродление текущей и ожидающих подписок; это не отменяет сам платёж.</p><SubscriptionCancelAction otherAutoRenew onDisable={()=>cancel(subscription.id)}/></section>}
+   {subState==='ready'&&subscription&&(!recovery||subscription.status!=='pending')&&<SubscriptionManageCard subscription={subscription} currentTier={currentTier} purchasedAccessUntil={purchasedAccessUntil} onRenew={enabled?onSelectProduct:undefined} showNextPrice={!referralApi} renewalControl={referralApi&&subscription.status==='active'&&subscription.autoRenew?<ReferralRenewalChoice api={referralApi} subscriptionId={subscription.id} onChanged={()=>setRevision(v=>v+1)}/>:undefined} otherAutoRenew={!recovery&&subscription.pendingSubscriptions.some(p=>p.autoRenew&&p.id!==subscription.id)} onDisable={()=>cancel(subscription.id)}/>}
+   {subState==='ready'&&subscription&&recovery&&((subscription.status==='pending'&&subscription.autoRenew)||subscription.pendingSubscriptions.some(p=>p.autoRenew))&&<SubscriptionCancelAction otherAutoRenew onDisable={()=>cancel(subscription.id)}/>}
+   {subState==='ready'&&subscription&&!recovery&&subscription.pendingSubscriptions.some(p=>p.autoRenew&&p.id!==subscription.id)&&<section className={`space-y-3 rounded-xl border p-5 ${theme.border}`}><h2>Ожидает подтверждения оплаты</h2><PaymentCheckingNotice orderId={state.attempt?.orderId}/><SubscriptionCancelAction otherAutoRenew onDisable={()=>cancel(subscription.id)}/></section>}
    {cancelError&&<p role="alert" className="text-sm">Отключение не подтверждено сервером. Обновите состояние или попробуйте ещё раз.</p>}
   </>}
  </div>;

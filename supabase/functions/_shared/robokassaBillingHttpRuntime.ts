@@ -16,6 +16,11 @@ export function serveBillingHttp(route:'create'|'subscription'):void{
     p_merchant_login:config.merchantLogin,p_add_voice:body.addVoice,p_offer_hash:body.offerHash,p_recurring_text:body.recurringText,p_fiscal_text:body.fiscalText,p_quote_id:body.quoteId,p_use_bonuses:body.useBonuses,p_admissions_enabled:Deno.env.get('STAYSEE_REFERRALS_ENABLED')==='1'}).abortSignal(signal);
    if(error)throw safeError(error.message);if(!data||typeof data!=='object')throw Error('billing_unavailable');return data;
   },
+  recovery:async(userId,orderId,resume,signal)=>{
+   const {data,error}=await db.rpc(resume?'billing_resume_snapshot':'billing_recovery_orders',{p_user_id:userId,p_order_id:orderId}).abortSignal(signal);
+   if(error)throw new Error(error.message==='checkout_not_resumable'?'checkout_not_resumable':'billing_unavailable');
+   return data;
+  },
   authenticate:async req=>{const token=req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];if(!token)return null;
    const {data,error}=await db.auth.getUser(token);return error||!data.user?.email?null:{id:data.user.id,email:data.user.email};},
   create:async(userId,body,signal)=>{

@@ -283,4 +283,10 @@ export const USAGE_CONTROLS: Record<string, string> = {
   "ReferralWallet.button.6": "Баллы · История новее",
   "ReferralWallet.button.7": "Баллы · История старее",
   "SubscriptionApprovalCards.button.3": "Подписка · Продлить",
+  "PaymentCheckingNotice.a.1": "Оплата · Написать в поддержку",
+  "PendingBillingOrders.a.1": "Оплата · Написать в поддержку",
+  "PendingBillingOrders.button.2": "Оплата · Продолжить оплату",
+  "PendingBillingOrders.button.3": "Оплата · Проверить оплату",
+  "PendingBillingOrders.button.4": "Оплата · Проверить оплату",
+  "PendingBillingOrders.button.5": "Оплата · К беседам",
 };

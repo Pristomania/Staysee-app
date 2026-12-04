@@ -67,8 +67,8 @@ function Manage({subscription:s,onDisable,onRenew,currentTier=null,purchasedAcce
  const off=!s.autoRenew||cancelled;
  const presentation=subscriptionPresentation(s,currentTier,purchasedAccessUntil),currentAccess=presentation==='current';
  const renewalCopy=subscriptionRenewalCopy(off,otherAutoRenew,currentAccess);
- if(off&&(presentation==='ended'||presentation==='historical'))return <section data-previous-subscription aria-label="Предыдущая подписка" className={`flex items-center justify-between gap-3 px-1 py-2 ${theme.textSecondary}`}>
-  <p className="min-w-0 text-sm leading-relaxed">Предыдущая подписка: <span className={theme.textPrimary}>{PLANS[s.planId].label}</span></p>
+ if(off&&(presentation==='ended'||presentation==='historical'))return <section data-previous-subscription aria-label="Предыдущий тариф" className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 py-2 ${theme.textSecondary}`}>
+  <div className="min-w-0 text-sm leading-relaxed"><p className="whitespace-nowrap">Предыдущий тариф:</p><p className={`whitespace-nowrap ${theme.textPrimary}`}>{PLANS[s.planId].label}</p></div>
   {onRenew&&!otherAutoRenew&&billingProductAvailable(s.planId,currentTier)&&<button data-usage-id="SubscriptionApprovalCards.button.3" type="button" onClick={()=>onRenew(s.planId)} className={`min-h-11 shrink-0 px-3 text-sm underline decoration-[#c9a96e]/40 underline-offset-4 ${theme.btnText}`}>Продлить</button>}
  </section>;
  return <section aria-labelledby={heading} className={`space-y-5 rounded-2xl border p-5 sm:p-7 ${theme.surface} ${theme.border} ${theme.textPrimary}`}>

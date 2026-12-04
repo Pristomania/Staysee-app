@@ -4,7 +4,8 @@ export type BillingIdentity={id:string;email:string};
 export type BillingHttpDeps={config:LiveCheckoutConfig & {password2?:string;resultEnabled?:boolean};authenticate:(r:Request)=>Promise<BillingIdentity|null>;
  create:(userId:string,body:Record<string,unknown>,signal:AbortSignal)=>Promise<Record<string,unknown>>;
  manage:(request:Request,subscriptionId:string|null,signal:AbortSignal)=>Promise<unknown>;now?:()=>number;
- referralsEnabled?:boolean;createReferral?:(userId:string,body:Record<string,unknown>,signal:AbortSignal)=>Promise<Record<string,unknown>>};
+ referralsEnabled?:boolean;createReferral?:(userId:string,body:Record<string,unknown>,signal:AbortSignal)=>Promise<Record<string,unknown>>;
+ recovery?:(userId:string,orderId:string|null,resume:boolean,signal:AbortSignal)=>Promise<unknown>};
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 class BadInput extends Error{constructor(readonly status:number){super('invalid_request');}}
 async function smallBody(req:Request,signal:AbortSignal):Promise<Record<string,unknown>>{
@@ -44,6 +45,19 @@ export function createBillingHttp(deps:BillingHttpDeps,route:'create'|'subscript
     if(route==='subscription'&&req.method==='GET')return respond(200,await deps.manage(req,null,controller.signal));
     const body=await smallBody(req,controller.signal);
     if(route==='subscription'){
+     if(body.operation==='list-checkouts'||body.operation==='resume-checkout'){
+      const resume=body.operation==='resume-checkout';
+      const keys=Object.keys(body).sort().join(',');
+      if((keys!=='operation'&&keys!=='operation,orderId')||(resume&&!uuid(body.orderId))||('orderId'in body&&!uuid(body.orderId)))throw new BadInput(400);
+      if(!deps.recovery)return respond(503,{error:'recovery_unavailable'});
+      if(resume&&(!c.enabled||c.merchantLogin!=='StaySee_AI'||!c.password1?.trim()||c.password1===c.password2||(c.testPasswords??[]).includes(c.password1)
+       ||!validLiveResultConfig({enabled:c.resultEnabled===true,merchantLogin:c.merchantLogin,password2:c.password2??'',testPasswords:c.testPasswords})))return respond(503,{error:'payments_disabled'});
+      const recovered=await deps.recovery(user.id,typeof body.orderId==='string'?body.orderId:null,resume,controller.signal);controller.signal.throwIfAborted();
+      if(!resume)return respond(200,{orders:recovered});
+      const value=recovered as {order:unknown;snapshot:Record<string,unknown>};
+      const checkout=await buildLiveCheckout(value.snapshot,{...c,returnOrigin:origin??'https://app.stayseeai.online'},user.email,deps.now?.());
+      controller.signal.throwIfAborted();return respond(200,{order:value.order,checkout});
+     }
      if(Object.keys(body).join(',')!=='subscriptionId'||!uuid(body.subscriptionId))throw new BadInput(400);
      return respond(200,await deps.manage(req,body.subscriptionId,controller.signal));
     }
@@ -65,6 +79,7 @@ export function createBillingHttp(deps:BillingHttpDeps,route:'create'|'subscript
    if(error instanceof BadInput)return respond(error.status,{error:'invalid_request'});
    const reason=error instanceof Error?error.message:'';
    if(['idempotency_conflict','monthly_order_pending','consent_mismatch','monthly_plan_not_purchasable','terms_not_effective','expired_order','subscription_not_found','voice_pack_needs_plan','renewal_not_resolved','referral_quote_changed','referral_quote_invalid','referral_first_order_pending','referral_client_update_required','referrals_disabled'].includes(reason))return respond(409,{error:reason});
+   if(reason==='checkout_not_resumable')return respond(409,{error:reason});
    if(reason==='too_many_orders')return respond(429,{error:reason});
    return respond(503,{error:'temporarily_unavailable'});
   }finally{clearTimeout(timer);controller.abort();}

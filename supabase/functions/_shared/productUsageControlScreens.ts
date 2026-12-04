@@ -81,4 +81,6 @@ export const USAGE_CONTROL_SCREENS: Record<string, string[]> = {
   "ReferralInvitationActions": ["tariffs"],
   "ReferralNotices": ["tariffs"],
   "ReferralWallet": ["tariffs"],
+  "PaymentCheckingNotice": ["tariffs"],
+  "PendingBillingOrders": ["tariffs"],
 };

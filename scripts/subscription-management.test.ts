@@ -15,7 +15,7 @@ function render(overrides:Record<string,unknown>={},tier:'free'|'basic'|'premium
  finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage');}
 }
 test('refunded or expired free account never claims the old paid plan still acts',()=>{
- const html=render();assert.doesNotMatch(html,/Доступ оплачен до|Оплаченный тариф действует|Тариф сохранится/);assert.match(html,/Предыдущая подписка:/);assert.match(html,/>Продлить</);assert.doesNotMatch(html,/Срок в записи|Следующих автоматических|Автопродление отключено|Настройки подписки|Условия подписки и возврата/);
+ const html=render();assert.doesNotMatch(html,/Доступ оплачен до|Оплаченный тариф действует|Тариф сохранится/);assert.match(html,/>Предыдущий тариф:<\/p>/);assert.match(html,/>Стэйси тебя помнит<\/p>/);assert.match(html,/>Продлить</);assert.doesNotMatch(html,/Срок в записи|Следующих автоматических|Автопродление отключено|Настройки подписки|Условия подписки и возврата/);
 });
 test('turning off renewal preserves a still-current exact paid period',()=>{
  const html=render({accessUntil:future},'basic',future);assert.match(html,/Доступ оплачен до/);assert.match(html,/Оплаченный тариф действует/);assert.doesNotMatch(html,/доступ.*завершён/);
@@ -24,7 +24,7 @@ test('failed renewal does not hide a prior paid period still active in verified 
  const html=render({status:'failed',accessUntil:future},'basic',future);assert.match(html,/Доступ оплачен до/);assert.match(html,/Автопродление отключено/);
 });
 test('replaced plan is historical even when its old term still matches or lies in the future',()=>{
- const html=render({status:'replaced',accessUntil:future},'basic',future);assert.doesNotMatch(html,/Доступ оплачен до|Оплаченный тариф действует/);assert.match(html,/Предыдущая подписка/);
+ const html=render({status:'replaced',accessUntil:future},'basic',future);assert.doesNotMatch(html,/Доступ оплачен до|Оплаченный тариф действует/);assert.match(html,/Предыдущий тариф/);
 });
 test('unverified access and manual or different paid grants cannot activate a historical subscription card',()=>{
  for(const [tier,term] of [[null,null],['basic',null],['premium',future],['basic','2099-12-30T12:00:00Z']] as const){

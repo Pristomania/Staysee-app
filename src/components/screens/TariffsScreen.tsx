@@ -63,8 +63,6 @@ export function TariffsScreen() {
           <VoiceMinutesLine userId={user?.id ?? null} className={`${theme.textSecondary} mt-1 text-xs font-light`} />
         </div>
       )}
-      <p data-beta className={`${theme.textSecondary} mb-4 px-1 text-xs font-light leading-relaxed`}>{BETA_NOTE}</p>
-
       <div className="space-y-4 pb-8">
         <BillingPaymentEntry productId={product} onSelectProduct={setProduct} onClose={()=>setProduct(null)}/>
         {!product&&<>
@@ -157,6 +155,7 @@ export function TariffsScreen() {
           <p className={`${theme.textSecondary} text-center text-xs font-light`}>{PAYMENT_STATUS_LINE}</p>
         )}
         </>}
+        <p data-beta className={`${theme.textSecondary} px-1 text-xs font-light leading-relaxed`}>{BETA_NOTE}</p>
       </div>
     </StickyScreenLayout>
   );

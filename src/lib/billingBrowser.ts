@@ -5,6 +5,7 @@ import {createLivePaymentStatusApi} from './livePaymentStatus';
 import {PAYMENT_AVAILABLE} from './payments';
 import type {BillingStorage} from './billingAttempt';
 import {createReferralApi} from './referralClient';
+import {parseRecoveredCheckout,saveRecoveryReference,type RecoveredCheckout} from './billingRecovery';
 export const REFERRALS_AVAILABLE=import.meta.env.VITE_STAYSEE_REFERRALS_ENABLED==='1';
 const session=async()=>{
  const {data,error}=await supabase.auth.getSession();
@@ -21,10 +22,19 @@ export function browserBillingApi(userId:string){
 /** Fixed provider POST only after a fresh owner check. This gate stays closed in preparation builds. */
 export async function submitBillingCheckout(userId:string,cart:BillingCart,raw:BillingCheckout,signal:AbortSignal){
  if(!PAYMENT_AVAILABLE)throw Error('payments_disabled');
- const checkout=validateBillingCheckout(raw,cart);let timer:ReturnType<typeof setTimeout>|undefined,cancel=()=>{};
+ return submitForm(userId,validateBillingCheckout(raw,cart),signal);
+}
+export async function submitRecoveredBillingCheckout(userId:string,raw:RecoveredCheckout,signal:AbortSignal){
+ if(!PAYMENT_AVAILABLE)throw Error('payments_disabled');
+ const result=parseRecoveredCheckout(raw);
+ return submitForm(userId,result.checkout,signal,()=>saveRecoveryReference(billingStorage,userId,result.order));
+}
+async function submitForm(userId:string,checkout:BillingCheckout,signal:AbortSignal,beforeSubmit?:()=>void){
+ let timer:ReturnType<typeof setTimeout>|undefined,cancel=()=>{};
  try{
   const current=await Promise.race([session(),new Promise<never>((_,reject)=>{cancel=()=>reject(Error('cancelled'));signal.addEventListener('abort',cancel,{once:true});timer=setTimeout(()=>reject(Error('timeout')),10000);})]);
   if(signal.aborted||!current||current.userId!==userId)throw Error('session_changed');
+  beforeSubmit?.();
   const form=document.createElement('form');form.method='POST';form.action=checkout.action;form.acceptCharset='utf-8';form.hidden=true;
   for(const [name,value] of Object.entries(checkout.fields)){const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;form.append(input);}
   document.body.append(form);try{HTMLFormElement.prototype.submit.call(form);}finally{form.remove();}
