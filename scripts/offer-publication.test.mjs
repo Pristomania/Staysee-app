@@ -12,7 +12,8 @@ const approvedHash='634099677adf82f58fb9d49ccf785eaba82d28264af7a7f1f72c33a9cde3
 const seed=()=>readFileSync(migration,'utf8');
 const currentSeed=()=>readFileSync(new URL('../supabase/migrations/20261204150000_161_offer_publication.sql',import.meta.url),'utf8');
 const latestSeed=()=>readFileSync(new URL('../supabase/migrations/20261204160000_162_offer_publication.sql',import.meta.url),'utf8');
-const currentHash='b15b228eec3f6b3f6bd4b63a7174b9272fb927f24ee608552bb4367b752717d0';
+const referralTermsSeed=()=>readFileSync(new URL('../supabase/migrations/20261204200000_165_offer_publication.sql',import.meta.url),'utf8');
+const currentHash='dac650fee97be5e13d655b3e96c7d1d24b7784473cc4db1f65e9d3db5c339a5f';
 
 test('checkout registry and generated app/static outputs identify the same published document',async()=>{
  const db=new PGlite();
@@ -25,12 +26,15 @@ test('checkout registry and generated app/static outputs identify the same publi
   await db.exec("UPDATE billing_live_settings SET create_enabled=true; INSERT INTO billing_live_orders VALUES(1),(2); INSERT INTO billing_subscriptions VALUES(1);");
   const previousPublication=(await db.query("SELECT * FROM billing_terms_versions WHERE version='1.14'")).rows;
   await db.exec(latestSeed());await db.exec(latestSeed());
+  const beforeReferralTerms=(await db.query('SELECT * FROM billing_terms_versions ORDER BY version')).rows;
+  await db.exec(referralTermsSeed());await db.exec(referralTermsSeed());
+  assert.deepEqual((await db.query("SELECT * FROM billing_terms_versions WHERE version<>'1.16' ORDER BY version")).rows,beforeReferralTerms);
   assert.deepEqual((await db.query("SELECT * FROM billing_terms_versions WHERE version='1.14'")).rows,previousPublication);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM billing_live_orders')).rows[0].n,2);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM billing_subscriptions')).rows[0].n,1);
   const docs=loadLegalDocs();const hash=createHash('sha256').update(docs.offer).digest('hex');
   const app=JSON.parse(/export const OFFER_META = (\{[\s\S]*?\});/.exec(buildLegalFiles()['src/content/legal/offer.ts'])[1]);
-  const registry=(await db.query("SELECT * FROM billing_terms_versions WHERE version='1.15'")).rows[0];
+  const registry=(await db.query("SELECT * FROM billing_terms_versions WHERE version='1.16'")).rows[0];
   assert.equal(hash,currentHash);assert.equal(app.sha256,hash);assert.equal(registry.offer_hash,hash);assert.equal(app.version,registry.version);
   assert.equal(app.effectiveDate,'4 декабря 2026 г.');
   const pages=buildAll(),pinned=buildVersionedPages();assert.equal(pages['offer.html'],pinned[`offer-v${app.version}-${hash.slice(0,12)}.html`]);
@@ -41,7 +45,7 @@ test('checkout registry and generated app/static outputs identify the same publi
   assert.equal(registry.fiscal_text,'Existing fiscal consent');
   for(const date of ['2026-12-04 00:00+03','2026-12-11 00:00+03','2026-12-13 00:00+03','2027-01-01 00:00+03']){
    const active=(await db.query('SELECT version FROM billing_terms_versions WHERE effective_at<=$1 ORDER BY effective_at DESC,version DESC LIMIT 1',[date])).rows;
-   assert.equal(active[0].version,'1.15');
+   assert.equal(active[0].version,'1.16');
   }
  }finally{await db.close();}
 });

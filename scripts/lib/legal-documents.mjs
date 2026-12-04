@@ -43,5 +43,6 @@ export function loadLegalDocs() {
     offer: readLegalMarkdown('docs/legal/ОФЕРТА-StaySee-2026-06-28.md'),
     privacy: readLegalMarkdown('docs/legal/ПОЛИТИКА-ПД-StaySee-2026-06-28.md'),
     consent: readLegalMarkdown('docs/legal/СОГЛАСИЕ-НА-ОПД-StaySee-2026-06-28.md'),
+    referralRules: readLegalMarkdown('docs/legal/ПРАВИЛА-РЕФЕРАЛЬНОЙ-ПРОГРАММЫ-StaySee-2026-12-04.md'),
   };
 }
