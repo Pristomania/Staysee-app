@@ -23,6 +23,8 @@ export async function referralDatabase(){
  if(existsSync(admin))await db.exec(readFileSync(admin,'utf8'));
  const corrections=new URL('../../supabase/migrations/20261204230000_171_referral_refund_corrections.sql',import.meta.url);
  if(existsSync(corrections))await db.exec(readFileSync(corrections,'utf8'));
+ const lapse=new URL('../../supabase/migrations/20261204235000_172_referral_first_order_lapse.sql',import.meta.url);
+ if(existsSync(lapse))await db.exec(readFileSync(lapse,'utf8'));
  return db;
 }
 export async function referralQuote(db,product='basic',use=false,user='11111111-1111-4111-8111-111111111111'){
