@@ -1,0 +1,42 @@
+name: Payment monitor safety
+
+on:
+  pull_request:
+    paths:
+      - 'deploy/ru-server/payment-monitor-run.py'
+      - 'deploy/ru-server/staysee-payment-monitor.*'
+      - 'scripts/payment_monitor_test.py'
+      - 'scripts/payment-monitor.test.mjs'
+      - 'scripts/build-payment-monitor.mjs'
+      - '.github/workflows/payment-monitor.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/ru-server/payment-monitor-run.py'
+      - 'deploy/ru-server/staysee-payment-monitor.*'
+      - 'scripts/payment_monitor_test.py'
+      - 'scripts/payment-monitor.test.mjs'
+      - 'scripts/build-payment-monitor.mjs'
+      - '.github/workflows/payment-monitor.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  offline-safety:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: node --test scripts/payment-monitor.test.mjs
