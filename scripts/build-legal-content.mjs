@@ -9,6 +9,7 @@ import { readLegalMarkdown } from './lib/legal-documents.mjs';
 const ROOT = new URL("../", import.meta.url);
 
 const DOCUMENTS = [
+  { source: "docs/legal/ПРАВИЛА-РЕФЕРАЛЬНОЙ-ПРОГРАММЫ-StaySee-2026-12-04.md", target: "src/content/legal/referralRules.ts", prefix: "REFERRAL_RULES", splitLevel: 2 },
   { source: "docs/legal/ОФЕРТА-StaySee-2026-06-28.md", target: "src/content/legal/offer.ts", prefix: "OFFER", splitLevel: 2, withType: true },
   { source: "docs/legal/ПОЛИТИКА-ПД-StaySee-2026-06-28.md", target: "src/content/legal/privacy.ts", prefix: "PRIVACY_POLICY", splitLevel: 2 },
   { source: "docs/legal/СОГЛАСИЕ-НА-ОПД-StaySee-2026-06-28.md", target: "src/content/legal/consent.ts", prefix: "CONSENT", splitLevel: 3 },

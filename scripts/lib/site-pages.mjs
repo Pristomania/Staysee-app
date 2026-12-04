@@ -36,6 +36,7 @@ export const TARIFFS = Object.fromEntries(Object.entries(PLANS).map(([id, plan])
 }]));
 
 export const PAGES = [
+  { file: "referral-rules.html", title: "Правила реферальной программы", nav: null },
   { file: "pricing.html", title: "Тарифы", nav: "Тарифы" },
   { file: "offer.html", title: "Договор-оферта", nav: "Договор-оферта" },
   { file: "app-privacy.html", title: "Политика обработки персональных данных приложения", nav: null },
@@ -254,6 +255,7 @@ function layout({ file, title, description, eyebrow, body }) {
           <a href="/offer.html">Договор-оферта</a>
           <a href="/app-privacy.html">Политика обработки персональных данных приложения</a>
           <a href="/consent.html">Согласие на обработку персональных данных</a>
+          <a href="/referral-rules.html">Правила реферальной программы</a>
           <a href="/contacts.html">Контакты и реквизиты</a>
         </div>
         <div>
@@ -406,6 +408,7 @@ function documentBody(md) {
 /** All pages as { file: html }. `docs` carries the markdown of the three legal documents. */
 export function buildSitePages(docs) {
   const description = {
+    "referral-rules.html": "Правила реферальной программы StaySee AI: приглашения, скидки, начисление и использование баллов, возвраты.",
     "pricing.html": `Тарифы StaySee AI: «${TARIFFS.free.label}» на ${TARIFFS.free.messages} сообщений, «${TARIFFS.basic.label}» и «${TARIFFS.premium.label}». Стоимость, состав, оплата и возврат.`,
     "offer.html": "Договор-оферта сервиса StaySee AI.",
     "app-privacy.html": "Политика обработки персональных данных приложения StaySee AI.",
@@ -413,6 +416,7 @@ export function buildSitePages(docs) {
     "contacts.html": "Контакты и реквизиты продавца сервиса StaySee AI.",
   };
   const bodies = {
+    "referral-rules.html": { eyebrow: "Документы", body: documentBody(docs.referralRules) },
     "pricing.html": { eyebrow: "Тарифы", body: pricingBody() },
     "offer.html": { eyebrow: "Документы", body: documentBody(docs.offer) },
     "app-privacy.html": { eyebrow: "Документы", body: documentBody(docs.privacy) },
