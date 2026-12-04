@@ -13,6 +13,7 @@ SOURCE = Path(__file__).resolve().parents[1] / 'deploy/ru-server/payment-monitor
 spec = importlib.util.spec_from_file_location('payment_monitor', SOURCE)
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
+FORM = '<html><div id="app"></div><script>{"invoiceId":"fixture","error":null}; const paymentMethods=[];</script></html>'
 
 
 class PolicyTests(unittest.TestCase):
@@ -21,7 +22,7 @@ class PolicyTests(unittest.TestCase):
                                     '{"error":{"code":29,"message":"SECRET"}}'), 'signature_rejected')
 
     def test_actual_form_location_is_healthy_but_arbitrary_html_is_unknown(self):
-        self.assertEqual(m.classify(200, 'https://auth.robokassa.ru/Merchant/Index/abc-123', '<html>form</html>'), 'healthy')
+        self.assertEqual(m.classify(200, 'https://auth.robokassa.ru/Merchant/Index/abc-123', FORM), 'healthy')
         self.assertEqual(m.classify(200, 'https://auth.robokassa.ru/Merchant/Index.aspx', '<html>other</html>'), 'unknown')
         self.assertEqual(m.classify(200, 'https://evil.test/Merchant/Index/abc', 'form'), 'unknown')
         self.assertEqual(m.classify(503, 'https://auth.robokassa.ru/Merchant/Index/abc', 'form'), 'unavailable')
@@ -29,6 +30,10 @@ class PolicyTests(unittest.TestCase):
     def test_oversize_or_conflicting_error_never_healthy(self):
         self.assertEqual(m.classify(200, 'https://auth.robokassa.ru/Merchant/Index/abc', 'x' * 262145), 'unknown')
         self.assertEqual(m.classify(200, 'https://auth.robokassa.ru/Merchant/Index/abc', '{"error":{"code":29}}'), 'signature_rejected')
+
+    def test_unknown_or_empty_content_at_valid_form_url_is_not_healthy(self):
+        for body in ('', '<html>Temporarily unavailable</html>', '<div id="app"></div>', '{"error":null}'):
+            self.assertEqual(m.classify(200, 'https://auth.robokassa.ru/Merchant/Index/abc', body), 'unknown')
 
     def test_confirmed_error_alerts_immediately_and_each_channel_retries_independently(self):
         state = {}
@@ -103,7 +108,41 @@ class PolicyTests(unittest.TestCase):
         state = {}
         m.update(state, 'form', 'signature_rejected', 1000, lambda c, t: True,
                  save=lambda: snapshots.append(json.loads(json.dumps(state))))
-        self.assertTrue(any(x['form']['delivered'].get('email') and not x['form']['delivered'].get('telegram') for x in snapshots))
+        self.assertTrue(any(x['form']['pending'] and x['form']['pending'][0]['delivered'].get('email') and not x['form']['pending'][0]['delivered'].get('telegram') for x in snapshots))
+
+    def test_expired_order_still_retries_previously_failed_email(self):
+        state = {}
+        m.update(state, 'form', 'signature_rejected', 1000, lambda c, t: c == 'telegram')
+        calls = []
+        m.update(state, 'form', 'skipped', 1300, lambda c, t: calls.append(c) or True)
+        self.assertEqual(calls, ['email'])
+
+    def test_recovery_does_not_discard_undelivered_failure(self):
+        state = {}
+        m.update(state, 'form', 'signature_rejected', 1000, lambda c, t: c == 'telegram')
+        calls = []
+        m.update(state, 'form', 'healthy', 1300, lambda c, t: calls.append((c, '29' in t)) or True)
+        self.assertEqual(calls, [('email', True), ('email', False), ('telegram', False)])
+
+    def test_no_recovery_alert_for_below_threshold_failure(self):
+        state = {}
+        calls = []
+        send = lambda c, t: calls.append(c) or True
+        m.update(state, 'form', 'unknown', 1000, send)
+        m.update(state, 'form', 'healthy', 1300, send)
+        self.assertEqual(calls, [])
+
+    def test_new_incident_after_recovery_not_lost_while_email_is_offline(self):
+        state = {}
+        calls = []
+        def send(c, text):
+            if c == 'telegram':
+                calls.append('29' in text)
+            return c == 'telegram'
+        m.update(state, 'form', 'signature_rejected', 1000, send)
+        m.update(state, 'form', 'healthy', 1300, send)
+        m.update(state, 'form', 'signature_rejected', 1600, send)
+        self.assertEqual(calls, [True, False, True])
 
     def test_delivery_exception_does_not_skip_other_channel(self):
         calls = []
@@ -159,6 +198,10 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("o.status='pending'", sql)
         for keyword in ['INSERT ', 'UPDATE ', 'DELETE ', 'create_billing_checkout', 'record_billing_provider_state']:
             self.assertNotIn(keyword, sql)
+
+    def test_postgres_null_empty_result_is_no_order_not_monitor_failure(self):
+        with patch.object(m, 'command', lambda *args, **kwargs: '\n'):
+            self.assertIsNone(m.query_order())
 
     def test_smtp_requires_tls_and_sends_only_to_authorized_owner(self):
         events = []

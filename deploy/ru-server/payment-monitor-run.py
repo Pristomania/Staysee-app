@@ -57,7 +57,13 @@ def classify(status, url, body):
         return 'provider_rejected'
     if status != 200:
         return 'unavailable'
-    if allowed_url(url) and urllib.parse.urlsplit(url).path.startswith('/Merchant/Index/'):
+    # Characterized against an existing IsTest=1 form, without a test payment.
+    # A maintenance/error document at the same URL is not success.
+    boot = (re.search(r'id=[\"\x27]app[\"\x27]', body)
+            and re.search(r'"invoiceId"\s*:', body)
+            and re.search(r'"error"\s*:\s*(?:null\b|\{\s*"code"\s*:\s*0\b)', body)
+            and 'paymentMethods' in body)
+    if boot and allowed_url(url) and urllib.parse.urlsplit(url).path.startswith('/Merchant/Index/'):
         return 'healthy'
     return 'unknown'
 
@@ -73,50 +79,52 @@ def message(code, now, order=None):
 
 
 def update(state, key, observation, now, send, order=None, save=lambda: None):
-    if observation == 'skipped':
-        return
-    if observation not in CODES:
+    if observation not in CODES and observation != 'skipped':
         raise ValueError('unknown_monitor_code')
-    previous = state.get(key, {})
-    if observation == 'healthy' and previous.get('code') in (None, 'healthy') and not previous.get('active'):
-        state[key] = {'code': 'healthy', 'failures': 0, 'active': False}
-        save()
-        return
-    if previous.get('code') != observation:
-        failures = previous.get('failures', 0) if previous.get('code') not in (None, 'healthy') and observation != 'healthy' else 0
-        same_uncertainty = previous.get('code') in ('unknown', 'unavailable') and observation in ('unknown', 'unavailable')
-        previous = {'code': observation, 'failures': failures, 'active': previous.get('active', False),
-                    'delivered': previous.get('delivered', {}) if same_uncertainty else {},
-                    'attempted': previous.get('attempted', {}) if same_uncertainty else {}}
-        state[key] = previous
-    previous['failures'] = min(previous.get('failures', 0) + 1, 100000)
-    threshold = 1 if observation in ('signature_rejected', 'provider_rejected', 'paid_unfulfilled', 'healthy') else 2
-    if previous['failures'] < threshold:
-        save()
-        return
-    if observation != 'healthy':
-        previous['active'] = True
-    previous.setdefault('delivered', {})
-    previous.setdefault('attempted', {})
+    current = state.setdefault(key, {'code':None, 'failures':0, 'active':False, 'pending':[]})
+
+    def enqueue(code):
+        # Coalesce consecutive reminders, but preserve distinct incidents across
+        # a recovery. Otherwise an offline channel could hide a later relapse.
+        if not current['pending'] or current['pending'][-1]['code'] != code:
+            current['pending'].append({'code':code, 'at':now,
+                                       'order':order if isinstance(order,str) and UUID.fullmatch(order) else None,
+                                       'delivered':{}, 'attempted':{}})
+
+    if observation == 'healthy':
+        if current['active']:
+            enqueue('healthy')
+        current.update(code='healthy', failures=0, active=False)
+    elif observation != 'skipped':
+        count = current['failures'] if current['code'] not in (None,'healthy') else 0
+        current.update(code=observation, failures=min(count + 1, 100000))
+        threshold = 1 if observation in ('signature_rejected','provider_rejected','paid_unfulfilled') else 2
+        kind = 'uncertain_form' if observation in ('unknown','unavailable') else observation
+        if current['failures'] >= threshold and (not current['active'] or kind != current.get('last_kind')
+                                                   or now - current.get('last_queued',0) >= 3600):
+            enqueue(observation)
+            current.update(active=True, last_kind=kind, last_queued=now)
     save()
-    for channel in ('email', 'telegram'):
-        delivered = previous['delivered'].get(channel)
-        if delivered is not None and (observation == 'healthy' or now - delivered < 3600):
-            continue
-        if now - previous['attempted'].get(channel, -100000) < 280:
-            continue
-        previous['attempted'][channel] = now
-        save()
-        try:
-            accepted = send(channel, message(observation, now, order)) is True
-        except Exception:
-            accepted = False
-        if accepted:
-            previous['delivered'][channel] = now
-        save()
-    if observation == 'healthy' and len(previous['delivered']) == 2:
-        previous['active'] = False
-        save()
+    # The outbox survives skipped checks, changed observations and recovery.
+    # Per-channel ordering prevents a recovery overtaking its failed alert.
+    for channel in ('email','telegram'):
+        for event in current['pending']:
+            if channel in event['delivered']:
+                continue
+            if now - event['attempted'].get(channel,-100000) < 280:
+                break
+            event['attempted'][channel] = now
+            save()
+            try:
+                accepted = send(channel, message(event['code'],event['at'],event['order'])) is True
+            except Exception:
+                accepted = False
+            if not accepted:
+                break
+            event['delivered'][channel] = now
+            save()
+    current['pending'] = [event for event in current['pending'] if len(event['delivered']) < 2]
+    save()
 
 
 def atomic_state(path, value):
@@ -148,7 +156,7 @@ def query(sql):
     text = command(['docker', 'exec', 'staysee-selfhost-db', 'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1',
                     '-U', 'postgres', '-d', 'postgres', '-c',
                     "BEGIN READ ONLY; SET LOCAL statement_timeout='3s'; " + sql + '; COMMIT;'])
-    return json.loads(text)
+    return json.loads(text.strip() or 'null')
 
 
 def query_order():
@@ -326,7 +334,8 @@ def main():
             observations, order = {'monitor':'monitor_failed'}, None
         else:
             observations['monitor'] = 'healthy'
-        for key, result in observations.items():
+        for key in sorted(set(observations) | set(state)):
+            result = observations.get(key,'skipped')
             update(state,key,result,now,send,order if key == 'form' else None,save)
         atomic_state(STATE / 'last-check.json', {'at':now,'observations':observations,'financial_changes':False})
         print(json.dumps({'observations':observations,'financial_changes':False}))
