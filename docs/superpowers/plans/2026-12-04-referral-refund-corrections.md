@@ -37,6 +37,13 @@
 - [ ] Run offline suite, typecheck/lint/build and browser fixture. Fresh independent review; fix important findings by RED→GREEN. Record limitations and leave PR unmerged/unpublished.
 
 ## Execution record
+
+### Дополнение: отправка приглашения
+- [x] Сначала тесты: персональный код в фиксированном URL, payload системного меню, отсутствие API, отмена и ошибки.
+- [x] Реализовать Web Share по прямому клику, отдельное копирование ссылки и явный fallback копирования текста.
+- [x] Проверить типы, тесты, браузерный вид; не отправлять приглашения реальным получателям и не менять production.
+- По уточнению владельца: красный текст и отдельная служебная рамка уведомления (тонкая красноватая граница, полоса слева, лёгкий фон и Info). Обычные карточки приложения не меняются.
+
 - Task1 implemented: migration170, refund/cost lifecycle, rules fence, notifications, admin financial report. New11 SQL tests passed, including later own refunds and retained notice after payment.
 - Task2 implemented: owner API, persistent dismissible banners, compact independent balance, checkout checkbox/strike price and renewal amount, expense UI. Four fictional states are in the browser fixture.
 - Fresh independent review completed with3 Important findings; fixes recorded in knowledge/codex-referral-refund-corrections-2026-12-04.md. No second review requested.
