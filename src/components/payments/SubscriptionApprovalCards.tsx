@@ -6,9 +6,10 @@ import {betaDiscount,subscriptionConsent} from '../../lib/planCopy';
 import {OFFER_META} from '../../content/legal/offer';
 import {PublicDocumentLink} from '../legal/PublicLegalLinks';
 import {SubscriptionCancelAction} from './SubscriptionCancelAction';
+import {subscriptionPresentation,type SubscriptionPresentationInput} from '../../lib/subscriptionPresentation';
 type PlanId='basic'|'premium';
 export type SubscriptionAcceptance=Readonly<{planId:PlanId;addVoice:false;offerVersion:string;offerHash:string;recurringText:string;fiscalText:string}>;
-export type ManagedSubscription=Readonly<{id:string;planId:PlanId;autoRenew:boolean;accessUntil:string;nextChargeAt:string|null;nextAmountRub:number}>;
+export type ManagedSubscription=Readonly<SubscriptionPresentationInput&{id:string;planId:PlanId;autoRenew:boolean;nextChargeAt:string|null;nextAmountRub:number}>;
 export const FISCAL_ACCESS_NOTICE='При получении успешной оплаты сумма учитывается как реализация, и на оплату оформляется один чек «Полный расчёт». Нажимая «Перейти к оплате», вы соглашаетесь с этим порядком. Он не ограничивает право на возврат и нашу обязанность обеспечивать оплаченный доступ.';
 const rub=(value:number)=>value.toLocaleString('ru-RU')+' ₽';
 
@@ -48,31 +49,34 @@ function Checkout({planId,onConfirm,paymentEnabled=false,payableKopecks,original
 }
 
 /** onDisable must resolve true only after authoritative server confirmation. Never cancels anything itself. */
-export function SubscriptionManageCard(props:{subscription:ManagedSubscription;otherAutoRenew?:boolean;onDisable:()=>Promise<boolean>;showNextPrice?:boolean;renewalControl?:React.ReactNode}){
+export function SubscriptionManageCard(props:{subscription:ManagedSubscription;currentTier?:'free'|'basic'|'premium'|null;purchasedAccessUntil?:string|null;otherAutoRenew?:boolean;onDisable:()=>Promise<boolean>;showNextPrice?:boolean;renewalControl?:React.ReactNode}){
  return <Manage key={`${props.subscription.id}:${props.subscription.planId}`} {...props}/>;
 }
-export function subscriptionRenewalCopy(off:boolean,otherAutoRenew:boolean){
- return {status:off?(otherAutoRenew?'Автопродление этого тарифа отключено':'Автопродление отключено'):'Автопродление включено',body:off?(otherAutoRenew?'У этого тарифа автосписания отключены, но есть ожидающая подписка с включённым автопродлением. Её можно отключить ниже.':'Следующих автоматических списаний не будет. Оплаченный тариф действует до указанного срока.'):'Отключение остановит следующие автоматические списания и использование привязанной карты для них. Оплаченный тариф сохранится до конца срока.'};
+export function subscriptionRenewalCopy(off:boolean,otherAutoRenew:boolean,currentAccess=true){
+ return {status:off?(otherAutoRenew?'Автопродление этого тарифа отключено':'Автопродление отключено'):'Автопродление включено',body:off?(otherAutoRenew?'У этого тарифа автосписания отключены, но есть ожидающая подписка с включённым автопродлением. Её можно отключить ниже.':`Следующих автоматических списаний не будет.${currentAccess?' Оплаченный тариф действует до указанного срока.':''}`):`Отключение остановит следующие автоматические списания и использование привязанной карты для них.${currentAccess?' Оплаченный тариф сохранится до конца срока.':''}`};
 }
-function Manage({subscription:s,onDisable,otherAutoRenew=false,showNextPrice=true,renewalControl}:{subscription:ManagedSubscription;otherAutoRenew?:boolean;onDisable:()=>Promise<boolean>;showNextPrice?:boolean;renewalControl?:React.ReactNode}){
+function Manage({subscription:s,onDisable,currentTier=null,purchasedAccessUntil=null,otherAutoRenew=false,showNextPrice=true,renewalControl}:{subscription:ManagedSubscription;currentTier?:'free'|'basic'|'premium'|null;purchasedAccessUntil?:string|null;otherAutoRenew?:boolean;onDisable:()=>Promise<boolean>;showNextPrice?:boolean;renewalControl?:React.ReactNode}){
  const {theme}=useTheme();
  const [cancelled,setCancelled]=React.useState(false);
  const heading=React.useId();
  const validDate=(value:string|null)=>value!==null&&Number.isFinite(Date.parse(value));
- const valid=s.id.length>0&&(s.planId==='basic'||s.planId==='premium')&&validDate(s.accessUntil)&&(!s.autoRenew||validDate(s.nextChargeAt))&&Number.isSafeInteger(s.nextAmountRub)&&s.nextAmountRub>0;
+ const valid=s.id.length>0&&(s.planId==='basic'||s.planId==='premium')&&(s.accessUntil===null||validDate(s.accessUntil))&&(!s.autoRenew||s.status==='pending'||validDate(s.nextChargeAt))&&Number.isSafeInteger(s.nextAmountRub)&&s.nextAmountRub>0;
  if(!valid)return <p role="alert" className={`${theme.textPrimary} text-sm`}>Не удалось подтвердить состояние подписки. Обновите данные в «Тарифах».</p>;
  const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})+' МСК';
  const off=!s.autoRenew||cancelled;
- const renewalCopy=subscriptionRenewalCopy(off,otherAutoRenew);
+ const presentation=subscriptionPresentation(s,currentTier,purchasedAccessUntil),currentAccess=presentation==='current';
+ const renewalCopy=subscriptionRenewalCopy(off,otherAutoRenew,currentAccess);
  return <section aria-labelledby={heading} className={`space-y-5 rounded-2xl border p-5 sm:p-7 ${theme.surface} ${theme.border} ${theme.textPrimary}`}>
-  <header><p className={`text-sm ${theme.textSecondary}`}>Управление подпиской</p><h1 id={heading} className="mt-2 text-2xl">{PLANS[s.planId].label}</h1></header>
-  <p>Доступ оплачен до <strong className="font-medium">{date(s.accessUntil)}</strong>.</p>
-  {!off&&<p data-next-charge className={`text-sm leading-relaxed ${theme.textSecondary}`}>Следующее списание: {date(s.nextChargeAt!)}{showNextPrice?` · ${rub(s.nextAmountRub)}`:''}. Затем — каждые 30 дней, пока подписка включена.</p>}
-  {!off&&renewalControl}
+  <header><p className={`text-sm ${theme.textSecondary}`}>{presentation==='historical'||presentation==='ended'?'Предыдущая подписка':'Управление подпиской'}</p><h1 id={heading} className="mt-2 text-2xl">{PLANS[s.planId].label}</h1></header>
+  {currentAccess?<p>Доступ оплачен до <strong className="font-medium">{date(s.accessUntil!)}</strong>.</p>:<p role="status" className={`text-sm leading-relaxed ${theme.textSecondary}`}>{presentation==='pending'?'Ожидает подтверждения оплаты. Этот заказ ещё не подтверждает оплаченный доступ.':presentation==='failed'?'Не удалось завершить оплату или продление этой подписки. Если деньги списаны, обратитесь в поддержку с номером заказа.':presentation==='unknown'?'Текущий доступ ещё не подтверждён. Обновите состояние тарифа.':presentation==='unconfirmed'?'Оплата этой подписки не подтверждена.':presentation==='ended'?'Платный доступ по этой подписке завершён. Текущий тариф указан выше.':'Эта запись не подтверждает текущий платный доступ. Текущий тариф указан выше.'}</p>}
+  {!currentAccess&&s.accessUntil&&presentation!=='unknown'&&<p className={`text-sm ${theme.textSecondary}`}>Срок в записи подписки: {date(s.accessUntil)}.</p>}
+  {!off&&currentAccess&&<p data-next-charge className={`text-sm leading-relaxed ${theme.textSecondary}`}>Следующее списание: {date(s.nextChargeAt!)}{showNextPrice?` · ${rub(s.nextAmountRub)}`:''}. Затем — каждые 30 дней, пока подписка включена.</p>}
+  {!off&&currentAccess&&renewalControl}
+  {!off&&!currentAccess&&<p className={`text-sm leading-relaxed ${theme.textSecondary}`}>Автопродление не отключено. Если ожидаете подтверждения оплаты или продления, обновите состояние подписки. Не оплачивайте повторно, если деньги уже списаны.</p>}
   {off&&<p className={`text-sm leading-relaxed ${theme.textSecondary}`}>{renewalCopy.body}</p>}
   <div className="space-y-1">
    <p role="status" className={`text-sm ${theme.textSecondary}`}>{renewalCopy.status}</p>
-   <SubscriptionCancelAction allowCancellation={!off} paidUntil={s.accessUntil} planLabel={PLANS[s.planId].label} otherAutoRenew={otherAutoRenew} onDisable={async()=>{if(off)return false;const ok=await onDisable();if(ok===true)setCancelled(true);return ok;}}/>
+   <SubscriptionCancelAction allowCancellation={!off} paidUntil={currentAccess?s.accessUntil:null} planLabel={PLANS[s.planId].label} otherAutoRenew={otherAutoRenew} onDisable={async()=>{if(off)return false;const ok=await onDisable();if(ok===true)setCancelled(true);return ok;}}/>
   </div>
  </section>;
 }

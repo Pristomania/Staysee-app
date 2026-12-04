@@ -1,6 +1,7 @@
 import { type BillingSnapshot, parseBillingSnapshot } from "./billingSnapshot";
 import { paymentOutcomeCopy } from "./paymentOutcome";
 import { parseServerTimestampMicros as stamp } from "./serverTime";
+import {subscriptionPresentation} from './subscriptionPresentation';
 
 type Product = "basic" | "premium" | "pack100" | "voice60";
 /** A bought pack changes no plan and gives no term. */
@@ -131,6 +132,7 @@ export function parseLivePaymentStatus(
 
 export function paymentStatusCopy(
   result: LivePaymentStatus,
+  current?:{tier:'free'|'basic'|'premium'|null;purchasedAccessUntil:string|null},
 ): {
   kind: "active" | "historical" | "pending" | "expired" | "paid_unfulfilled";
   title: string;
@@ -166,7 +168,9 @@ export function paymentStatusCopy(
       benefits: [],
     };
   }
-  if (result.currentGrant && (o.productId === "basic" || o.productId === "premium")) {
+  const stillCurrent=!current||subscriptionPresentation({planId:o.productId==='premium'?'premium':'basic',accessUntil:o.paidUntil,status:'active'},current.tier,current.purchasedAccessUntil)==='current';
+  if(result.currentGrant&&current?.tier===null&&(o.productId==='basic'||o.productId==='premium'))return {kind:'historical',title:'Уточняем текущий доступ',body:'Платёж обработан. Проверяем актуальное состояние тарифа — повторно платить не нужно.',benefits:[]};
+  if (result.currentGrant && stillCurrent && (o.productId === "basic" || o.productId === "premium")) {
     return {
       kind: "active",
       ...paymentOutcomeCopy({

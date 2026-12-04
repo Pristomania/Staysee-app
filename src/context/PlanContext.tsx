@@ -17,6 +17,8 @@ interface PlanContextType {
   plan: Plan;
   /** Verified current session only; unknown/sleep-unverified never opens paid features. */
   loaded: boolean;
+  /** Exact verified purchased term; manual/unlimited grants are not subscriptions. */
+  purchasedAccessUntil: string | null;
   has: (feature: PlanFeature) => boolean;
   counter: MessageCounter | null;
   maxConversations: number;
@@ -88,6 +90,7 @@ export function PlanStateProvider({userId,readSnapshot,children}:{
     const loaded=current?.loaded ?? false;
     const tier=normalizePlanId(row?.tier);
     return {ownerId:userId,accessRevision:String(current?.generation??0),tier,plan:planFor(tier),loaded,
+      purchasedAccessUntil:loaded&&row?.access_source==='purchase'&&!row.unlimited_usage?row.paid_access_until??null:null,
       has:feature=>loaded&&isFeatureAvailable(tier,feature),
       counter:current?.counter??null,
       maxConversations:getMaxRooms(tier, row?.max_conversations_override),
