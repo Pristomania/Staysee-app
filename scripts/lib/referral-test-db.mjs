@@ -13,6 +13,8 @@ export async function referralDatabase(){
  if(existsSync(renewal))await db.exec(readFileSync(renewal,'utf8'));
  const admin=new URL('../../supabase/migrations/20261204213000_169_referral_admin.sql',import.meta.url);
  if(existsSync(admin))await db.exec(readFileSync(admin,'utf8'));
+ const corrections=new URL('../../supabase/migrations/20261204214000_170_referral_refund_corrections.sql',import.meta.url);
+ if(existsSync(corrections))await db.exec(readFileSync(corrections,'utf8'));
  return db;
 }
 export async function referralQuote(db,product='basic',use=false,user='11111111-1111-4111-8111-111111111111'){
@@ -26,5 +28,7 @@ export async function referralBuy(db,quote,key='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa
 }
 export async function selectRenewalBonus(db,id,enabled,amount,user='11111111-1111-4111-8111-111111111111'){
  const {rpc}=await import('./recurring-billing-test-db.mjs');const state=await rpc(db,'get_my_referral_renewal',[id],user);
+ // Root-only historical fixture: new ordinary clients cannot select the old guaranteed policy.
+ if(enabled&&state.conditionalRulesVersion===null)return (await db.query('select referral_set_bonus_legacy($1,$2,$3,$4,$5,$6) as value',[id,enabled,amount,state.priceKopecks,state.nextChargeAt,state.priceRevision])).rows[0].value;
  return rpc(db,'set_my_renewal_bonus',[id,enabled,amount,state.priceKopecks,state.nextChargeAt,state.priceRevision],user);
 }

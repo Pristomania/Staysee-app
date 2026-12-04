@@ -3,6 +3,7 @@ import {useAdmin} from '../adminContext';
 import {useAdminLoad} from '../useAdminLoad';
 import {Notice,Pager,SectionTitle,Table} from '../ui';
 import {parseReferralMoneyInput,referralMoney as money} from '../../lib/referralViewModel';
+import {ReferralExpenses} from './ReferralExpenses';
 type Row={user_id:string;email:string|null;free_kopecks:number;pending_kopecks:number;reserved_kopecks:number;invitations:number};
 type Report={enabled:boolean;total:number;rows:Row[];operations:{maturedKopecks:number;spentKopecks:number;restoredKopecks:number;reversedKopecks:number}};
 type Pending={action:'referral_adjust'|'referral_reconcile_refund';params:Record<string,unknown>;summary:string};
@@ -32,6 +33,7 @@ export function ReferralsSection(){
   {data.data&&<><p className="my-3 text-sm">Программа: {data.data.enabled?'включена':'выключена'}. Операции за выбранный период, по Москве.</p><div className="mb-5 grid gap-2 text-sm sm:grid-cols-2"><p>Созрело: {money(Number(data.data.operations.maturedKopecks))}</p><p>Использовано: {money(Number(data.data.operations.spentKopecks))}</p><p>Восстановлено после возврата: {money(Number(data.data.operations.restoredKopecks))}</p><p>Отменено наград после возврата: {money(Number(data.data.operations.reversedKopecks))}</p></div><h3 className="mb-2">Текущие балансы</h3><Table head={['Аккаунт','Доступно','Ожидает','В резерве','Приглашений']}>
    {data.data.rows.map(row=><tr key={row.user_id}><td className="break-all p-2 text-xs">{row.email??row.user_id}</td><td className="p-2">{money(Number(row.free_kopecks))}</td><td className="p-2">{money(Number(row.pending_kopecks))}</td><td className="p-2">{money(Number(row.reserved_kopecks))}</td><td className="p-2">{row.invitations}</td></tr>)}
   </Table><Pager total={data.data.total} limit={50} offset={offset} onChange={setOffset}/></>}
+  {valid&&<ReferralExpenses key={since+until} since={sinceAt.toISOString()} until={end.toISOString()}/>}
   <details className="my-6 rounded border p-4"><summary className="min-h-11 cursor-pointer">Ручная корректировка и учёт возврата</summary>
    <form onSubmit={ask} className="mt-3 grid min-w-0 gap-3"><select aria-label="Вид операции" className={input+' w-full'} value={mode} onChange={e=>setMode(e.target.value as 'adjust'|'refund')}><option value="adjust">Корректировка баллов</option><option value="refund">Баллы после выполненного частичного возврата</option></select>
     <label>UUID аккаунта<input required className={input+' block w-full'} value={user} onChange={e=>setUser(e.target.value.trim())}/></label><label>{mode==='adjust'?'Изменение баллов, со знаком минус для уменьшения':'Всего возвращено рублей по заказу, включая прежние возвраты'}<input required inputMode="decimal" className={input+' block w-full'} value={amount} onChange={e=>setAmount(e.target.value)}/></label>

@@ -85,9 +85,9 @@ export function decideAdminAccess(input: {
 
 // ── The request ──────────────────────────────────────────────────────────────────────────────────────────
 
-export type AdminAction = "overview" | "people" | "person" | "usage" | "costs" | "feedback" | "errors" | "labels" | "set_label" | "restore_resource" | "grant_messages" | "billing_orders" | "confirm_full_refund" | "referral_report" | "referral_adjust" | "referral_reconcile_refund";
+export type AdminAction = "overview" | "people" | "person" | "usage" | "costs" | "feedback" | "errors" | "labels" | "set_label" | "restore_resource" | "grant_messages" | "billing_orders" | "confirm_full_refund" | "referral_report" | "referral_adjust" | "referral_reconcile_refund" | "referral_expenses";
 
-const ACTIONS: readonly AdminAction[] = ["overview", "people", "person", "usage", "costs", "feedback", "errors", "labels", "set_label", "restore_resource", "grant_messages", "billing_orders", "confirm_full_refund", "referral_report", "referral_adjust", "referral_reconcile_refund"];
+const ACTIONS: readonly AdminAction[] = ["overview", "people", "person", "usage", "costs", "feedback", "errors", "labels", "set_label", "restore_resource", "grant_messages", "billing_orders", "confirm_full_refund", "referral_report", "referral_adjust", "referral_reconcile_refund", "referral_expenses"];
 
 export type AdminRequestResult =
   | { ok: true; action: AdminAction; params: Record<string, unknown> }
@@ -120,6 +120,7 @@ export function parseAdminRequest(body: unknown, nowMs: number = Date.now()): Ad
   const raw: Record<string, unknown> = isRecord(body.params) ? body.params : {};
 
   switch (action) {
+    case "referral_expenses":
     case "referral_report": {
       const since=isoOr(raw.since,new Date(nowMs-30*DAY_MS).toISOString()),until=isoOr(raw.until,new Date(nowMs).toISOString()),limit=intIn(raw.limit,50,1,100),offset=intIn(raw.offset,0,0,100000);
       if(since===null||until===null||Date.parse(until)<=Date.parse(since)||limit===null||offset===null||(raw.search!==undefined&&(typeof raw.search!=="string"||raw.search.length>100)))return BAD;
@@ -226,6 +227,7 @@ export function adminRpcCall(
   adminId: string,
 ): { name: string; args: Record<string, unknown> } {
   switch (action) {
+    case "referral_expenses":return {name:"admin_referral_expenses",args:{p_admin_id:adminId,p_since:params.since,p_until:params.until,p_limit:params.limit,p_offset:params.offset}};
     case "referral_report":return {name:"admin_referral_report",args:{p_admin_id:adminId,p_since:params.since,p_until:params.until,p_search:params.search,p_limit:params.limit,p_offset:params.offset}};
     case "referral_adjust":return {name:"admin_referral_adjust",args:{p_admin_id:adminId,p_user_id:params.user_id,p_amount_kopecks:params.amount_kopecks,p_reason:params.reason,p_request_id:params.request_id}};
     case "referral_reconcile_refund":return {name:"admin_referral_reconcile_refund",args:{p_admin_id:adminId,p_order_id:params.order_id,p_expected_user:params.user_id,p_expected_invoice:params.invoice_id,p_amount_kopecks:params.amount_kopecks,p_request_id:params.request_id}};

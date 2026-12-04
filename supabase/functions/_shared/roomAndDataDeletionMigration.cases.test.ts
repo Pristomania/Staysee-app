@@ -79,6 +79,9 @@ const kept = [
   // and reservations anonymize owner FKs; content wiping must not mint another welcome reward.
   "referral_wallets", "referral_codes", "referral_links", "referral_ledger", "referral_rewards",
   "referral_reservations", "referral_quotes", "referral_admin_adjustments",
+  // Financial discount corrections/notifications, no conversation content:
+  // expense owners anonymize on Auth purge; owner notices cascade with Auth.
+  "referral_service_costs", "referral_notices",
   // Voluntary email permission/audit is not chat content; auth purge cascades both.
   "email_marketing_preferences", "email_marketing_events",
 ];

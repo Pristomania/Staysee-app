@@ -30,6 +30,12 @@ export function createReferralHttp(deps:Deps){return async(req:Request)=>{
   if(body.action==='renewal')valid=shape==='action,subscriptionId'&&uuid(body.subscriptionId);
   if(body.action==='reserve')valid=shape==='action,enabled,expectedBonusKopecks,expectedDueAt,expectedPriceKopecks,expectedPriceRevision,subscriptionId'&&uuid(body.subscriptionId)&&typeof body.enabled==='boolean'&&Number.isSafeInteger(body.expectedBonusKopecks)&&body.expectedBonusKopecks>=0&&body.expectedBonusKopecks<=1e9&&Number.isSafeInteger(body.expectedPriceKopecks)&&body.expectedPriceKopecks>0&&body.expectedPriceKopecks<=1e9&&Number.isSafeInteger(body.expectedPriceRevision)&&body.expectedPriceRevision>0&&typeof body.expectedDueAt==='string'&&Number.isFinite(Date.parse(body.expectedDueAt));
   if(body.action==='history')valid=shape==='action,offset'&&Number.isSafeInteger(body.offset)&&body.offset>=0&&body.offset<=10000;
+  if(body.action==='notices')valid=shape==='action,offset'&&Number.isSafeInteger(body.offset)&&body.offset>=0&&body.offset<=10000;
+  if(body.action==='dismiss_notice')valid=shape==='action,noticeId'&&uuid(body.noticeId);
+  if(body.action==='reserve'&&body.enabled===true)valid=shape==='action,conditionalDiscount,enabled,expectedBonusKopecks,expectedDueAt,expectedPriceKopecks,expectedPriceRevision,rulesHash,rulesVersion,subscriptionId'
+   &&body.conditionalDiscount===true&&typeof body.rulesVersion==='string'&&/^\d+\.\d+$/.test(body.rulesVersion)&&typeof body.rulesHash==='string'&&/^[a-f0-9]{64}$/.test(body.rulesHash)
+   &&uuid(body.subscriptionId)&&Number.isSafeInteger(body.expectedBonusKopecks)&&body.expectedBonusKopecks>0&&body.expectedBonusKopecks<=1e9
+   &&Number.isSafeInteger(body.expectedPriceKopecks)&&body.expectedPriceKopecks>0&&body.expectedPriceKopecks<=1e9&&Number.isSafeInteger(body.expectedPriceRevision)&&body.expectedPriceRevision>0&&typeof body.expectedDueAt==='string'&&Number.isFinite(Date.parse(body.expectedDueAt));
   if(!valid)return response(400,{error:'invalid_request'});
   if(deps.admissionsEnabled===false&&(body.action==='claim'||body.action==='quote'||body.action==='reserve'&&body.enabled))return response(409,{error:'referrals_disabled'});
   const result=await deps.operate(user,body.action,body,controller.signal);controller.signal.throwIfAborted();return response(200,result);

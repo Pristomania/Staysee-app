@@ -2,6 +2,15 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createReferralHttp} from './referralHttp.ts';
 const id='11111111-1111-4111-8111-111111111111';
+
+test('notice listing and explicit close remain available with admissions paused, never accepts a body owner',async()=>{
+ const actions:string[]=[];const handler=createReferralHttp({enabled:true,admissionsEnabled:false,authenticate:async()=>({id,token:'fictional'}),operate:async(_u,action)=>{actions.push(action);return action==='notices'?{rows:[]}:{dismissed:true};}});
+ const request=(body:unknown)=>new Request('https://app.example.invalid/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await handler(request({action:'notices',offset:0}))).status,200);
+ assert.equal((await handler(request({action:'dismiss_notice',noticeId:id}))).status,200);
+ assert.equal((await handler(request({action:'dismiss_notice',noticeId:id,userId:id}))).status,400);
+ assert.deepEqual(actions,['notices','dismiss_notice']);
+});
 test('paused admissions keep wallet reads and unreserve usable but reject new invitations',async()=>{
  const handler=createReferralHttp({enabled:true,admissionsEnabled:false,authenticate:async()=>({id,token:'fictional'}),operate:async(_u,action)=>action==='wallet'?{enabled:false}: {reservedKopecks:0}});
  assert.equal((await handler(new Request('https://app.example.invalid/'))).status,200);
