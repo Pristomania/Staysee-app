@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useLayoutEffect } from 'react';
 import { INTERFACE_SIZE_KEY, readInterfaceSize, type InterfaceSize } from '../lib/interfaceSize';
+import { syncNativeBars } from '../lib/nativeBars';
+import { nativeBridge } from '../lib/nativeBiometric';
 
 export type ThemeName = 'deep' | 'light' | 'mist';
 
@@ -207,6 +209,18 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.body.className = themes[themeName].bg.replace('bg-', 'bg-');
+  }, [themeName]);
+
+  // The Android app paints the strips under the phone's clock and buttons itself: with the colour of the theme (nothing happens in a browser).
+  // Told again when the app comes back to the front: the phone may have reset it by turning or by changing its own light/dark mode.
+  useEffect(() => {
+    const tell = () => void syncNativeBars(nativeBridge(), themeName);
+    tell();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') tell();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [themeName]);
 
   return (
