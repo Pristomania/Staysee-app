@@ -1,8 +1,9 @@
 import { Check, Lock } from 'lucide-react';
-import {useEffect,useState} from 'react';
+import {Fragment,useEffect,useState} from 'react';
 import {readCheckoutEntry,clearCheckoutEntryUrl} from '../../lib/checkoutEntry';
 import type {BillingProduct} from '../../lib/billingClient';
 import {BillingPaymentEntry} from '../payments/BillingPaymentEntry';
+import {CurrentTariffTerms} from '../payments/CurrentTariffTerms';
 import { useApp } from '../../context/AppContext';
 import { usePlan } from '../../context/PlanContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -65,7 +66,7 @@ export function TariffsScreen() {
       <p data-beta className={`${theme.textSecondary} mb-4 px-1 text-xs font-light leading-relaxed`}>{BETA_NOTE}</p>
 
       <div className="space-y-4 pb-8">
-        <BillingPaymentEntry productId={product} onClose={()=>setProduct(null)}/>
+        <BillingPaymentEntry productId={product} onSelectProduct={setProduct} onClose={()=>setProduct(null)}/>
         {!product&&<>
         <PaymentTestEntry />
         {tariffSectionOrder(tier, loaded).map((id) => {
@@ -86,9 +87,8 @@ export function TariffsScreen() {
           const isCurrent = loaded && id === tier;
           const deal = betaDiscount(plan);
           const content = planCard(id, { freeRenewable: loaded ? freeRenewable : null });
-          return (
+          return <Fragment key={id}>
             <section
-              key={id}
               data-plan={id}
               className={`${card} px-5 py-5 ${isCurrent ? 'border-[#c9a96e]/55' : ''}`}
             >
@@ -150,7 +150,8 @@ export function TariffsScreen() {
                 <p data-footnote className={`${theme.textMuted} mt-3 text-xs font-light leading-relaxed`}>{content.footnote}</p>
               )}
             </section>
-          );
+            <CurrentTariffTerms current={isCurrent}/>
+          </Fragment>;
         })}
         {!PAYMENT_AVAILABLE && (
           <p className={`${theme.textSecondary} text-center text-xs font-light`}>{PAYMENT_STATUS_LINE}</p>

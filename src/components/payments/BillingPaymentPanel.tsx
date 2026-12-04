@@ -19,10 +19,10 @@ export type BillingPanelApi=BillingOrderApi&{
  subscription:(signal:AbortSignal)=>Promise<SubscriptionState|null>;
  cancel:(id:string,signal:AbortSignal)=>Promise<boolean>;
 };
-type Props={userId:string;api:BillingPanelApi;storage:BillingStorage;enabled:boolean;productId:BillingProduct|null;currentTier:'free'|'basic'|'premium'|null;purchasedAccessUntil?:string|null;onClose:()=>void;onCheckout:(cart:BillingCart,checkout:BillingCheckout,signal:AbortSignal)=>Promise<void>;onConversations:()=>void;onRefreshPlan:()=>Promise<void>;referralApi?:ReferralApi};
+type Props={userId:string;api:BillingPanelApi;storage:BillingStorage;enabled:boolean;productId:BillingProduct|null;currentTier:'free'|'basic'|'premium'|null;purchasedAccessUntil?:string|null;onSelectProduct?:(product:BillingProduct)=>void;onClose:()=>void;onCheckout:(cart:BillingCart,checkout:BillingCheckout,signal:AbortSignal)=>Promise<void>;onConversations:()=>void;onRefreshPlan:()=>Promise<void>;referralApi?:ReferralApi};
 /** Changing the owner synchronously discards all prior screen state. */
 export function BillingPaymentPanel(props:Props){return <Panel key={props.userId} {...props}/>;}
-function Panel({userId,api,storage,enabled,productId,currentTier,purchasedAccessUntil=null,onClose,onCheckout,onConversations,onRefreshPlan,referralApi}:Props){
+function Panel({userId,api,storage,enabled,productId,currentTier,purchasedAccessUntil=null,onSelectProduct,onClose,onCheckout,onConversations,onRefreshPlan,referralApi}:Props){
  const {theme}=useTheme();
  const [controller,setController]=useState<BillingAttemptController|null>(null);
  const [state,setState]=useState<BillingAttemptState>({phase:'loading'});
@@ -99,7 +99,7 @@ function Panel({userId,api,storage,enabled,productId,currentTier,purchasedAccess
    {referralApi&&<ReferralWallet key={revision} api={referralApi}/>}
    {subState==='loading'&&<p role="status" className={`text-sm ${theme.textSecondary}`}>Загружаем подписку…</p>}
    {subState==='error'&&<div role="alert"><p className="text-sm">Не удалось подтвердить состояние подписки.</p><button className={button} onClick={()=>setRevision(v=>v+1)}>Обновить подписку</button></div>}
-   {subState==='ready'&&subscription&&<SubscriptionManageCard subscription={subscription} currentTier={currentTier} purchasedAccessUntil={purchasedAccessUntil} showNextPrice={!referralApi} renewalControl={referralApi&&subscription.status==='active'&&subscription.autoRenew?<ReferralRenewalChoice api={referralApi} subscriptionId={subscription.id} onChanged={()=>setRevision(v=>v+1)}/>:undefined} otherAutoRenew={subscription.pendingSubscriptions.some(p=>p.autoRenew&&p.id!==subscription.id)} onDisable={()=>cancel(subscription.id)}/>}
+   {subState==='ready'&&subscription&&<SubscriptionManageCard subscription={subscription} currentTier={currentTier} purchasedAccessUntil={purchasedAccessUntil} onRenew={enabled?onSelectProduct:undefined} showNextPrice={!referralApi} renewalControl={referralApi&&subscription.status==='active'&&subscription.autoRenew?<ReferralRenewalChoice api={referralApi} subscriptionId={subscription.id} onChanged={()=>setRevision(v=>v+1)}/>:undefined} otherAutoRenew={subscription.pendingSubscriptions.some(p=>p.autoRenew&&p.id!==subscription.id)} onDisable={()=>cancel(subscription.id)}/>}
    {subState==='ready'&&subscription?.pendingSubscriptions.some(p=>p.autoRenew&&p.id!==subscription.id)&&<section className={`space-y-3 rounded-xl border p-5 ${theme.border}`}><h2>Ожидает подтверждения оплаты</h2><p className="text-sm">Этот заказ ещё не подтверждает оплаченный доступ. Можно заранее отключить автопродление текущей и ожидающих подписок; это не отменяет сам платёж.</p><SubscriptionCancelAction otherAutoRenew onDisable={()=>cancel(subscription.id)}/></section>}
    {cancelError&&<p role="alert" className="text-sm">Отключение не подтверждено сервером. Обновите состояние или попробуйте ещё раз.</p>}
   </>}

@@ -1,7 +1,6 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useTheme} from '../../context/ThemeContext';
-import {PublicDocumentLink} from '../legal/PublicLegalLinks';
 
 /** All cancellation paths share one deliberate confirmation; only the caller changes billing. */
 export function SubscriptionCancelAction({onDisable,paidUntil,planLabel,otherAutoRenew=false,allowCancellation=true}:{onDisable:()=>Promise<boolean>;paidUntil?:string|null;planLabel?:string;otherAutoRenew?:boolean;allowCancellation?:boolean}){
@@ -21,11 +20,11 @@ export function SubscriptionCancelAction({onDisable,paidUntil,planLabel,otherAut
   try{if(await onDisable()!==true)throw Error('not_confirmed');setConfirming(false);}catch{setError(true);}finally{pending.current=false;setBusy(false);}
  };
  const until=paidUntil?new Date(paidUntil).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})+' МСК':null;
+ if(!allowCancellation)return null;
  return <>
   <details className="text-sm">
    <summary className={`min-h-11 cursor-pointer py-3 ${theme.textSecondary}`}>Настройки подписки</summary>
    <div className="flex flex-col items-start">
-    <PublicDocumentLink document="terms" pinned className={`inline-block min-h-11 py-3 text-sm underline underline-offset-4 ${theme.textSecondary}`}>Условия подписки и возврата</PublicDocumentLink>
     {allowCancellation&&<button ref={trigger} type="button" onClick={()=>{setError(false);setConfirming(true);}} className={`min-h-11 py-3 underline underline-offset-4 ${theme.textSecondary}`}>Отключить автопродление</button>}
    </div>
   </details>
