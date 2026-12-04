@@ -27,6 +27,7 @@ function respond(status: number, body: Record<string, unknown>): Response {
 
 /** Errors the SQL functions raise on purpose (their messages are plain codes, not data). */
 const KNOWN_DATABASE_REFUSALS = ["unknown_label", "unknown_user", "not_admin", "bad_kind", "refund_already_recorded", "refund_amount_mismatch", "refund_owner_mismatch", "refund_invoice_mismatch", "refund_order_not_paid", "refund_reference_conflict", "refund_requires_renewal_reconciliation", "refund_requires_access_reconciliation"];
+KNOWN_DATABASE_REFUSALS.push('invalid_referral_adjustment','referral_idempotency_conflict','invalid_referral_filter','invalid_referral_refund','refund_total_cannot_decrease');
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
