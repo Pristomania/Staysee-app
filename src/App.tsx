@@ -32,6 +32,7 @@ import {
   PrivacyScreen,
   DisclaimerScreen,
   TermsScreen,
+  ReferralRulesScreen,
   PrivacyPolicyScreen,
   ConsentScreen,
   TariffsScreen,
@@ -39,7 +40,7 @@ import {
 
 const LOADING_RESET_MS = 8000;
 
-const PUBLIC_SCREENS = ['welcome', 'login', 'register', 'terms', 'privacy', 'policy', 'consent', 'disclaimer'] as const;
+const PUBLIC_SCREENS = ['welcome', 'login', 'register', 'terms', 'privacy', 'policy', 'consent', 'disclaimer', 'referral-rules'] as const;
 const AUTH_ENTRY_SCREENS = ['welcome', 'login', 'register'] as const;
 
 function AppContent() {
@@ -214,6 +215,7 @@ function AppContent() {
         return user ? <ConversationNotesScreen /> : <WelcomeScreen />;
       case 'privacy':     return <PrivacyScreen key={user?.id??'public'} />;
       case 'disclaimer':  return <DisclaimerScreen />;
+      case 'referral-rules': return <ReferralRulesScreen />;
       case 'terms':       return <TermsScreen />;
       case 'policy':      return <PrivacyPolicyScreen />;
       case 'consent':     return <ConsentScreen />;

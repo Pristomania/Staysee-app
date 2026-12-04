@@ -15,3 +15,5 @@ export { TermsScreen } from './TermsScreen';
 export { PrivacyPolicyScreen } from './PrivacyPolicyScreen';
 export { ConsentScreen } from './ConsentScreen';
 export { TariffsScreen } from './TariffsScreen';
+
+export { ReferralRulesScreen } from './ReferralRulesScreen';

@@ -256,6 +256,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       case 'tariffs':
         replaceNavigation('main');
         break;
+      case 'referral-rules':
       case 'terms':
       case 'privacy':
       case 'policy':

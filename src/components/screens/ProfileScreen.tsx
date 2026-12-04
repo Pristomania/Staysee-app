@@ -144,8 +144,9 @@ export function ProfileScreen() {
           expanded={legalOpen}
         />
         {legalOpen && (
-          <div className="mt-1.5 space-y-1">
+          <div className="ml-3 mt-1.5 space-y-1 sm:ml-4">
             {[
+              { title: 'Правила реферальной программы', screen: 'referral-rules' as const, icon: FileText },
               { title: 'Публичная оферта', screen: 'terms' as const, icon: FileText },
               { title: 'Конфиденциальность', screen: 'privacy' as const, icon: Shield },
               { title: 'Политика обработки данных', screen: 'policy' as const, icon: FileText },
