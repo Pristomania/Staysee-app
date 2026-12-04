@@ -9,6 +9,7 @@ import { PaymentTestReturnRouter } from './components/payments/PaymentTestReturn
 import { BillingReturnRouter } from './components/payments/BillingReturnRouter';
 import {ProtectedConversationScreen} from './components/ProtectedConversationScreen';
 import {ConversationLeaseProvider} from './context/ConversationLeaseContext';
+import { FirstVisitTour } from './components/FirstVisitTour';
 import { canWriteAppHistory, isAppHistoryState, replaceAppHistory } from './lib/appHistory';
 import { hasAuthCallbackNotice } from './lib/authCallbackNotice';
 import { markAppReady, setReportRoute } from './lib/clientErrorReporter';
@@ -40,11 +41,12 @@ const PUBLIC_SCREENS = ['welcome', 'login', 'register', 'terms', 'privacy', 'pol
 const AUTH_ENTRY_SCREENS = ['welcome', 'login', 'register'] as const;
 
 function AppContent() {
-  const { has: planHas } = usePlan();
+  const { has: planHas, loaded: planLoaded } = usePlan();
   const { user, loading, passwordRecoveryPending, emergencyResetAuth } = useAuth();
   const {
     currentScreen,
     currentConversation,
+    navigateBack,
     replaceNavigation,
     applyHistoryState,
     popNavigationRef,
@@ -216,7 +218,19 @@ function AppContent() {
     }
   };
 
-  return renderScreen();
+  return (
+    <>
+      {renderScreen()}
+      {/* One walk for the whole application: it follows the person from screen to screen. */}
+      <FirstVisitTour
+        userId={user?.id ?? null}
+        screen={currentScreen}
+        ready={!!user && planLoaded}
+        goBack={navigateBack}
+        access={{ dynamics: planHas('conversationDynamics'), monthSummary: planHas('monthSummary'), voiceInput: planHas('voiceInput'), voiceChoice: planHas('voiceChoice') }}
+      />
+    </>
+  );
 }
 
 /** The code on the app (when the person has set one) covers everything the app shows, its offers to pay included. */

@@ -1,17 +1,25 @@
 /**
  * The short walk through the real buttons at the first visit (owner, 04.12.2026): a button is lit, a few words say what it is for,
  * «Далее» goes on, «Закрыть» ends it for good. It is not a text page: the words are short, the buttons are the real ones, the steps
- * follow the plan, and the whole walk fits into a minute. «Отправить» is never explained.
+ * follow the plan, and «Отправить» is never explained.
  *
- * Two parts, because the buttons live on two screens: the list of conversations («list») and the conversation («chat»). Each part is
- * shown once to an account on a device; «Закрыть» ends both. The memory of the device is the only place that remembers it, so when
- * that memory is closed or broken the tour is NOT shown (a walk that comes back at every visit would be intrusive).
+ * It is one walk that goes with the person from screen to screen (owner, 04.12.2026, after the first try): pressing the lit button
+ * works as «Далее» and the walk follows to the next screen; «Далее» on a button that leads away presses it for the person and brings
+ * them back afterwards. Two parts, because the walk starts in two places: the list of conversations («list») and a conversation
+ * («chat»). Each part is shown once to an account on a device; «Закрыть» ends both. The memory of the device is the only place that
+ * remembers it, so when that memory is closed or broken the tour is NOT shown (a walk that comes back at every visit would be intrusive).
  */
 
 export type TourPart = 'list' | 'chat';
 
+/** The screens of the application that the walk visits (the names are those of the application). */
+export type TourScreen = 'main' | 'profile' | 'chat' | 'conversation-notes' | 'conversation-dynamics';
+
 /** The lit buttons. Each one has `data-tour="<target>"` on the real element (a test keeps the two in step). */
-export const TOUR_TARGETS = ['theme', 'size', 'cabinet', 'new-chat', 'notes', 'dynamics', 'dictation', 'voice-choice', 'listen'] as const;
+export const TOUR_TARGETS = [
+  'theme', 'size', 'cabinet', 'cabinet-sections',
+  'dictation', 'listen', 'voice-choice', 'notes', 'notes-add', 'dynamics', 'dynamics-create',
+] as const;
 export type TourTarget = (typeof TOUR_TARGETS)[number];
 
 /** What the plan of the person allows, as far as the tour cares. */
@@ -26,42 +34,45 @@ export interface TourAccess {
   voiceChoice: boolean;
 }
 
-/** For the part that does not depend on the plan. */
-export const TOUR_ACCESS_NONE: TourAccess = { dynamics: false, monthSummary: false, voiceInput: false, voiceChoice: false };
-
-export interface TourStep {
+export interface TourStop {
   target: TourTarget;
+  /** The screen on which the button is. */
+  screen: TourScreen;
   text: string;
-  /** What this button is called inside the «⋯» menu of a narrow screen, where several actions share one button. */
-  menuLabel?: string;
+  /** The button leads to another screen: pressing it works as «Далее», and «Далее» presses it for the person. */
+  go?: boolean;
+  /** «Далее» takes the person back to the screen they came from. */
+  back?: boolean;
 }
 
-/** A part must stay short: at about six seconds a step the whole walk is under a minute. */
-export const TOUR_MAX_STEPS = 6;
+/** A part must stay short: at about six seconds a step it is well under a minute. */
+export const TOUR_MAX_STEPS = 7;
 export const TOUR_TEXT_MAX_CHARS = 64;
 
-const STEP = {
-  theme: { target: 'theme', text: 'Тема: выберите, что приятнее глазу.' },
-  size: { target: 'size', text: 'Размер: сделайте всё крупнее или мельче.' },
-  cabinet: { target: 'cabinet', text: 'Здесь подсказка, как начать беседу, и ваши разделы.' },
-  newChat: { target: 'new-chat', text: 'Здесь начинается новая беседа.' },
-  notes: { target: 'notes', text: 'Записки: ваши личные заметки.', menuLabel: 'записки' },
-  dynamicsWeek: { target: 'dynamics', text: 'Динамика: что меняется в беседе за неделю.', menuLabel: 'динамика' },
-  dynamicsMonth: { target: 'dynamics', text: 'Динамика: что меняется за неделю и за месяц.', menuLabel: 'динамика' },
-  voiceChoice: { target: 'voice-choice', text: 'Голос: выберите, как Стейси читает ответы.', menuLabel: 'выбор голоса' },
-  listen: { target: 'listen', text: '«Слушать»: Стейси прочитает ответ вслух.' },
-  dictation: { target: 'dictation', text: 'Голос: говорите, а текст появится сам.' },
-} as const satisfies Record<string, TourStep>;
+const STOP = {
+  theme: { target: 'theme', screen: 'main', text: 'Тема: выберите, что приятнее глазу.' },
+  size: { target: 'size', screen: 'main', text: 'Размер: сделайте всё крупнее или мельче.' },
+  cabinet: { target: 'cabinet', screen: 'main', text: 'Контекст: нажмите, там разделы и подсказки.', go: true },
+  cabinetSections: { target: 'cabinet-sections', screen: 'profile', text: 'Здесь «Как начать беседу», записки и динамика.' },
+  dictation: { target: 'dictation', screen: 'chat', text: 'Голос: говорите, а текст появится сам.' },
+  listen: { target: 'listen', screen: 'chat', text: '«Слушать»: Стейси прочитает ответ вслух.' },
+  voiceChoice: { target: 'voice-choice', screen: 'chat', text: 'Голос: выберите, как Стейси читает ответы.' },
+  notes: { target: 'notes', screen: 'chat', text: 'Записки: ваши личные заметки. Нажмите.', go: true },
+  notesAdd: { target: 'notes-add', screen: 'conversation-notes', text: 'Здесь вы записываете мысль.', back: true },
+  dynamicsWeek: { target: 'dynamics', screen: 'chat', text: 'Динамика: что меняется за неделю. Нажмите.', go: true },
+  dynamicsMonth: { target: 'dynamics', screen: 'chat', text: 'Динамика: что меняется за неделю и за месяц. Нажмите.', go: true },
+  dynamicsCreate: { target: 'dynamics-create', screen: 'conversation-dynamics', text: 'Здесь создаётся динамика недели.' },
+} as const satisfies Record<string, TourStop>;
 
-/** The steps of one part for one plan, in the order the eye goes over the screen (top to bottom). */
-export function tourStepsFor(part: TourPart, access: TourAccess): TourStep[] {
-  if (part === 'list') return [STEP.theme, STEP.size, STEP.cabinet, STEP.newChat];
-  const steps: TourStep[] = [];
-  if (access.dynamics) steps.push(access.monthSummary ? STEP.dynamicsMonth : STEP.dynamicsWeek);
-  steps.push(STEP.notes);
-  if (access.voiceChoice) steps.push(STEP.voiceChoice, STEP.listen);
-  if (access.voiceInput) steps.push(STEP.dictation);
-  return steps;
+/** The steps of one part for one plan, in the order of the walk: first what stays in the conversation, then what leads away. */
+export function journeyFor(part: TourPart, access: TourAccess): TourStop[] {
+  if (part === 'list') return [STOP.theme, STOP.size, STOP.cabinet, STOP.cabinetSections];
+  const stops: TourStop[] = [];
+  if (access.voiceInput) stops.push(STOP.dictation);
+  if (access.voiceChoice) stops.push(STOP.listen, STOP.voiceChoice);
+  stops.push(STOP.notes, STOP.notesAdd);
+  if (access.dynamics) stops.push(access.monthSummary ? STOP.dynamicsMonth : STOP.dynamicsWeek, STOP.dynamicsCreate);
+  return stops;
 }
 
 // ── What the device remembers ──────────────────────────────────────────────────────────────────
@@ -117,6 +128,13 @@ export function markTourClosed(store: TourStore, userId: string): void {
   write(store, userId, NOTHING_MORE);
 }
 
+/** The part that begins on this screen, if the person has not seen it: the list begins on the list, the conversation on a conversation. */
+export function partToStart(screen: string, state: TourState): TourPart | null {
+  if (screen === 'main' && !state.list) return 'list';
+  if (screen === 'chat' && !state.chat) return 'chat';
+  return null;
+}
+
 // ── Where things go on the screen ──────────────────────────────────────────────────────────────
 
 export interface Box { top: number; left: number; width: number; height: number }
@@ -127,51 +145,43 @@ export function spotlightBox(target: Box, pad = 6): Box {
   return { top: target.top - pad, left: target.left - pad, width: target.width + pad * 2, height: target.height + pad * 2 };
 }
 
-/** The card with the words: under the button if it fits, else above it, always inside the screen. */
-export function placeCard(target: Box, card: Size, viewport: Size, gap = 12, margin = 12): { top: number; left: number } {
+/**
+ * The card with the words: under the button if it fits, else above it, always inside the screen. When the lit button is a row of an
+ * open menu, `avoid` is the whole menu: the card then keeps clear of all of it, not only of the row.
+ */
+export function placeCard(target: Box, card: Size, viewport: Size, avoid?: Box, gap = 12, margin = 12): { top: number; left: number } {
   const maxLeft = Math.max(margin, viewport.width - card.width - margin);
   const left = Math.min(Math.max(target.left + target.width / 2 - card.width / 2, margin), maxLeft);
-  const below = target.top + target.height + gap;
+  const top = avoid ? Math.min(target.top, avoid.top) : target.top;
+  const bottom = avoid ? Math.max(target.top + target.height, avoid.top + avoid.height) : target.top + target.height;
+  const below = bottom + gap;
   if (below + card.height <= viewport.height - margin) return { top: below, left };
-  const above = target.top - gap - card.height;
+  const above = top - gap - card.height;
   if (above >= margin) return { top: above, left };
   return { top: Math.max(margin, viewport.height - card.height - margin), left };
 }
 
-// ── From steps to what is really on the screen ─────────────────────────────────────────────────
+// ── Which real button to light ─────────────────────────────────────────────────────────────────
 
-/** The caption of the «⋯» button, behind which several actions are folded on a narrow screen. */
-export function menuCaption(labels: readonly string[]): string {
-  const list = labels.length <= 1 ? labels.join('') : `${labels.slice(0, -1).join(', ')} и ${labels[labels.length - 1]}`;
-  return `В меню «⋯»: ${list}.`;
-}
-
-export interface TourStop<T> {
-  target: TourTarget;
+export interface TourCandidate<T> {
   element: T;
-  text: string;
+  /** Really on the screen (a narrow screen and a wide one each have their own button; the other one is hidden). */
+  shown: boolean;
+  /** The «⋯» button that holds the action on a narrow screen, not the action itself. */
+  menu: boolean;
+  inView: boolean;
 }
 
 /**
- * Keeps only the steps whose button is really on the screen. Actions folded into one «⋯» button become one stop with one caption,
- * and a button is never lit twice.
+ * The button to light for a step. A row of an open menu wins over the «⋯» button that holds it; a button in view wins over one
+ * out of view; among equals the last one (the latest answer). `viaMenu` says the «⋯» button was picked (the menu is still closed).
  */
-export function resolveTourStops<T>(
-  steps: readonly TourStep[],
-  find: (target: TourTarget) => T | null,
-  isMenu: (element: T) => boolean,
-): TourStop<T>[] {
-  const stops: Array<TourStop<T> & { labels: string[] | null }> = [];
-  for (const step of steps) {
-    const element = find(step.target);
-    if (element === null) continue;
-    const folded = step.menuLabel !== undefined && isMenu(element);
-    const same = stops.find((stop) => stop.element === element);
-    if (same) {
-      if (folded && same.labels && step.menuLabel) same.labels.push(step.menuLabel);
-      continue;
-    }
-    stops.push({ target: step.target, element, text: step.text, labels: folded && step.menuLabel ? [step.menuLabel] : null });
+export function pickTourElement<T>(candidates: readonly TourCandidate<T>[]): { element: T; viaMenu: boolean } | null {
+  const shown = candidates.filter((candidate) => candidate.shown);
+  for (const wantMenu of [false, true]) {
+    const group = shown.filter((candidate) => candidate.menu === wantMenu);
+    const best = [...group].reverse().find((candidate) => candidate.inView) ?? group[group.length - 1];
+    if (best) return { element: best.element, viaMenu: wantMenu };
   }
-  return stops.map(({ labels, ...stop }) => (labels ? { ...stop, text: menuCaption(labels) } : stop));
+  return null;
 }

@@ -29,6 +29,8 @@ export function MobileChatActions({ conversationId, ready, searchOpen, onSearch,
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
+      // The card of the first-visit walk is not «outside»: the walk opens this menu and keeps it open while it explains the rows.
+      if (event.target instanceof Element && event.target.closest('[data-first-visit-tour]')) return;
       if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
@@ -60,21 +62,21 @@ export function MobileChatActions({ conversationId, ready, searchOpen, onSearch,
         <MoreHorizontal className="h-[20px] w-[20px]" strokeWidth={2} />
         {ready && <DynamicsReadyIndicator quiet className={`pointer-events-none absolute -right-[4px] -top-[10px] rounded-sm p-0.5 ${theme.bg}`} />}
       </button>
-      {open && <div id={panelId} aria-label="Действия беседы" className={`absolute right-0 top-full z-30 mt-2 w-[240px] max-w-[calc(100vw-32px)] rounded-xl border p-1 shadow-lg ${theme.bg} ${theme.border}`}>
+      {open && <div id={panelId} aria-label="Действия беседы" data-tour-panel className={`absolute right-0 top-full z-30 mt-2 w-[240px] max-w-[calc(100vw-32px)] rounded-xl border p-1 shadow-lg ${theme.bg} ${theme.border}`}>
         <button type="button" className={row} onClick={() => action(onMemory)}>
           <Brain className={`h-4 w-4 shrink-0 ${memorySaved ? 'text-[#c9a96e]' : ''}`} strokeWidth={1.5} />Память беседы
         </button>
-        <button type="button" className={row} disabled={!conversationId} onClick={() => action(onDynamics)}>
+        <button type="button" className={row} data-tour="dynamics" disabled={!conversationId} onClick={() => action(onDynamics)}>
           <span className="relative shrink-0">
             <Activity className="h-4 w-4" strokeWidth={1.5} />
             {ready && <DynamicsReadyIndicator quiet className={`pointer-events-none absolute -right-[6px] -top-[12px] rounded-sm p-0.5 ${theme.bg}`} />}
           </span>
           <span className="flex-1">{DYNAMICS_COPY.title}</span>
         </button>
-        <button type="button" className={`${row} ${notesNudge ? 'bg-[#c9a96e]/10' : ''}`} disabled={!conversationId} onClick={() => action(onNotes)}>
+        <button type="button" className={`${row} ${notesNudge ? 'bg-[#c9a96e]/10' : ''}`} data-tour="notes" disabled={!conversationId} onClick={() => action(onNotes)}>
           <Feather className={`h-4 w-4 shrink-0 ${notesNudge ? 'text-[#c9a96e]' : ''}`} strokeWidth={1.5} />{REFLECTION_COPY.title}
         </button>
-        {voice && <button type="button" className={row} disabled={!conversationId} onClick={() => action(voice.onOpen)}>
+        {voice && <button type="button" className={row} data-tour="voice-choice" disabled={!conversationId} onClick={() => action(voice.onOpen)}>
           <Volume2 className="h-4 w-4 shrink-0" strokeWidth={1.5} />
           <span className="flex-1">{VOICE_CHOICE_COPY.menuItem}</span>
           {voice.locked && <Lock className="h-3.5 w-3.5 shrink-0 opacity-70" strokeWidth={1.5} aria-label="Доступно на премиуме" />}

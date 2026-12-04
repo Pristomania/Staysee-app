@@ -293,6 +293,7 @@ function NotesBottomBar({
             ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover}
           `}
           aria-label={REFLECTION_COPY.fabAria}
+          data-tour="notes-add"
         >
           <Plus className={`w-6 h-6 ${theme.btnText}`} strokeWidth={1.5} />
         </button>
