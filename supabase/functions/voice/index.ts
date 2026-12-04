@@ -22,6 +22,7 @@ import { YANDEX_SPEECH_KEY_ENV, speakPartOnYandex, transcribeOnYandex } from "..
 import type { VoiceOption } from "../_shared/voice/voiceCatalog.ts";
 import { isHostFailure } from "../_shared/yandexRoute.ts";
 import { handleVoice, type VoiceAllowance, type VoiceDeps, voiceSwitchedOn } from "../_shared/voice/service.ts";
+import { describeVoiceFailure } from "../_shared/voice/failureNote.ts";
 import { openTlsStream } from "../_shared/voice/tlsStream.ts";
 import { openWebSocket } from "../_shared/voice/webSocket.ts";
 
@@ -131,6 +132,7 @@ const deps: VoiceDeps = {
         cloudruLeftUntil = 0;
         return { text, host: "cloudru" };
       } catch (error) {
+        console.error("[voice] cloudru failed (dictation):", describeVoiceFailure(error));
         const key = speechKey();
         if (!key || !hostTrouble(error)) throw error;
         cloudruError = error;
@@ -153,6 +155,7 @@ const deps: VoiceDeps = {
         cloudruLeftUntil = 0;
         return;
       } catch (error) {
+        console.error("[voice] cloudru failed (speech):", describeVoiceFailure(error));
         if (heard || signal.aborted || !speechKey() || !hostTrouble(error)) throw error;
         cloudruError = error;
         await noteCloudruTrouble(error);
