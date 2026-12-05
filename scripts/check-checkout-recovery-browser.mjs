@@ -10,17 +10,14 @@ try{
   await context.route('**/*',route=>{const r=route.request(),u=new URL(r.url());if(u.origin===new URL(base).origin&&r.method()==='GET')return route.continue();external++;return route.abort();});
   const page=await context.newPage();await page.goto(base+'/tests/browser/checkout-recovery.html');
   await page.getByRole('button',{name:'Продолжить оплату',exact:true}).waitFor();
+  assert.match(await page.getByRole('link',{name:'staysee_ai@mail.ru'}).getAttribute('href'),/^mailto:staysee_ai@mail.ru\?subject=/,'the resumable card shows the support address');
   for(const size of[100,115,130])for(const theme of['deep','light','mist']){
    await page.getByRole('button',{name:theme,exact:true}).click();
    await page.evaluate(size=>{document.documentElement.style.fontSize=size+'%';},size);
    const resume=await page.getByRole('button',{name:'Продолжить оплату',exact:true}).boundingBox();
-   const check=await page.getByRole('button',{name:'Проверить оплату',exact:true}).boundingBox();
-   assert.ok(resume&&check);
-   assert.ok(Math.abs(resume.y-check.y)<1,`actions share one row at ${width}/${size}/${theme}`);
-   assert.ok(Math.abs(resume.height-check.height)<1,'equal action heights');
-   assert.ok(Math.abs(resume.width-check.width)<1,'equal action widths');
-   assert.ok(resume.height>=44&&check.height>=44,'touch targets remain usable');
-   assert.ok(resume.x+resume.width<=check.x,'actions never overlap');
+   assert.ok(resume);
+   assert.equal(await page.getByRole('button',{name:'Проверить оплату',exact:true}).count(),0,'the card offers no check-payment button');
+   assert.ok(resume.height>=44,'touch target remains usable');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    assert.equal(await page.locator('section button').evaluateAll(nodes=>nodes.some(n=>n.scrollWidth>n.clientWidth||n.scrollHeight>n.clientHeight)),false,'full labels fit without clipping');
    const colors=await page.locator('section button').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).color));
