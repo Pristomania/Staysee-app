@@ -49,6 +49,9 @@ const now = new Date('2026-11-04T10:00:00Z');
 assert(/Новую комнату на этот email можно будет создать с (3|4) февраля 2027\.$/.test(roomDeletedLoginText('2027-02-04T00:00:00Z', now)), roomDeletedLoginText('2027-02-04T00:00:00Z', now));
 assert(roomDeletedLoginText('2027-02-04T00:00:00Z', now).startsWith('Эта комната удалена, восстановить её нельзя.'), 'it still says it cannot be restored');
 assert(/ноября$|ноября\./.test(roomDeletedLoginText('2026-11-20T00:00:00Z', now)) && !/2026/.test(roomDeletedLoginText('2026-11-20T00:00:00Z', now)), 'the year is written only when it is not the current one');
+// The day exactly as the database hands it over (request_room_deletion returns a timestamptz, PostgREST writes it with +00:00).
+assert(/Новую комнату на этот email можно будет создать с (5|6) марта 2027\.$/.test(roomDeletedLoginText('2027-03-06T00:00:00+00:00', now)), roomDeletedLoginText('2027-03-06T00:00:00+00:00', now));
+assert(roomDeletedLoginText('', now) === ROOM_COPY.roomDeletedLogin, 'an empty answer: the plain text');
 assert(roomDeletedLoginText(null, now) === ROOM_COPY.roomDeletedLogin, 'no date: the plain text');
 assert(roomDeletedLoginText('not a date', now) === ROOM_COPY.roomDeletedLogin, 'a broken date: the plain text');
 

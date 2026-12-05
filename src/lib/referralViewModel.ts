@@ -17,3 +17,6 @@ export function readReferralInvitation(storage:StoragePort,now=Date.now()):strin
 export function captureReferralInvitation(search:string,storage:StoragePort,now=Date.now()):void{
  try{if(readReferralInvitation(storage,now))return;const p=new URLSearchParams(search);if(p.getAll('ref').length!==1)return;const code=p.get('ref')!;if(!/^[a-f0-9]{32}$/.test(code))return;storage.setItem(REFERRAL_CAPTURE_KEY,JSON.stringify({code,capturedAt:now}));}catch{/* Storage is optional; the explicit code can still be entered in the wallet. */}
 }
+export function forgetReferralInvitation(storage:StoragePort):void{try{storage.removeItem(REFERRAL_CAPTURE_KEY);}catch{/* Blocked storage must never stop a registration. */}}
+/** What the registration hands to the sign-up so that the database links the new account to the inviter at once (migration 176). */
+export function signUpInvitationMetadata(code:string|null|undefined):{referral_code?:string}{return typeof code==='string'&&/^[a-f0-9]{32}$/.test(code)?{referral_code:code}:{};}

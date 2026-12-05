@@ -3,6 +3,7 @@ import { Lock, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { requestRoomDeletion } from '../lib/requestRoomDeletion';
+import { rememberRoomDeletedNotice } from '../lib/roomDeletedNotice';
 import { downloadAllConversations } from '../lib/conversationDownloadBrowser';
 import { ROOM_COPY } from '../lib/roomCopy';
 import { supabase } from '../lib/supabase';
@@ -63,6 +64,9 @@ export function DeleteRoomSection({ cardClass, onDeleted }: DeleteRoomSectionPro
       setError('Не удалось удалить комнату. Попробуйте позже.');
       return;
     }
+    // The database has answered with the day the address opens again. The sign-in screen says it once the person is signed out:
+    // without this the deleted person was taken to the first screen with no word about what had happened (acceptance 05.12.2026).
+    rememberRoomDeletedNotice(result.purgeAfter);
     await onDeleted();
     close();
   }

@@ -34,6 +34,17 @@ Deno.serve(createAuthEmailHandler({
     if (error) throw new Error('profile_lookup_failed');
     return data;
   },
+  admit: async (count, signal) => {
+    // The limits (30 an hour, 150 a day) live in the database table auth_email_settings: one place for this function and the server job.
+    const { data, error } = await service.rpc('auth_email_try_send', { p_count: count }).abortSignal(signal);
+    // No answer is not a "no": the handler then sends directly, as it did before the queue.
+    if (error || typeof data !== 'boolean') throw new Error('budget_unavailable');
+    return data;
+  },
+  enqueue: async (mail, kind, signal) => {
+    const { error } = await service.rpc('auth_email_enqueue', { p_mail: mail, p_kind: kind }).abortSignal(signal);
+    if (error) throw new Error('queue_unavailable');
+  },
   send: async (mail, signal) => {
     signal.throwIfAborted();
     // Separate transporter per message: cancelling one hook must not close another user's connection.

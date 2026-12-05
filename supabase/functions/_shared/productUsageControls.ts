@@ -1,5 +1,8 @@
 /** Static UI action catalogue; no labels are read at runtime from a page or user content. */
 export const USAGE_CONTROLS: Record<string, string> = {
+  "ReferralBonusChoice.summary.testPromo": "Тестовая оплата · Промокод",
+  "ReferralBonusChoice.button.applyTestPromo": "Тестовая оплата · Применить промокод",
+  "ReferralBonusChoice.button.removeTestPromo": "Тестовая оплата · Удалить промокод",
   "AndroidAppDownload.button.1": "Скачать приложение для Android",
   "AndroidAppDownload.button.2": "Скачать приложение для Android",
   "AndroidAppDownload.a.3": "Скачать файл (версия , МБ)",
@@ -277,8 +280,6 @@ export const USAGE_CONTROLS: Record<string, string> = {
   "ReferralNotices.button.4": "Баллы · Старее",
   "ReferralWallet.button.1": "Баллы · Повторить загрузку",
   "ReferralWallet.summary.2": "Баллы · Бонусный баланс",
-  "ReferralWallet.summary.3": "Приглашения · Ввести код приглашения",
-  "ReferralWallet.button.4": "Приглашения · Принять приглашение и правила",
   "ReferralWallet.summary.5": "Баллы · История",
   "ReferralWallet.button.6": "Баллы · История новее",
   "ReferralWallet.button.7": "Баллы · История старее",

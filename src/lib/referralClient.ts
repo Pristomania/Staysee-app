@@ -33,7 +33,10 @@ export function createReferralApi(options:{baseUrl:string;anonKey:string;userId:
    for(const r of raw.rows){if(!r||Object.keys(r).sort().join(',')!=='availableDeltaKopecks,createdAt,id,kind,pendingDeltaKopecks,reservedDeltaKopecks'||!/^[a-f0-9]{32}$/.test(r.id)||!['pending','mature','reserve','release','spend','refund','adjustment','service_cover','reserve_correction'].includes(r.kind)||![r.availableDeltaKopecks,r.pendingDeltaKopecks,r.reservedDeltaKopecks].every(Number.isSafeInteger)||!Number.isFinite(Date.parse(r.createdAt)))throw Error('invalid_response');}return raw.rows;
   },
   async claim(code:string,signal:AbortSignal){if(!/^[a-f0-9]{32}$/.test(code))throw Error('invalid_code');const v=await request({action:'claim',code},signal) as Record<string,unknown>;if(!v||Object.keys(v).sort().join(',')!=='claimed,duplicate'||v.claimed!==true||typeof v.duplicate!=='boolean')throw Error('invalid_response');return true;},
-  async quote(cart:{productId:BillingProduct;addVoice:boolean},useBonuses:boolean,signal:AbortSignal){return parseReferralQuote(await request({action:'quote',productId:cart.productId,addVoice:cart.addVoice,useBonuses},signal));},
+  async quote(cart:{productId:BillingProduct;addVoice:boolean},useBonuses:boolean,signal:AbortSignal,promoCode?:string){
+   if(promoCode!==undefined&&(!/^[A-Z0-9-]{8,64}$/i.test(promoCode)||useBonuses||cart.addVoice))throw Error('invalid_request');
+   return parseReferralQuote(await request({action:'quote',productId:cart.productId,addVoice:cart.addVoice,useBonuses,...(promoCode?{promoCode}:{})},signal));
+  },
   async renewal(subscriptionId:string,signal:AbortSignal):Promise<ReferralRenewal>{
    const v=await request({action:'renewal',subscriptionId},signal) as ReferralRenewal;
    if(!v||Object.keys(v).sort().join(',')!=='conditionalRulesHash,conditionalRulesVersion,nextChargeAt,payableKopecks,priceKopecks,priceRevision,requiresReconsent,reservedKopecks,selected,subscriptionId'||v.subscriptionId!==subscriptionId||typeof v.selected!=='boolean'||typeof v.requiresReconsent!=='boolean'||!Number.isSafeInteger(v.priceRevision)||v.priceRevision<1

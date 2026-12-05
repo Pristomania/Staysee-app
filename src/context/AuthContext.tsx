@@ -2,6 +2,7 @@ import { removeAppCode } from '../lib/appLock';
 import { appLockSession } from '../lib/appLockSession';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { signUpConsentMetadata, type SignUpConsents } from '../lib/consents';
+import { signUpInvitationMetadata } from '../lib/referralViewModel';
 import { supabase } from '../lib/supabase';
 import { ensureUserProfile } from '../lib/ensureProfile';
 import {
@@ -45,7 +46,7 @@ interface AuthContextType {
   passwordRecoveryPending: boolean;
   /** `captchaToken`: the proof of the "I am not a robot" check, asked by the gateway after 3 wrong passwords (src/lib/signInGuard.ts). */
   signIn: (email: string, password: string, captchaToken?: string) => Promise<{ error: Error | null }>;
-  signUp: (email: string, password: string, consents?: SignUpConsents, captchaToken?: string) => Promise<SignUpResult>;
+  signUp: (email: string, password: string, consents?: SignUpConsents, captchaToken?: string, invitationCode?: string | null) => Promise<SignUpResult>;
   signOut: (options?: { resetAppCode?: boolean; scope?: 'local' | 'global' }) => Promise<void>;
   refreshProfile: () => Promise<void>;
   completePasswordRecovery: () => void;
@@ -338,12 +339,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   }
 
-  async function signUp(email: string, password: string, consents?: SignUpConsents, captchaToken?: string): Promise<SignUpResult> {
+  async function signUp(email: string, password: string, consents?: SignUpConsents, captchaToken?: string, invitationCode?: string | null): Promise<SignUpResult> {
     try {
       // The agreements go in the new account's metadata; the database records them with its own time.
-      const metadata = consents
-        ? signUpConsentMetadata(consents, typeof navigator === 'undefined' ? '' : navigator.userAgent)
-        : undefined;
+      // The code of an invitation link goes the same way: the database links the new account to the inviter the moment it is made
+      // (migration 176), so it does not matter on which device the confirmation letter is opened.
+      const metadata = {
+        ...(consents ? signUpConsentMetadata(consents, typeof navigator === 'undefined' ? '' : navigator.userAgent) : {}),
+        ...signUpInvitationMetadata(invitationCode),
+      };
       // The confirmation link must lead back to the site the person is on. Without this the link uses the project's
       // "Site URL" setting, which sent the first real tester to localhost (02.11.2026). The address also has to be
       // in the project's list of allowed redirect addresses (Authentication, URL Configuration).
@@ -352,7 +356,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { captchaToken, ...(metadata ? { data: metadata } : {}), ...(emailRedirectTo ? { emailRedirectTo } : {}) },
+          options: { captchaToken, ...(Object.keys(metadata).length ? { data: metadata } : {}), ...(emailRedirectTo ? { emailRedirectTo } : {}) },
         }),
       );
       if (error) {

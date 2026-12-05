@@ -4,6 +4,15 @@ export interface AuthEmailEvent {
 }
 export interface DeletionProfile { room_deletion_requested_at: string | null; room_purge_after: string | null }
 export interface AuthMail { to: string; subject: string; text: string; html: string }
+/** What a letter is, for the service notice when it never goes out. Only the sign-in kinds get a notice (migration 175). */
+export type AuthMailKind = 'signup' | 'recovery' | 'magiclink' | 'email_change' | 'reauthentication' | 'security' | 'room_deleted' | 'other';
+/** Same order as buildAuthEmails: a security notice first, then the deleted-room answer, then the kind of the request itself. */
+export function authMailKind(event: AuthEmailEvent, profile: DeletionProfile | null): AuthMailKind {
+  const action = event.email_data.email_action_type;
+  if (action.endsWith('_notification')) return 'security';
+  if (profile?.room_deletion_requested_at) return 'room_deleted';
+  return action === 'signup' || action === 'recovery' || action === 'magiclink' || action === 'email_change' || action === 'reauthentication' ? action : 'other';
+}
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
@@ -39,8 +48,26 @@ ${button}
   return { to: mailbox(to), subject, text, html };
 }
 
+/**
+ * «05.12, 04:14 МСК»: the minute a letter was asked for. Two letters asked for one after another used to carry one and the same
+ * subject, so Gmail folded them into one conversation and hid the second one behind «показать цитируемый текст» (acceptance
+ * 05.12.2026: the new letter looked empty and the old button was pressed). With the minute in the subject every request is its own
+ * line in the inbox, and the newest one can be told at a glance.
+ */
+export function requestStamp(now: Date): string {
+  const part = new Map(new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(now).map(p => [p.type, p.value]));
+  return `${part.get('day')}.${part.get('month')}, ${part.get('hour')}:${part.get('minute')} МСК`;
+}
+
 /** Pure policy: user identity comes only from the verified hook, deletion state only from profiles. */
-export function buildAuthEmails(event: AuthEmailEvent, profile: DeletionProfile | null, options: { authUrl: string; siteUrl: string }): AuthMail[] {
+export function buildAuthEmails(event: AuthEmailEvent, profile: DeletionProfile | null, options: { authUrl: string; siteUrl: string; now?: Date }): AuthMail[] {
+  const stamp = requestStamp(options.now ?? new Date());
+  // The heading inside the letter is made from the plain subject; only the subject line carries the minute.
+  return buildLetters(event, profile, options).map(letter => ({ ...letter, subject: `${letter.subject} (${stamp})` }));
+}
+
+function buildLetters(event: AuthEmailEvent, profile: DeletionProfile | null, options: { authUrl: string; siteUrl: string }): AuthMail[] {
   const auth = httpsBase(options.authUrl);
   const site = httpsBase(options.siteUrl);
   const to = mailbox(event.user.email);
