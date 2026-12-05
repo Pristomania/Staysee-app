@@ -1,0 +1,12 @@
+[Unit]
+Description=StaySee: every minute, look for people who finished signing up
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=60s
+AccuracySec=5s
+Persistent=false
+Unit=staysee-registration-notify.service
+
+[Install]
+WantedBy=timers.target
