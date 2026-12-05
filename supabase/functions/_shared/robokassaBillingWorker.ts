@@ -1,10 +1,17 @@
 import {buildLiveCheckout,type LiveCheckoutConfig} from './robokassaLiveCheckout.ts';
 export type BillingSession={query:(sql:string,args?:unknown[])=>Promise<{rows:Record<string,unknown>[]}>};
 export type BillingFetch=(url:string,init:RequestInit)=>Promise<Response>;
-export async function listBillingRenewals(session:BillingSession,referralsInstalled=false):Promise<string[]>{
+export async function listBillingRenewals(session:BillingSession,referralsInstalled=false,testPromosInstalled=false):Promise<string[]>{
+ if(testPromosInstalled)await session.query('SELECT public.pause_stale_test_promos()');
  const hold=referralsInstalled?' AND NOT EXISTS(SELECT 1 FROM public.referral_renewal_holds h WHERE h.subscription_id=s.id AND h.due_at=s.next_charge_at)':'';
  const rows=(await session.query("SELECT s.id FROM public.billing_subscriptions s JOIN public.billing_product_prices p ON p.product_id=s.plan_id JOIN auth.users u ON u.id=s.user_id WHERE s.status='active' AND s.auto_renew AND u.email IS NOT NULL AND s.next_charge_at<=clock_timestamp() AND NOT EXISTS(SELECT 1 FROM public.billing_checkout_details d WHERE d.subscription_id=s.id AND d.due_at=s.next_charge_at) AND NOT EXISTS(SELECT 1 FROM public.billing_live_orders o JOIN public.billing_checkout_details d ON d.order_id=o.id WHERE o.user_id=s.user_id AND o.status='pending' AND o.product_id IN ('basic','premium') AND d.phase='initial' AND d.dispatch_state IS DISTINCT FROM 'failed') AND (p.amount_kopecks=coalesce(s.last_billed_amount_kopecks,s.accepted_amount_kopecks) OR EXISTS(SELECT 1 FROM public.billing_price_notices n WHERE n.subscription_id=s.id AND n.price_revision=p.revision AND n.amount_kopecks=p.amount_kopecks AND n.delivered_at<=clock_timestamp()-interval '10 days'))"+hold+" ORDER BY s.next_charge_at LIMIT 3")).rows;
- return rows.map(row=>String(row.id));
+ const ids=rows.map(row=>String(row.id));
+ if(testPromosInstalled){
+  const testIds=(await session.query('SELECT public.list_due_test_promo_renewals() AS value')).rows[0]?.value;
+  if(testIds!==undefined&&(!Array.isArray(testIds)||testIds.length>1||testIds.some(id=>typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))))throw Error('invalid_test_renewal_list');
+  return [...new Set([...(testIds as string[]|undefined??[]),...ids])].slice(0,3);
+ }
+ return ids;
 }
 export function billingWorkerAuthorized(req:Request,enabled:boolean,secret:string):boolean{
  if(!enabled||req.method!=='POST'||req.headers.has('origin')||new URL(req.url).search||!/^[a-f0-9]{64}$/.test(secret))return false;
@@ -23,7 +30,7 @@ async function post(fetchImpl:BillingFetch,url:string,fields:Record<string,strin
   })()]);
  }finally{clearTimeout(timer);abort.abort();void reader?.cancel().catch(()=>{});}
 }
-export async function dispatchBillingRenewal(session:BillingSession,subscriptionId:string,config:LiveCheckoutConfig,fetchImpl:BillingFetch=fetch):Promise<string>{
+export async function dispatchBillingRenewal(session:BillingSession,subscriptionId:string,config:LiveCheckoutConfig,fetchImpl:BillingFetch=fetch,testPromosInstalled=false):Promise<string>{
  if(!config.enabled||config.merchantLogin!=='StaySee_AI'||!config.password1?.trim()||/[\r\n:]/.test(config.password1)||(config.testPasswords??[]).includes(config.password1))return 'disabled';
  const owner=await value(session,'SELECT user_id AS value FROM public.billing_subscriptions WHERE id=$1',[subscriptionId]);if(typeof owner!=='string')return 'nothing_due';
  const locked=(await session.query("SELECT pg_try_advisory_lock(hashtextextended('billing-renew:'||$1::text,0)) AS locked,pg_backend_pid() AS pid",[owner])).rows[0];
@@ -31,7 +38,9 @@ export async function dispatchBillingRenewal(session:BillingSession,subscription
  const release=async()=>{const released=await value(session,"SELECT pg_advisory_unlock(hashtextextended('billing-renew:'||$1::text,0)) AS value",[owner]);if(released!==true)throw Error('billing_session_lost');};
  let order:Record<string,unknown>|null=null,sendStarted=false;
  try{
-  const email=await value(session,'SELECT email AS value FROM auth.users WHERE id=$1',[owner]);if(typeof email!=='string')return 'missing_email';
+  let email=await value(session,'SELECT email AS value FROM auth.users WHERE id=$1',[owner]);
+  if(typeof email!=='string'&&testPromosInstalled)email=await value(session,'SELECT public.test_promo_dispatch_email($1) AS value',[subscriptionId]);
+  if(typeof email!=='string')return 'missing_email';
   order=await value(session,'SELECT public.prepare_billing_renewal($1) AS value',[subscriptionId]) as Record<string,unknown>|null;
   if(!order)return 'nothing_due';
   const form=await buildLiveCheckout(order,config,email,Date.now(),String(order.parent_invoice_id));

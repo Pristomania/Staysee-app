@@ -15,6 +15,7 @@ Deno.serve(createReferralHttp({enabled:!!url&&!!service&&!!anon&&Deno.env.get('S
    :action==='claim'?db.rpc('claim_referral_from_api',{p_user_id:user.id,p_code:params.code})
    :action==='reserve'?db.rpc('set_referral_bonus_from_api',{p_user_id:user.id,p_subscription_id:params.subscriptionId,p_enabled:params.enabled,p_expected_bonus_kopecks:params.expectedBonusKopecks,p_expected_price_kopecks:params.expectedPriceKopecks,p_expected_due_at:params.expectedDueAt,p_expected_price_revision:params.expectedPriceRevision,p_conditional_discount:params.conditionalDiscount??false,p_rules_version:params.rulesVersion??null,p_rules_hash:params.rulesHash??null})
    :action==='renewal'?own.rpc('get_my_referral_renewal',{p_subscription_id:params.subscriptionId})
+   :params.promoCode?db.rpc('quote_test_promo_checkout',{p_user_id:user.id,p_product_id:params.productId,p_add_voice:params.addVoice,p_use_bonuses:params.useBonuses,p_code:params.promoCode})
    :db.rpc('quote_referral_checkout',{p_user_id:user.id,p_product_id:params.productId,p_add_voice:params.addVoice,p_use_bonuses:params.useBonuses});
   const {data,error}=await rpc.abortSignal(signal);if(error)throw Error(error.message);return action==='wallet'&&!admissions?{...data,enabled:false,welcomeEligible:false}:data;
  },

@@ -10,7 +10,7 @@ export type BillingCreated={orderId:string;checkout:BillingCheckout};
 export type BillingSession={userId:string;token:string}|null;
 /** Internal signal: retry only an authenticated read, never a financial write. */
 class ReadSessionRefreshed extends Error{constructor(){super('session_changed');}}
-export type SubscriptionState={id:string;planId:'basic'|'premium';autoRenew:boolean;accessUntil:string|null;nextChargeAt:string|null;nextAmountRub:number;status:'pending'|'active'|'cancelled'|'replaced'|'failed';pendingSubscriptions:{id:string;planId:'basic'|'premium';autoRenew:boolean;status:'pending'}[]};
+export type SubscriptionState={id:string;planId:'basic'|'premium';autoRenew:boolean;accessUntil:string|null;nextChargeAt:string|null;nextAmountRub:number;testRenewalMinutes?:0|10;status:'pending'|'active'|'cancelled'|'replaced'|'failed';pendingSubscriptions:{id:string;planId:'basic'|'premium';autoRenew:boolean;status:'pending'}[]};
 export const isBillingUuid=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const exact=(v:Record<string,unknown>,keys:string[])=>Object.keys(v).sort().join(',')===[...keys].sort().join(',');
@@ -29,7 +29,8 @@ export function validBillingCart(v:unknown):v is BillingCart{
   const r=v.referral;if(!object(r)||!exact(r,['quote','useBonuses'])||typeof r.useBonuses!=='boolean')return false;
   try{const q=parseReferralQuote(r.quote),c=v as unknown as BillingCart;
    if(q.productId!==v.productId||q.addVoice!==v.addVoice||q.grossKopecks!==Math.round(billingAmount(c)*100)||(!r.useBonuses&&q.bonusDiscountKopecks!==0)||(r.useBonuses&&q.welcomeDiscountKopecks!==0)
-    ||isBillingPlan(c.productId)&&q.renewalPriceKopecks!==PLANS[c.productId].priceRub*100)return false;
+    ||isBillingPlan(c.productId)&&q.renewalPriceKopecks!==(q.promoDiscountKopecks!==undefined?q.payableKopecks:PLANS[c.productId].priceRub*100)
+    ||q.promoDiscountKopecks!==undefined&&(r.useBonuses||v.recurringText!==q.testRecurringText))return false;
   }catch{return false;}
  }
  return plan(v.productId)?!!v.recurringText.trim():v.recurringText===''&&v.addVoice===false;
@@ -53,7 +54,7 @@ export function validateBillingCheckout(raw:unknown,cart:BillingCart):BillingChe
   receipt.items.forEach((item:unknown,index:number)=>{
    const baseGross=Math.round((billingAmount(cart)-(cart.addVoice?VOICE_PACK.priceRub:0))*100);
    const q=cart.referral?.quote;
-   const baseNet=q?baseGross-Number(BigInt(q.welcomeDiscountKopecks+q.bonusDiscountKopecks)*BigInt(baseGross)/BigInt(q.grossKopecks)):baseGross;
+   const baseNet=q?baseGross-Number(BigInt(q.welcomeDiscountKopecks+q.bonusDiscountKopecks+(q.promoDiscountKopecks??0))*BigInt(baseGross)/BigInt(q.grossKopecks)):baseGross;
    const amount=q?(index===0?baseNet:q.payableKopecks-baseNet)/100:index===0?baseGross/100:VOICE_PACK.priceRub;
    // Reject control characters in fiscal item names, including ASCII C0.
    // eslint-disable-next-line no-control-regex
@@ -64,7 +65,8 @@ export function validateBillingCheckout(raw:unknown,cart:BillingCart):BillingChe
 }
 export function parseSubscription(raw:unknown):SubscriptionState|null{
  if(raw===null)return null;
- if(!object(raw)||!exact(raw,['id','planId','autoRenew','accessUntil','nextChargeAt','nextAmountRub','status','pendingSubscriptions'])||!isBillingUuid(raw.id)||!plan(raw.planId)||typeof raw.autoRenew!=='boolean'||!(raw.accessUntil===null||date(raw.accessUntil))||!(raw.nextChargeAt===null||date(raw.nextChargeAt))||typeof raw.nextAmountRub!=='number'||!Number.isSafeInteger(raw.nextAmountRub)||raw.nextAmountRub<=0||!['pending','active','cancelled','replaced','failed'].includes(String(raw.status))||!Array.isArray(raw.pendingSubscriptions)||raw.pendingSubscriptions.length>20)return bad();
+ const promo=object(raw)&&'testRenewalMinutes'in raw;
+ if(!object(raw)||!exact(raw,['id','planId','autoRenew','accessUntil','nextChargeAt','nextAmountRub','status','pendingSubscriptions',...(promo?['testRenewalMinutes']:[])])||!isBillingUuid(raw.id)||!plan(raw.planId)||typeof raw.autoRenew!=='boolean'||!(raw.accessUntil===null||date(raw.accessUntil))||!(raw.nextChargeAt===null||date(raw.nextChargeAt))||typeof raw.nextAmountRub!=='number'||(promo?(![0,10].includes(raw.testRenewalMinutes as number)||raw.nextAmountRub!==Math.round(raw.nextAmountRub*100)/100||raw.nextAmountRub>10000000):!Number.isSafeInteger(raw.nextAmountRub))||raw.nextAmountRub<=0||!['pending','active','cancelled','replaced','failed'].includes(String(raw.status))||!Array.isArray(raw.pendingSubscriptions)||raw.pendingSubscriptions.length>20)return bad();
  if(['cancelled','replaced','failed'].includes(String(raw.status))&&raw.autoRenew)return bad();
  if((raw.status==='active'&&raw.accessUntil===null)||(raw.status==='pending'&&raw.accessUntil!==null)||(!raw.autoRenew&&raw.nextChargeAt!==null)||(raw.status==='active'&&raw.autoRenew&&raw.nextChargeAt===null))return bad();
  const seen=new Set<string>();
@@ -73,7 +75,7 @@ export function parseSubscription(raw:unknown):SubscriptionState|null{
 }
 export class BillingClientError extends Error{constructor(message:string,readonly orderId?:string){super(message);}}
 /** Only explicit SQL refusals checked after lookup of an existing idempotency key and before insertion. */
-export class BillingPrecreationError extends Error{constructor(code:'terms_not_effective'|'consent_mismatch'|'monthly_plan_not_purchasable'|'referral_quote_invalid'|'referral_quote_changed'|'referral_first_order_pending'|'referral_client_update_required'|'referrals_disabled'){super(code);}}
+export class BillingPrecreationError extends Error{constructor(code:'test_promo_unavailable'|'terms_not_effective'|'consent_mismatch'|'monthly_plan_not_purchasable'|'referral_quote_invalid'|'referral_quote_changed'|'referral_first_order_pending'|'referral_client_update_required'|'referrals_disabled'){super(code);}}
 export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:string;session:()=>Promise<BillingSession>;enabled:boolean;fetch?:typeof fetch;timeoutMs?:number}){
  const base=new URL(options.baseUrl);if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash||!isBillingUuid(options.userId))throw Error('invalid_api_config');
  const fetcher=options.fetch??fetch;
@@ -97,7 +99,7 @@ export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:s
     throw Error('session_changed');
    }
    if(!res.ok){const code=object(value)?value.error:null;
-    if(route==='robokassa-live-create'&&res.status===409&&(code==='terms_not_effective'||code==='consent_mismatch'||code==='monthly_plan_not_purchasable'||code==='referral_quote_invalid'||code==='referral_quote_changed'||code==='referral_first_order_pending'||code==='referral_client_update_required'||code==='referrals_disabled'))throw new BillingPrecreationError(code);
+    if(route==='robokassa-live-create'&&res.status===409&&(code==='test_promo_unavailable'||code==='terms_not_effective'||code==='consent_mismatch'||code==='monthly_plan_not_purchasable'||code==='referral_quote_invalid'||code==='referral_quote_changed'||code==='referral_first_order_pending'||code==='referral_client_update_required'||code==='referrals_disabled'))throw new BillingPrecreationError(code);
     throw Error(typeof code==='string'&&['payments_disabled','terms_not_effective','consent_mismatch','monthly_plan_not_purchasable','monthly_order_pending','voice_pack_needs_plan','renewal_not_resolved','too_many_orders','subscription_not_found','authentication_required'].includes(code)?code:'billing_unavailable');}
    return value;
   };

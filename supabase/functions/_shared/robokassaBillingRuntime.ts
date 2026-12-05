@@ -44,8 +44,8 @@ export function serveBillingWorker():void{
     const unresolved=await session.query("SELECT o.id,o.invoice_id FROM public.billing_live_orders o JOIN public.billing_checkout_details d ON d.order_id=o.id WHERE o.status='pending' AND ((d.phase='renewal' AND d.dispatch_state NOT IN ('failed','not_sent') AND d.dispatch_at<clock_timestamp()-interval '10 minutes') OR (d.phase='initial' AND d.dispatch_state IS DISTINCT FROM 'failed' AND o.expires_at<clock_timestamp()-interval '15 minutes')) AND (d.reconcile_checked_at IS NULL OR d.reconcile_checked_at<clock_timestamp()-interval '30 minutes') ORDER BY coalesce(d.dispatch_at,o.expires_at) LIMIT 2");
     if(credentialsValid)for(const o of unresolved.rows){const state=await providerOperationState(String(o.invoice_id),{merchantLogin:config.merchantLogin,password2});await session.query('SELECT public.record_billing_provider_state($1,$2)',[o.id,state]);}
     // Closing new sales stops charges, not the reconciliation/notification queue for existing money.
-    if(config.enabled&&credentialsValid)for(const id of await listBillingRenewals(session,Deno.env.get('STAYSEE_REFERRALS_INSTALLED')==='1')){
-     try{await dispatchBillingRenewal(session,id,config);}catch{cycleFailed=true;}
+    if(config.enabled&&credentialsValid)for(const id of await listBillingRenewals(session,Deno.env.get('STAYSEE_REFERRALS_INSTALLED')==='1',Deno.env.get('STAYSEE_TEST_PROMOS_INSTALLED')==='1')){
+     try{await dispatchBillingRenewal(session,id,config,fetch,Deno.env.get('STAYSEE_TEST_PROMOS_INSTALLED')==='1');}catch{cycleFailed=true;}
     }
    }catch{cycleFailed=true;}
    // A rolled-back preparation must not starve already committed payment alerts.

@@ -75,6 +75,8 @@ const kept = [
   "billing_subscriptions", "billing_notification_outbox",
   // Completed financial refunds retain no conversation content; deleting Auth nulls their owner.
   "billing_manual_refunds",
+  // Closed test-discount financial history, no chat content; Auth purge nulls owner.
+  "billing_test_promo_grants",
   // Referral balances/links/unused quotes cascade with Auth. Immutable monetary journals
   // and reservations anonymize owner FKs; content wiping must not mint another welcome reward.
   "referral_wallets", "referral_codes", "referral_links", "referral_ledger", "referral_rewards",
