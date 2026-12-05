@@ -5,6 +5,7 @@ import {BILLING_SUPPORT_EMAIL,billingSupportHref,clearRecoveryReference,readReco
 import {paymentStatusCopy,type LivePaymentStatus} from '../../lib/livePaymentStatus';
 import {PaymentCheckingNotice} from './PaymentCheckingNotice';
 import {createBillingPoller} from '../../lib/billingPolling';
+import {createCheckoutExpiryPoller,type CheckoutExpiryBudget} from '../../lib/checkoutExpiry';
 export function PendingCheckoutCard({order,busy,enabled=true,onResume}:{order:RecoveryOrder;busy:boolean;enabled?:boolean;onResume:()=>void}){
  const {theme}=useTheme();
  const button=`min-h-11 min-w-0 w-full rounded-xl border px-2 py-2 text-[0.8125rem] leading-snug ${theme.btnBg} ${theme.btnText} ${theme.btnBorder}`;
@@ -26,12 +27,14 @@ export function PendingBillingOrders(props:Props){
  const [paid,setPaid]=useState<LivePaymentStatus|null>(null);
  const [linkedStatusId,setLinkedStatusId]=useState<string|null>(null);
  const [actionError,setActionError]=useState(false);
+ const [refreshing,setRefreshing]=useState(false);
+ const loadedForUser=useRef<string|null>(null),expiryBudget=useRef<CheckoutExpiryBudget>(new Map());
  const life=useRef(new AbortController()),working=useRef(false);
  const [reference,setReference]=useState(()=>readRecoveryReference(storage,userId));
  const pollBudget=useRef({used:0});
  const [linkOrder]=useState(()=>typeof window!=='undefined'?recoveryLinkOrder(window.location.search):null);
  useEffect(()=>{
-  const abort=new AbortController();life.current=abort;setLoading(true);setError(false);
+  const abort=new AbortController();life.current=abort;setRefreshing(true);if(loadedForUser.current!==userId)setLoading(true);setError(false);
   void (async()=>{
    try{
     const values=await api.recoveries(abort.signal,localOrderId??linkOrder??reference?.orderId);
@@ -51,10 +54,18 @@ export function PendingBillingOrders(props:Props){
      }
     }
    }catch{if(!abort.signal.aborted)setError(true);}
-   finally{if(!abort.signal.aborted)setLoading(false);}
+   finally{if(!abort.signal.aborted){loadedForUser.current=userId;setLoading(false);setRefreshing(false);}}
   })();
   return()=>abort.abort();
  },[api,userId,storage,localOrderId,linkOrder,reference,revision,reload]);
+ useEffect(()=>{
+  if(refreshing||busy)return;
+  const poller=createCheckoutExpiryPoller({orders,budget:expiryBudget.current,now:Date.now,
+   isVisible:()=>document.visibilityState==='visible',onRefresh:()=>setReload(v=>v+1),
+   schedule:(fn,delay)=>setTimeout(fn,delay),cancel:timer=>clearTimeout(timer as ReturnType<typeof setTimeout>)});
+  const visible=()=>poller.visibilityChanged();poller.start();document.addEventListener('visibilitychange',visible);
+  return()=>{poller.dispose();document.removeEventListener('visibilitychange',visible);};
+ },[orders,refreshing,busy]);
  useEffect(()=>{
   const target=reference?.orderId??linkedStatusId;
   if(!target||paid)return;
