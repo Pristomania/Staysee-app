@@ -1,5 +1,8 @@
 /** Static UI action catalogue; no labels are read at runtime from a page or user content. */
 export const USAGE_CONTROLS: Record<string, string> = {
+  "ReferralBonusChoice.summary.testPromo": "Тестовая оплата · Промокод",
+  "ReferralBonusChoice.button.applyTestPromo": "Тестовая оплата · Применить промокод",
+  "ReferralBonusChoice.button.removeTestPromo": "Тестовая оплата · Удалить промокод",
   "AndroidAppDownload.button.1": "Скачать приложение для Android",
   "AndroidAppDownload.button.2": "Скачать приложение для Android",
   "AndroidAppDownload.a.3": "Скачать файл (версия , МБ)",

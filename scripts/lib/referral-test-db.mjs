@@ -9,8 +9,8 @@ export async function rpc(db,name,args=[],user='11111111-1111-4111-8111-11111111
  if(name==='set_my_renewal_bonus'){const values=[user,...args];return (await db.query('select set_referral_bonus_from_api('+values.map((_,i)=>'$'+(i+1)).join(',')+') as value',values)).rows[0].value;}
  return ownerRpc(db,name,args,user);
 }
-export async function referralDatabase(){
- const db=await recurringDatabase();
+export async function referralDatabase(database){
+ const db=await recurringDatabase(database);
  await db.exec('CREATE TABLE admin_users(user_id uuid PRIMARY KEY); CREATE TABLE admin_audit_log(admin_id uuid,action text,target_user_id uuid,details jsonb);');
  await db.exec(readFileSync(new URL('../../supabase/migrations/20261204170000_163_manual_billing_refunds.sql',import.meta.url),'utf8'));
  const file=new URL('../../supabase/migrations/20261204210000_166_referral_bonuses.sql',import.meta.url);
