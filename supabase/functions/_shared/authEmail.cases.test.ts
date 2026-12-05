@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { buildAuthEmails, type AuthEmailEvent } from './authEmail.ts';
+import { buildAuthEmails, requestStamp, type AuthEmailEvent, type DeletionProfile } from './authEmail.ts';
 
 const event: AuthEmailEvent = {
   user: { id: '2073ab60-2556-48f3-bfa2-830f2434f482', email: 'owner@example.invalid' },
@@ -36,7 +36,7 @@ for (const profile of [null, { room_deletion_requested_at: null, room_purge_afte
   const [mail] = buildAuthEmails(event, profile, options);
   assert.match(mail.html, /token=test-token/);
   assert.match(mail.html, /type=recovery/);
-  assert.equal(mail.subject, 'Восстановление пароля StaySee');
+  assert.match(mail.subject, /^Восстановление пароля StaySee \(\d{2}\.\d{2}, \d{2}:\d{2} МСК\)$/);
   assert.doesNotMatch(mail.html, /<table|bgcolor|Здесь можно побыть собой|<h1/);
   assert.match(mail.html, /Восстановить пароль/);
   assert.match(mail.html, /redirect_to=https%3A%2F%2Fstaysee.ru%2F/);
@@ -85,4 +85,28 @@ assert.equal(buildAuthEmails(notification, null, options)[0].to, 'previous@examp
 assert.throws(() => buildAuthEmails({ ...notification, email_data: { email_action_type: 'email_changed_notification' } }, null, options));
 assert.throws(() => buildAuthEmails({ ...notification, email_data: { ...notification.email_data, old_email: 'x\r\nBcc: y@invalid' } }, null, options));
 assert.throws(() => buildAuthEmails({ ...event, user: { ...event.user, email: 'x\r\nBcc: y@invalid' } }, null, options));
+
+// The minute of the request is in the subject of every letter, so two requests are two lines in the inbox (Gmail folded one
+// subject into one conversation and hid the second letter: acceptance 05.12.2026). Moscow time, 24-hour clock, the day rolls over.
+assert.equal(requestStamp(new Date('2026-12-05T01:14:36Z')), '05.12, 04:14 МСК');
+assert.equal(requestStamp(new Date('2026-12-04T21:05:00Z')), '05.12, 00:05 МСК');
+assert.equal(requestStamp(new Date('2026-12-31T20:59:59Z')), '31.12, 23:59 МСК');
+const at = (iso: string, e: AuthEmailEvent = event, p: DeletionProfile | null = null) => buildAuthEmails(e, p, { ...options, now: new Date(iso) });
+const first = at('2026-12-05T01:14:00Z');
+const second = at('2026-12-05T01:15:00Z');
+assert.equal(first[0].subject, 'Восстановление пароля StaySee (05.12, 04:14 МСК)');
+assert.notEqual(first[0].subject, second[0].subject, 'a second request is not the same subject');
+for (const action of ['signup', 'magiclink', 'invite', 'email_change', 'reauthentication', 'password_changed_notification', 'email_changed_notification']) {
+  const input: AuthEmailEvent = { user: { ...event.user, new_email: 'new@example.invalid' }, email_data: { ...event.email_data, email_action_type: action, token: '123456', token_hash_new: 'NEW', old_email: 'old@example.invalid' } };
+  for (const letter of at('2026-12-05T01:14:00Z', input)) {
+    assert.match(letter.subject, / \(05\.12, 04:14 МСК\)$/, `${action}: the minute is in the subject`);
+    assert.ok(!letter.text.includes('04:14') && !letter.html.includes('04:14'), `${action}: the letter itself does not carry it`);
+  }
+}
+// The deleted-room answer too, and the heading inside a letter stays the plain one.
+const [gone] = at('2026-12-05T01:14:00Z', event, deleted);
+assert.equal(gone.subject, 'Твоя комната удалена — StaySee AI (05.12, 04:14 МСК)');
+assert.match(gone.html, /<h1[^>]*>Твоя комната удалена<\/h1>/);
+const signup = at('2026-12-05T01:14:00Z', { ...event, email_data: { ...event.email_data, email_action_type: 'signup' } })[0];
+assert.match(signup.html, /<h1[^>]*>Подтверди почту для твоей комнаты<\/h1>/);
 console.log('authEmail cases passed');
