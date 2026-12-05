@@ -16,11 +16,15 @@ The link is therefore bound whichever device opens the confirmation letter. A pu
 
 ## What was removed
 
-The field «код приглашения» and its button on the wallet screen (`ReferralWallet`). The edge action `claim` and `claim_referral_invitation` / `claim_referral_from_api` stay in the database and the function: they cost nothing and keep the way open for a later screen. A person who already had an account and no purchase can no longer apply a code by hand.
+The field «код приглашения» and its wallet button were removed in migration176's release. The draft corrective migration180 now closes the legacy manual claim on the server as well. A referral link is technical attribution, not acceptance of any rules. New signup rows explicitly have NULL rules fields; historical rows are retained unchanged.
 
-## Rollout
+## Coordinated draft rollout (not deployed)
 
-Apply migration 176 with psql (it only adds a function and a trigger; rollback: `DROP TRIGGER on_auth_user_created_referral ON auth.users; DROP FUNCTION public.bind_referral_from_signup();`). Then publish the site. Order does not matter for safety: an old site sends no code, a new site with no trigger sends a code the database ignores (the key is simply left in the account data until the migration).
+Migration176 is not edited. Apply corrective180 only as part of a separately authorized joint release with the final rules1.2 and matching checkout functions/client. Finalize document dates and hashes first, then configure both use_rules_version/hash/effective_at and conditional_rules_version/hash consistently. New discounted orders fail closed while this configuration is absent. Existing frozen orders and selected1.1 reserves keep their original terms.
+
+Paid and fulfilled welcome-discount or bonus purchases record order-scoped evidence in the private referral_rule_acceptances journal. Signup, quote, accrual, pending orders and renewal selection alone do not. No additional referral checkbox or acceptance notice is added. Rules remain accessible in Documents and below the balance.
+
+Do not roll back by removing the signup trigger alone or rewriting historical evidence. No live migration, deployment or program activation was performed for this draft. See referral-auto-invitation-documents-20261205.md for coordinated-release constraints.
 
 ## Checks
 

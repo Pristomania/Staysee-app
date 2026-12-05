@@ -64,7 +64,10 @@ export function createBillingHttp(deps:BillingHttpDeps,route:'create'|'subscript
     const billingVersion=req.headers.get('x-staysee-billing-version');
     if(billingVersion!==null&&billingVersion!=='2')throw new BadInput(400);
     const version2=billingVersion==='2';
-    if(Object.keys(body).sort().join(',')!==(version2?'addVoice,fiscalText,idempotencyKey,offerHash,productId,quoteId,recurringText,useBonuses':'addVoice,fiscalText,idempotencyKey,offerHash,productId,recurringText')
+    const rulesPair=version2&&('referralRulesVersion'in body||'referralRulesHash'in body);
+    if(rulesPair&&(typeof body.referralRulesVersion!=='string'||body.referralRulesVersion.length>20||!/^\d+\.\d+$/.test(body.referralRulesVersion)||typeof body.referralRulesHash!=='string'||!/^[a-f0-9]{64}$/.test(body.referralRulesHash)))throw new BadInput(400);
+    const expectedKeys=version2?['addVoice','fiscalText','idempotencyKey','offerHash','productId','quoteId','recurringText','useBonuses',...(rulesPair?['referralRulesVersion','referralRulesHash']:[])]:['addVoice','fiscalText','idempotencyKey','offerHash','productId','recurringText'];
+    if(Object.keys(body).sort().join(',')!==expectedKeys.sort().join(',')
      ||!['basic','premium','pack100','voice60'].includes(String(body.productId))||!uuid(body.idempotencyKey)||typeof body.addVoice!=='boolean'
      ||typeof body.offerHash!=='string'||!/^[a-f0-9]{64}$/.test(body.offerHash)||typeof body.recurringText!=='string'||typeof body.fiscalText!=='string'
      ||version2&&(!uuid(body.quoteId)||typeof body.useBonuses!=='boolean'))throw new BadInput(400);
@@ -78,7 +81,7 @@ export function createBillingHttp(deps:BillingHttpDeps,route:'create'|'subscript
   }catch(error){
    if(error instanceof BadInput)return respond(error.status,{error:'invalid_request'});
    const reason=error instanceof Error?error.message:'';
-   if(['test_promo_unavailable','idempotency_conflict','monthly_order_pending','consent_mismatch','monthly_plan_not_purchasable','terms_not_effective','expired_order','subscription_not_found','voice_pack_needs_plan','renewal_not_resolved','referral_quote_changed','referral_quote_invalid','referral_first_order_pending','referral_client_update_required','referrals_disabled'].includes(reason))return respond(409,{error:reason});
+   if(['test_promo_unavailable','idempotency_conflict','monthly_order_pending','consent_mismatch','monthly_plan_not_purchasable','terms_not_effective','expired_order','subscription_not_found','voice_pack_needs_plan','renewal_not_resolved','referral_quote_changed','referral_quote_invalid','referral_first_order_pending','referral_client_update_required','referrals_disabled','referral_rules_not_ready'].includes(reason))return respond(409,{error:reason});
    if(reason==='checkout_not_resumable')return respond(409,{error:reason});
    if(reason==='too_many_orders')return respond(429,{error:reason});
    return respond(503,{error:'temporarily_unavailable'});

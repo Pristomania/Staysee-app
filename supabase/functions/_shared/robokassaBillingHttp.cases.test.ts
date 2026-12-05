@@ -4,6 +4,16 @@ const config={enabled:false,merchantLogin:'StaySee_AI',password1:'fixture-one',p
 const uid='11111111-1111-4111-8111-111111111111',sid='22222222-2222-4222-8222-222222222222';
 const request=(body:unknown,origin='https://app.stayseeai.online')=>new Request('https://api.example.invalid/function',{method:'POST',headers:{origin,authorization:'Bearer fixture-session','content-type':'application/json'},body:typeof body==='string'?body:JSON.stringify(body)});
 
+test('rules evidence is an optional strict pair forwarded to authenticated checkout, not a signup consent',async()=>{
+ let calls=0;let seen:Record<string,unknown>={};
+ const body={productId:'basic',idempotencyKey:sid,addVoice:false,offerHash:'a'.repeat(64),recurringText:'consent',fiscalText:'fiscal',quoteId:sid,useBonuses:false,referralRulesVersion:'1.2',referralRulesHash:'e'.repeat(64)};
+ const handler=createBillingHttp({config:{...config,enabled:true},authenticate:async()=>({id:uid,email:'fixture@example.invalid'}),create:async()=>{throw Error('wrong route');},manage:async()=>null,referralsEnabled:true,createReferral:async(userId,value)=>{assert.equal(userId,uid);calls++;seen=value;throw Error('referral_rules_not_ready');}},'create');
+ const send=(value:unknown)=>{const r=request(value);r.headers.set('x-staysee-billing-version','2');return handler(r);};
+ assert.equal((await send(body)).status,409);assert.equal(seen.referralRulesHash,body.referralRulesHash);
+ for(const patch of [{referralRulesHash:undefined},{referralRulesVersion:undefined},{referralRulesHash:'bad'},{accepted:true},{userId:uid}])assert.equal((await send({...body,...patch})).status,400);
+ assert.equal(calls,1);
+});
+
 test('signed returns are negotiated; old clients retain their exact form and unknown versions cannot create orders',async()=>{
  let calls=0;
  const receipt=JSON.stringify({sno:'usn_income',items:[{name:'Plan',quantity:1,sum:2490,payment_method:'full_payment',payment_object:'service',tax:'none'}]});
