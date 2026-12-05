@@ -96,7 +96,7 @@ describe("every page carries what a buyer and the payment service must see", () 
     const html = pages["pricing.html"];
     assert.doesNotMatch(html, /автоматических списаний нет/);
     for (const id of ["basic", "premium"]) {
-      assert.match(new RegExp(`<section class="plan[^"]*" data-plan="${id}">[^]*?</section>`).exec(html)?.[0] ?? "", /Подписка: списание каждые 30 дней, отключить можно в любой момент/, id);
+      assert.match(new RegExp(`<section class="plan[^"]*" data-plan="${id}">[^]*?</section>`).exec(html)?.[0] ?? "", /Формат: подписка, списание каждые 30 дней, отключить можно в любой момент/, id);
     }
     assert.match(html, /пока вы не отключите подписку в приложении или письмом/);
     assert.match(html, /Пакеты покупаются разово/);
