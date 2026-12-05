@@ -20,7 +20,7 @@ for(const productId of ['pack100','voice60'] as const){
  test(`the regular price on the ${productId} card is crossed out by a gold line`,()=>{
   const html=card(productId,9900,990000);
   const struck=html.match(/<s data-regular-price[^>]*>.*?<\/s>/s)?.[0];assert.ok(struck,'a crossed-out regular price is shown');
-  assert.match(struck,/9[\s  ]?900[\s  ]*₽/,'the struck price is the regular one (9 900 ₽), not the discounted one');
+  assert.match(struck,/9\s?900\s*₽/,'the struck price is the regular one (9 900 ₽), not the discounted one');
   assert.ok(struck.includes(GOLD),'the line is gold');
   assert.match(struck,/text-decoration:none/,'the browser strike-through (the colour of the text) is switched off');
   assert.ok(struck.includes('data-regular-price'));
