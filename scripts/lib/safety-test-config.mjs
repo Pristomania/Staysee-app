@@ -1,5 +1,13 @@
 import {isAbsolute} from 'node:path';
 
+/** Default remains400; the operator may explicitly select the newly authorized500 cap. */
+export function readSafetyTestCap(env=process.env){
+ const value=env.STAYSEE_SAFETY_TEST_BUDGET_RUB;
+ if(value===undefined||value==='400')return 400;
+ if(value==='500')return 500;
+ throw Error('unsupported safety test budget cap');
+}
+
 /** Local operator configuration only; never commit production locations/keys. */
 export function loadSafetyTestConfig(env=process.env){
  const get=name=>{const value=env['STAYSEE_SAFETY_TEST_'+name];if(typeof value!=='string'||!value.trim())throw Error('missing safety test configuration: '+name);return value;};

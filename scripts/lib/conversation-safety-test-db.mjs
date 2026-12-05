@@ -8,9 +8,10 @@ export async function setup(){
  CREATE TABLE conversations(id uuid PRIMARY KEY,user_id uuid REFERENCES auth.users ON DELETE CASCADE,title text DEFAULT 'Synthetic conversation',is_active boolean DEFAULT true,last_message_at timestamptz);
  CREATE TABLE messages(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),conversation_id uuid REFERENCES conversations ON DELETE CASCADE,sender text,content text,client_message_id text,created_at timestamptz DEFAULT clock_timestamp());
  CREATE UNIQUE INDEX msg_req ON messages(conversation_id,client_message_id,sender) WHERE client_message_id IS NOT NULL;
- CREATE TABLE chat_turns(user_id uuid,request_id text,conversation_id uuid REFERENCES conversations ON DELETE CASCADE,state text,finished_at timestamptz,PRIMARY KEY(user_id,request_id));
+ CREATE TABLE chat_turns(user_id uuid,request_id text,conversation_id uuid REFERENCES conversations ON DELETE CASCADE,state text,finished_at timestamptz,from_pack boolean,pictures integer DEFAULT 0,file_request uuid,cancels integer DEFAULT 0,started_at timestamptz DEFAULT now(),PRIMARY KEY(user_id,request_id));
  INSERT INTO auth.users VALUES('${uid}'),('${other}');INSERT INTO profiles(id) SELECT id FROM auth.users;INSERT INTO conversations(id,user_id) VALUES('${chat}','${uid}');`);
  const source=readFileSync(new URL('../../supabase/migrations/20261130170000_127_chat_turns.sql',import.meta.url),'utf8');
+ await db.exec(source.slice(source.indexOf('CREATE FUNCTION public.begin_chat_turn('),source.indexOf('-- What the turn has taken')));
  const complete=source.slice(source.indexOf('CREATE FUNCTION public.complete_chat_turn('),source.indexOf('CREATE FUNCTION public.fail_chat_turn('));await db.exec(complete);
  await db.exec(readFileSync(new URL('../../supabase/migrations/20261205200000_183_conversation_safety.sql',import.meta.url),'utf8'));return db;}catch(error){await db.close();throw error;}
 }

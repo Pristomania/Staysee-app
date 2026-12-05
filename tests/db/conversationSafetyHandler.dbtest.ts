@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {before,after,afterEach,describe,it} from 'node:test';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {adminClient,createUser,createConversation,deleteUser,must} from './helpers.ts';
@@ -114,7 +115,7 @@ describe('actual chat handler with local DB and blocked external models',{
   assert.equal(fixture.requests.filter((r:{kind:string})=>r.kind==='reply'||r.kind==='judge').length,0);
  });
 
- it('Stop after an unknown uncommitted save cancels once, restores quota and never applies pending safety metadata',async()=>{
+ it('Stop after an unknown uncommitted save preserves the refund for worker-grace recovery exactly once',async()=>{
   await reset();const chat=await createConversation(admin,person),id=randomUUID();fixture.setDecision('activate');
   fixture.onRpc((name:string)=>['complete_chat_turn_with_safety','complete_chat_turn_preserving_safety'].includes(name)?error():null);
   assert.equal((await send(chat,'SYNTHETIC_UNKNOWN_NO_COMMIT_THEN_STOP',id)).status,503);
@@ -122,8 +123,16 @@ describe('actual chat handler with local DB and blocked external models',{
   for(let i=0;i<2;i++){
    const stopped=await fixture.send({capabilities:'cancel_turn',conversationId:chat,userId:person,requestId:id},token);
    const result=await stopped.json();assert.equal(stopped.status,200);assert.equal(result.state,'cancelled');
-   assert.equal((await pair(chat,id)).length,0);assert.equal((await state(chat)).status,'normal');assert.equal((await quota()).period_requests_used,5);
+   assert.equal((await pair(chat,id)).length,0);assert.equal((await state(chat)).status,'normal');assert.equal((await quota()).period_requests_used,6,'reservation waits for the worker grace, never refunded while a worker may still be alive');
   }
+  assert.equal(await rpc('begin_chat_turn',{p_user_id:person,p_request_id:id,p_conversation_id:chat}),'cancelled');
+  const databaseURL=process.env.SUPABASE_DB_URL;assert.ok(databaseURL,'clock fixture needs the explicit local database URL');
+  assert.ok(['127.0.0.1','localhost','[::1]'].includes(new URL(databaseURL).hostname));
+  for(const uuid of[person,id])assert.match(uuid,/^[0-9a-f-]{36}$/i);
+  execFileSync('psql',[databaseURL,'-X','-v','ON_ERROR_STOP=1','-c',`UPDATE public.chat_turns SET started_at=now()-interval '9 minutes' WHERE user_id='${person}'::uuid AND request_id='${id}';`],{stdio:['ignore','pipe','pipe']});
+  assert.equal(await rpc('begin_chat_turn',{p_user_id:person,p_request_id:randomUUID(),p_conversation_id:chat}),'new');
+  assert.equal((await quota()).period_requests_used,5);
+  await rpc('begin_chat_turn',{p_user_id:person,p_request_id:randomUUID(),p_conversation_id:chat});assert.equal((await quota()).period_requests_used,5,'recovery does not refund twice');
   assert.equal(fixture.requests.filter((r:{kind:string})=>r.kind==='reply'||r.kind==='judge').length,0);
  });
 });

@@ -173,4 +173,40 @@ $$;
 
 REVOKE ALL ON FUNCTION public.export_my_conversation(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.export_my_conversation(uuid) TO authenticated;
+-- A saver with an unknown commit result leaves its reservation with the durable
+-- turn. A later Stop must not remove it from abandoned-worker recovery. Keep
+-- the existing eight-minute grace (the worker lifetime is less than seven).
+CREATE OR REPLACE FUNCTION public.begin_chat_turn(p_user_id uuid, p_request_id text, p_conversation_id uuid)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_state text; v_dead record;
+BEGIN
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('chat_turn:' || p_user_id::text, 0));
+  FOR v_dead IN
+    UPDATE public.chat_turns SET state = 'failed', finished_at = pg_catalog.now()
+    WHERE user_id = p_user_id AND state IN ('answering', 'cancelled')
+      AND started_at < pg_catalog.now() - interval '8 minutes'
+    RETURNING from_pack, pictures, file_request
+  LOOP
+    IF v_dead.from_pack IS NOT NULL OR v_dead.pictures > 0 OR v_dead.file_request IS NOT NULL THEN
+      PERFORM public.give_back_ai_turn(p_user_id, v_dead.from_pack, v_dead.pictures, v_dead.file_request);
+    END IF;
+  END LOOP;
+  DELETE FROM public.chat_turns WHERE user_id = p_user_id AND started_at < pg_catalog.now() - interval '7 days';
+  SELECT state INTO v_state FROM public.chat_turns WHERE user_id = p_user_id AND request_id = p_request_id;
+  IF v_state IN ('answering', 'answered') THEN RETURN v_state; END IF;
+  IF v_state = 'cancelled' THEN
+    -- A retry before recovery must not discard an outstanding reservation.
+    UPDATE public.chat_turns SET state = 'failed', finished_at = pg_catalog.now()
+    WHERE user_id = p_user_id AND request_id = p_request_id
+      AND from_pack IS NULL AND pictures = 0 AND file_request IS NULL;
+    RETURN 'cancelled';
+  END IF;
+  INSERT INTO public.chat_turns (user_id, request_id, conversation_id) VALUES (p_user_id, p_request_id, p_conversation_id)
+  ON CONFLICT (user_id, request_id) DO UPDATE SET conversation_id = excluded.conversation_id, state = 'answering',
+    from_pack = NULL, file_request = NULL, pictures = 0, started_at = pg_catalog.now(), finished_at = NULL;
+  RETURN 'new';
+END;
+$$;
+REVOKE ALL ON FUNCTION public.begin_chat_turn(uuid,text,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.begin_chat_turn(uuid,text,uuid) TO service_role;
 NOTIFY pgrst,'reload schema';
