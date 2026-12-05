@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { resolveVerifiedChatUser } from "../_shared/authUser.ts";
 import { makeServiceClient } from "../_shared/cost.ts";
+import {readSafetyExport} from "../_shared/conversationSafetyExport.ts";
 import { checkConversationAccess } from "../_shared/conversationAccess.ts";
 import { resolveMemoryV3DialogueEligibility } from "../_shared/memoryV3/dialogueMode.ts";
 import {
@@ -173,7 +174,8 @@ Deno.serve(async (req) => {
         );
       }
 
-      return new Response(JSON.stringify({ accountWide, dialogue, dialogueAvailable }), {
+      const conversationSafety=await readSafetyExport(()=>accessClient.rpc("export_my_conversation",{p_conversation_id:null}));
+      return new Response(JSON.stringify({ accountWide, dialogue, dialogueAvailable,...(conversationSafety?{conversationSafety}:{}) }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

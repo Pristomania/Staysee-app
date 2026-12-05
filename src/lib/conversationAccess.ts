@@ -42,7 +42,8 @@ export function createConversationClient(rpc:Rpc){
    if(!uuid.test(id))throw Error('conversation_export_failed');
    const {data,error}=await rpc('export_my_conversation',{p_conversation_id:id});
    const taken=error?null:parseConversationExport(data);
-   if(!taken)throw Error('conversation_export_failed');return taken;
+   if(!taken)throw Error('conversation_export_failed');
+   return taken;
   },
   remove:(id:string)=>mutate('delete_my_conversation',id),
   rename:(id:string,title:string)=>{
