@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { afterDictation, voiceMinutesLine, voiceNotice, voicePaused, VOICE_PAUSED_TEXT, type VoiceMinutes } from '../src/lib/voice/voiceMinutes';
+import { afterDictation, voiceMinutesLine, voiceMinutesLines, voiceNotice, voicePaused, VOICE_PAUSED_TEXT, type VoiceMinutes } from '../src/lib/voice/voiceMinutes';
 
 const limited = (planSecondsLeft: number, packSecondsLeft = 0): VoiceMinutes => ({ unlimited: false, limitSeconds: 3600, planSecondsLeft, packSecondsLeft });
 
@@ -13,6 +13,15 @@ describe('the minutes of voice the person sees', () => {
     assert.equal(voiceMinutesLine(limited(61, 59)), 'Голос: осталось 1 из 60 минут · докупленных меньше минуты');
     assert.equal(voiceMinutesLine({ unlimited: true, limitSeconds: null, planSecondsLeft: null, packSecondsLeft: 0 }), 'Голос: без ограничений');
     assert.equal(voiceMinutesLine(null), null);
+  });
+
+  it('puts the bought minutes on a line of their own, only when there are some (owner, 05.12.2026)', () => {
+    assert.deepEqual(voiceMinutesLines(limited(2820)), ['Голос: осталось 47 из 60 минут']);
+    assert.deepEqual(voiceMinutesLines(limited(0, 3600)), ['Голос: осталось 0 из 60 минут', 'Докупленных: 60 минут']);
+    assert.deepEqual(voiceMinutesLines(limited(61, 59)), ['Голос: осталось 1 из 60 минут', 'Докупленных: меньше минуты']);
+    assert.deepEqual(voiceMinutesLines(limited(600, 60)), ['Голос: осталось 10 из 60 минут', 'Докупленных: 1 минута']);
+    assert.deepEqual(voiceMinutesLines({ unlimited: true, limitSeconds: null, planSecondsLeft: null, packSecondsLeft: 0 }), ['Голос: без ограничений']);
+    assert.deepEqual(voiceMinutesLines(null), []);
   });
 
   it('warns from five minutes of everything left, and says so when nothing is left', () => {

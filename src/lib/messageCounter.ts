@@ -151,6 +151,18 @@ export function counterLine(counter: MessageCounter): string {
 }
 
 /**
+ * The counter of the cabinet and of the tariffs screen line by line, so that nothing breaks in the middle of a block: the plan's messages,
+ * and the bought ones on a line of their own only when there are some (owner's remark of 05.12.2026).
+ */
+export function counterLines(counter: MessageCounter): string[] {
+  if (counter.unlimited || counter.available === 0 || counter.packRemaining === 0 || counter.remaining === 0) return [counterLine(counter)];
+  return [
+    `Осталось ${counter.remaining} из ${counter.total} ${pluralMessages(counter.total)}`,
+    `Докупленных: ${counter.packRemaining} ${pluralMessages(counter.packRemaining)}`,
+  ];
+}
+
+/**
  * The warning above the composer, from ten messages left. When nothing is left the day the new ones come is named, so
  * that the person can look again in a month and see the same day.
  */

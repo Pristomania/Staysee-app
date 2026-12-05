@@ -15,8 +15,8 @@ import {
 } from 'lucide-react';
 import { ThemePicker } from '../ThemePicker';
 import { usePlan } from '../../context/PlanContext';
-import { counterLine, renewalLine } from '../../lib/messageCounter';
-import { VoiceMinutesLine } from '../VoiceMinutesLine';
+import { renewalLine } from '../../lib/messageCounter';
+import { UsageSummary } from '../UsageSummary';
 import { BillingCheckNotice } from '../payments/BillingCheckNotice';
 import { ROOM_COPY } from '../../lib/roomCopy';
 import { documentsOpenOnReturn, setDocumentsOpenOnReturn } from '../../lib/cabinetDocuments';
@@ -77,23 +77,19 @@ export function ProfileScreen() {
       {(!planLoaded || verificationError) && <BillingCheckNotice checking={checking} error={verificationError} onRetry={() => void refreshBilling()} />}
       {counter && (
         <div className={`${card} px-4 py-3 mb-6`}>
-          <div className="flex items-center gap-3">
-            <Gauge className={`w-4 h-4 shrink-0 ${theme.textSecondary} opacity-75`} strokeWidth={1.5} />
-            <p className={`flex-1 ${theme.textSecondary} text-sm font-light`}>
-              {currentPlan.label} · {counterLine(counter)}
-            </p>
-            <button data-usage-id="ProfileScreen.button.2"
-              type="button"
-              onClick={() => navigateTo('tariffs')}
-              className={`shrink-0 text-xs font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}
-            >
-              Тарифы
-            </button>
+          <div className="flex items-start gap-3">
+            <Gauge className={`mt-0.5 w-4 h-4 shrink-0 ${theme.textSecondary} opacity-75`} strokeWidth={1.5} />
+            <div className="min-w-0 flex-1">
+              <UsageSummary label={currentPlan.label} counter={counter} renewal={renewalLine(counter, tier)} userId={user?.id ?? null} />
+              <button data-usage-id="ProfileScreen.button.2"
+                type="button"
+                onClick={() => navigateTo('tariffs')}
+                className={`mt-1 inline-flex min-h-11 items-center text-sm font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}
+              >
+                Тарифы
+              </button>
+            </div>
           </div>
-          {renewalLine(counter, tier) && (
-            <p className={`${theme.textMuted} mt-1.5 pl-7 text-xs font-light opacity-85`}>{renewalLine(counter, tier)}</p>
-          )}
-          <VoiceMinutesLine userId={user?.id ?? null} className={`${theme.textMuted} mt-1.5 pl-7 text-xs font-light opacity-85`} />
         </div>
       )}
 

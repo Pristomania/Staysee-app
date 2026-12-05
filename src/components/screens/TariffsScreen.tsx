@@ -8,7 +8,7 @@ import { useApp } from '../../context/AppContext';
 import { usePlan } from '../../context/PlanContext';
 import { useTheme } from '../../context/ThemeContext';
 import { PAYMENT_AVAILABLE } from '../../lib/payments';
-import { counterLine, tariffsRenewalLine } from '../../lib/messageCounter';
+import { tariffsRenewalLine } from '../../lib/messageCounter';
 import { betaDiscount, BETA_NOTE, PACK_TITLE, PAYMENT_STATUS_LINE, VOICE_PACK_TITLE, packPriceLine, packRows, priceLine, voicePackPriceLine, voicePackRows } from '../../lib/planCopy';
 import { planCard, VOLUME_TITLE } from '../../lib/planCards';
 import { PLANS } from '../../lib/plans';
@@ -16,7 +16,7 @@ import { tariffSectionOrder } from '../../lib/paymentPresentation';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
 import { PaymentTestEntry } from '../payments/PaymentTestEntry';
 import { BillingCheckNotice } from '../payments/BillingCheckNotice';
-import { VoiceMinutesLine } from '../VoiceMinutesLine';
+import { UsageSummary } from '../UsageSummary';
 import { useAuth } from '../../context/AuthContext';
 
 /**
@@ -54,13 +54,7 @@ export function TariffsScreen() {
       {(!loaded || verificationError) && <BillingCheckNotice checking={checking} error={verificationError} onRetry={() => void refresh()} />}
       {counter && (
         <div className={`${card} mb-6 px-4 py-3`}>
-          <p className={`${theme.textSecondary} text-sm font-light`}>
-            {current.label} · {counterLine(counter)}
-          </p>
-          {tariffsRenewalLine(counter, tier) && (
-            <p className={`${theme.textSecondary} mt-1 text-xs font-light`}>{tariffsRenewalLine(counter, tier)}</p>
-          )}
-          <VoiceMinutesLine userId={user?.id ?? null} className={`${theme.textSecondary} mt-1 text-xs font-light`} />
+          <UsageSummary label={current.label} counter={counter} renewal={tariffsRenewalLine(counter, tier)} userId={user?.id ?? null} />
         </div>
       )}
       <div className="space-y-4 pb-8">
