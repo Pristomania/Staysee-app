@@ -185,6 +185,15 @@ export function renewalLine(counter: MessageCounter, tier: unknown, now: Date = 
 }
 
 /**
+ * The same line for the top block of the tariffs screen, except the paid-until date: the subscription card below it already says
+ * "Доступ оплачен до …", and the date twice on one screen read as two subscriptions (owner's remark of 05.12.2026).
+ */
+export function tariffsRenewalLine(counter: MessageCounter, tier: unknown, now: Date = new Date()): string {
+  if (!counter.unlimited && counter.paidUntil) return '';
+  return renewalLine(counter, tier, now);
+}
+
+/**
  * What a refused message is answered with when nothing is left and the day the messages come back is known; null
  * otherwise (the server's own calm text is shown). Calm: no money, no numbers except the day.
  */

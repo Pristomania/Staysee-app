@@ -73,7 +73,7 @@ assert(voicePackRows().join() === 'Голосовые минуты позвол�
 assert(/бета-тестирование/.test(BETA_NOTE) && /уже оплаченный период/.test(BETA_NOTE), BETA_NOTE);
 
 // A paid plan is a subscription (owner, 30.11.2026).
-assert(SUBSCRIPTION_NOTE === 'Подписка: списание каждые 30 дней, отключить можно в любой момент.', SUBSCRIPTION_NOTE);
+assert(SUBSCRIPTION_NOTE === 'Формат: подписка, списание каждые 30 дней, отключить можно в любой момент.', SUBSCRIPTION_NOTE);
 const consent = subscriptionConsent(PLANS.basic).replace(/\u00a0/g, ' ');
 assert(consent === 'Даю согласие на автоматические списания: 2 490 ₽ каждые 30 дней за тариф «Стэйси тебя помнит» с банковской карты, которой плачу сейчас, пока не отключу подписку. Принимаю условия оферты.', consent);
 let freeRefused = false;

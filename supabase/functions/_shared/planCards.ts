@@ -9,7 +9,7 @@
 import { PLANS, monthsPhrase, type Plan, type PlanId } from "./plans.ts";
 
 /** A paid plan is a subscription with automatic charges (owner's decision of 30.11.2026); packs are bought once. */
-export const SUBSCRIPTION_NOTE = "Подписка: списание каждые 30 дней, отключить можно в любой момент.";
+export const SUBSCRIPTION_NOTE = "Формат: подписка, списание каждые 30 дней, отключить можно в любой момент.";
 
 export const VOLUME_TITLE = "Включено:";
 

@@ -14,6 +14,7 @@ import {
   packMessagesLeft,
   pluralMessages,
   renewalLine,
+  tariffsRenewalLine,
 } from './messageCounter.ts';
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -180,6 +181,16 @@ const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).to
   assert(unlimited !== null && unlimited.unlimited && unlimited.packRemaining === 0 && !unlimited.warn, 'unlimited stays unlimited');
 }
 
+
+// ── the top block of the tariffs screen does not repeat the paid-until date of the subscription card below it (owner's wish of 05.12.2026) ──
+{
+  const paid = must({ tier: 'basic', access_source: 'purchase', paid_access_until: '2027-01-04T09:00:00Z', period_requests_used: 3, period_started_at: daysAgo(5) }, NOW);
+  assert(/^Оплачен до 4 января 2027/.test(renewalLine(paid, 'basic', NOW)), `the cabinet still says it: ${renewalLine(paid, 'basic', NOW)}`);
+  assert(tariffsRenewalLine(paid, 'basic', NOW) === '', `the tariffs top block says nothing about the paid term: ${tariffsRenewalLine(paid, 'basic', NOW)}`);
+  // everything else the line can say stays as it was
+  const free = must({ tier: 'free', period_requests_used: 30, period_started_at: daysAgo(30), last_request_at: daysAgo(2) }, NOW);
+  assert(tariffsRenewalLine(free, 'free', NOW) === renewalLine(free, 'free', NOW) && tariffsRenewalLine(free, 'free', NOW) !== '', 'the free plan keeps its renewal words');
+}
 
 // ── plural ───────────────────────────────────────────────────────────────────────────────────────────
 assert(pluralMessages(1) === 'сообщение' && pluralMessages(2) === 'сообщения' && pluralMessages(5) === 'сообщений', 'plural 1 2 5');
