@@ -13,3 +13,14 @@ test('unknown or invalid commit outcomes never become success; known SQL rollbac
  for(const reply of [{data:{},error:null},{data:null,error:{code:'network'}}]){const r=await saveSafetyTurn(pending,async()=>reply,async()=>null);assert.equal(r.ok,false);assert.equal(r.uncertain,true);}
  const known=await saveSafetyTurn(pending,async()=>({data:null,error:{code:'P0001',message:'invalid_safety_evidence'}}),async()=>null);assert.equal(known.ok,false);assert.equal(known.uncertain,false);
 });
+
+test('a metadata failure preserves the paid reply through an idempotent ordinary saver',async()=>{
+ let fallback=0;const r=await saveSafetyTurn(pending,async()=>({data:null,error:{code:'P0001',message:'invalid_safety_evidence'}}),async()=>null,async()=>{fallback++;return {data:{turn:'saved'},error:null};});
+ assert.equal(r.ok,true);assert.equal(r.degraded,true);assert.equal(fallback,1);
+});
+
+test('degraded saves still respect ownership/deletion and do not invent a successful pair',async()=>{
+ let fallback=0;const ordinary=async()=>{fallback++;return {data:{turn:'saved'},error:null};};
+ const denied=await saveSafetyTurn(pending,async()=>({data:null,error:{code:'P0001',message:'conversation_unavailable'}}),async()=>null,ordinary);assert.equal(denied.ok,false);assert.equal(fallback,0);
+ const failed=await saveSafetyTurn(pending,async()=>({data:null,error:{code:'P0001',message:'invalid_safety_evidence'}}),async()=>null,async()=>({data:null,error:{code:'network'}}));assert.equal(failed.ok,false);
+});

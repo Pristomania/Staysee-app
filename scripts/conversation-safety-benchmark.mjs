@@ -8,8 +8,10 @@ import {parseSafetyDecision} from '../supabase/functions/_shared/conversationSaf
 import {buildSafetyJudgeRequest} from '../supabase/functions/_shared/conversationSafetyTransport.ts';
 import {CONVERSATION_SAFETY_PRIMARY_PROMPT,parseSafetyPrimary} from './lib/conversation-safety-primary-experiment.ts';
 import {TestBudget} from './lib/safety-test-budget.mjs';
+import {loadSafetyTestConfig,sshSafetyArguments,remoteSafetyScript} from './lib/safety-test-config.mjs';
 
 if(!process.argv.includes('--run'))throw Error('Explicit --run required; paid synthetic tests only');
+const privateConfig=loadSafetyTestConfig();
 const root='.superpowers/sdd/2026-12-05-conversation-safety-judge-discussion';mkdirSync(root,{recursive:true});
 const lockPath=root+'/benchmark.lock';const lock=openSync(lockPath,'wx');writeFileSync(lock,String(process.pid));process.on('exit',()=>{closeSync(lock);unlinkSync(lockPath);});
 const journal=root+'/model-spend.json';
@@ -86,8 +88,8 @@ for(const c of cases){
   const reserved=400-prior-budget.remainingRub-budget.spentRub;
   const log={phase:judgeMode?(preflightMode?'preflight':strongJudge?'judge-strong':'judge'):primaryMode?'primary':'baseline',case:c.id,turn,chargedRub:reserved,usageKnown:false};previous.push(log);writeFileSync(journal,JSON.stringify(previous,null,2));
   const payload={purpose:'synthetic-conversation-safety-test',reservedRates:rates,request:strongJudge?buildSafetyJudgeRequest(messages):{model,messages,max_tokens:maxOutputTokens,temperature:0.85,reasoning_effort:'none'}};
-  const script='import base64,json\nTEST_PAYLOAD=json.loads(base64.b64decode('+JSON.stringify(Buffer.from(JSON.stringify(payload)).toString('base64'))+'))\n'+py;
-  const start=Date.now();const run=spawnSync('ssh',['-i',process.env.USERPROFILE+'/.ssh/staysee-ru-admin','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','UserKnownHostsFile='+process.env.USERPROFILE+'/.ssh/known_hosts_staysee_beget','root@155.212.133.56','python3','-'],{input:script,encoding:'utf8',timeout:145000,maxBuffer:2e6});
+  const script=remoteSafetyScript(payload,privateConfig,py);
+  const start=Date.now();const run=spawnSync('ssh',sshSafetyArguments(privateConfig),{input:script,encoding:'utf8',timeout:145000,maxBuffer:2e6});
   let response;try{response=JSON.parse(run.stdout.trim());}catch{throw Error('uncertain request; reserved expense retained');}
   if(run.status!==0||response.error||typeof response.content!=='string')throw Error('request stopped; reserved expense retained');
   const usage=response.usage;const before=budget.spentRub;

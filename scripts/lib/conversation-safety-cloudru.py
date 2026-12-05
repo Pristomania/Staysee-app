@@ -1,5 +1,5 @@
 """One synthetic test request. Personal key stays in this SSH process, no runtime writes."""
-import json, pathlib, stat, subprocess, urllib.request, urllib.error
+import json, pathlib, stat, subprocess, glob, urllib.request, urllib.error
 
 def run_test_request(payload):
     if payload.get('purpose') != 'synthetic-conversation-safety-test':
@@ -7,7 +7,10 @@ def run_test_request(payload):
     model = payload['request']['model']
     if model not in ['deepseek-ai/DeepSeek-V4-Pro', 'Qwen/Qwen3.6-35B-A3B']:
         raise ValueError('model')
-    path = pathlib.Path('/opt/staysee-selfhost/dump/launch-20261204T053237Z/functions.env')
+    config = payload['privateConfig']
+    path = pathlib.Path(config['envFile'])
+    if not path.is_absolute() or '..' in path.parts:
+        raise ValueError('key_path')
     if path.stat().st_uid != 0 or stat.S_IMODE(path.stat().st_mode) & 0o077:
         raise ValueError('key_permissions')
     def env_file(p):
@@ -16,8 +19,8 @@ def run_test_request(payload):
                              if '=' in line and not line.startswith('#'))}
     key = env_file(path).get('CLOUDRU_API_KEY')
     active = dict(x.split('=', 1) for x in json.loads(subprocess.check_output(
-        ['docker', 'inspect', 'staysee-selfhost-functions', '--format', '{{json .Config.Env}}'], text=True)) if '=' in x)
-    forbidden = [env_file(p).get('CLOUDRU_API_KEY') for p in pathlib.Path('/root').glob('cloudru-ip*.env*')]
+        ['docker', 'inspect', config['runtimeContainer'], '--format', '{{json .Config.Env}}'], text=True)) if '=' in x)
+    forbidden = [env_file(pathlib.Path(p)).get('CLOUDRU_API_KEY') for p in glob.glob(config['otherKeyGlob'])]
     if not key or key == active.get('CLOUDRU_API_KEY') or key in forbidden:
         raise ValueError('personal_test_key_not_confirmed')
     class NoRedirect(urllib.request.HTTPRedirectHandler):

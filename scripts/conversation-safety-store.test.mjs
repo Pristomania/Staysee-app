@@ -69,3 +69,26 @@ test('out-of-order saved turn cannot overwrite the latest conversation state',as
   assert.equal(result.stale,true);assert.equal(result.turn,'saved');assert.equal((await load(db)).state.status,'open');
  }finally{await db.close();}
 });
+
+test('a failed optional-state transaction can save its reply without changing state; fallback is owner-scoped and idempotent',async()=>{
+ const db=await setup();try{
+  await complete(db,'first',0);const before=(await load(db)).state;
+  await db.query("insert into chat_turns values($1,'degraded',$2,'answering',null)",[uid,chat]);
+  const bad={conversationId:chat,expectedRevision:1,state:{...nextState('open',2),lastAssessedMessageId:null}};
+  await assert.rejects(value(db,"select complete_chat_turn_with_safety($1,'degraded','synthetic','ready reply',clock_timestamp(),$2) as value",[uid,bad]),/invalid_safety_evidence/);
+  for(let n=0;n<2;n++)assert.equal((await value(db,"select complete_chat_turn_preserving_safety($1,'degraded','synthetic','ready reply',clock_timestamp()) as value",[uid])).turn,'saved');
+  assert.deepEqual((await load(db)).state,before);
+  assert.equal(await value(db,"select count(*)::int as value from messages where client_message_id='degraded'"),2);
+  await db.query('update profiles set room_deletion_requested_at=clock_timestamp() where id=$1',[uid]);
+  await assert.rejects(value(db,"select complete_chat_turn_preserving_safety($1,'degraded','synthetic','ready reply',clock_timestamp()) as value",[uid]),/conversation_unavailable/);
+  for(const role of ['anon','authenticated'])assert.equal(await value(db,"select has_function_privilege($1,'public.complete_chat_turn_preserving_safety(uuid,text,text,text,timestamptz)','EXECUTE') as value",[role]),false);
+ }finally{await db.close();}
+});
+
+test('the existing null-id export gives a versioned own-data envelope, never a partial-data success',async()=>{
+ const db=await setup();try{
+  await complete(db,'first',0);await db.query("select set_config('request.jwt.claim.sub',$1,false)",[uid]);
+  const packet=await value(db,'select export_my_conversation(null) as value');assert.equal(packet.conversationSafetyVersion,1);assert.equal(packet.conversationSafety.length,1);
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[other]);assert.deepEqual((await value(db,'select export_my_conversation(null) as value')).conversationSafety,[]);
+ }finally{await db.close();}
+});

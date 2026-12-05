@@ -174,7 +174,7 @@ Deno.serve(async (req) => {
         );
       }
 
-      const conversationSafety=await readSafetyExport(()=>accessClient.rpc("export_my_conversation_safety"));
+      const conversationSafety=await readSafetyExport(()=>accessClient.rpc("export_my_conversation",{p_conversation_id:null}));
       return new Response(JSON.stringify({ accountWide, dialogue, dialogueAvailable,...(conversationSafety?{conversationSafety}:{}) }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

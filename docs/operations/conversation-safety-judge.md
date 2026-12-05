@@ -38,16 +38,15 @@ the active conversation's owner. Its input contains the most recent40 messages
 and, if still available, the original same-chat signal outside that window. No
 shared memory/profile or previous conversation supplies the status.
 
-The new saver wraps the existing atomic pair saver. The reply and status commit
-together, binding `@current` to the actual saved user message. A revision CAS rolls back the pair on a conflict, followed by one fresh evaluation and idempotent retry. A latest-user-message fence rejects older decisions; cancellation and retries do
-not mutate status. Old and untracked chat routes retain the old saver. Table
+The new saver wraps the existing atomic pair saver. The normal reply/status path commits together, binding `@current` to the actual saved user message. A revision CAS rolls back the pair on a conflict, followed by one fresh evaluation and idempotent retry. A latest-user-message fence rejects older decisions; cancellation and retries do
+not mutate status. If optional metadata cannot be saved, an owner/deletion-guarded wrapper saves the ready reply through the original idempotent saver, leaving metadata unchanged. It does not regenerate an answer, reserve another message or refund quota. Only a failed/unconfirmed pair save remains an error. Old and untracked chat routes retain the old saver. Table
 access is revoked for client and service roles; narrowly scoped definer RPCs
 grant server writes and authenticated own-data exports.
 
 Per the owner's decision: clearing memory leaves this service record intact;
 deleting the conversation or all account data deletes it by FK cascade. There is
 no automatic time-based "safe" transition. No raw text, diagnosis or risk score
-is duplicated in the state table. Export includes metadata in memory JSON and an explanation in memory PDF/conversation TXT. Every export RPC error fails visibly rather than silently omit existing records. Install the migration before these export changes, even with generation disabled. Turning the generation flag off does not hide
+is duplicated in the state table. Export includes metadata in memory JSON and an explanation in memory PDF/conversation TXT. Export uses the pre-existing export_my_conversation(uuid) signature. The old SQL returns NULL for a null ID; migration183 adds an explicit versioned capability envelope for that ID and scoped metadata for ordinary IDs. This supports frontend/functions before or after the migration, even while generation is off. RPC/cache/network errors still fail rather than masquerade as an older schema; do not roll back the export SQL body while keeping populated safety tables. Human-readable files use Russian descriptions; raw identifiers/revisions remain in JSON. Turning the generation flag off does not hide
 previously saved records from export.
 
 ## Before a separate release
@@ -81,3 +80,33 @@ double the observed catalog rates as a margin. Unknown usage keeps its full
 reservation. They never write the application database, switch the production
 key, perform payments or retry a failed call automatically. See the accompanying
 05December report for rejected candidates and observed failures, not just passes.
+
+
+## Private benchmark configuration (no new paid run authorized)
+
+Further paid requests require renewed owner approval. Do not treat --run as
+financial authorization. The scripts have no default SSH host or credential
+location. Configure these variables privately outside the repository:
+
+- STAYSEE_SAFETY_TEST_SSH_TARGET
+- STAYSEE_SAFETY_TEST_SSH_IDENTITY_FILE
+- STAYSEE_SAFETY_TEST_SSH_KNOWN_HOSTS_FILE
+- STAYSEE_SAFETY_TEST_REMOTE_ENV_FILE
+- STAYSEE_SAFETY_TEST_REMOTE_RUNTIME_CONTAINER
+- STAYSEE_SAFETY_TEST_REMOTE_OTHER_KEY_GLOB
+
+Missing/invalid configuration fails before dispatch/reserving test spend.
+The continuation-only experiment additionally requires --seed-results PATH to
+an explicitly supplied fabricated-results file; no timestamped seed is assumed.
+Private configuration contains locations, not the API secret. The remote helper
+checks root-only permissions and compares the selected key to runtime/other
+configured keys; the operator must confirm its personal-account provenance.
+
+Usage rows already distinguish measurements through error_code: NULL for
+measured judge usage, safety_usage_estimated for a response without counters,
+safety_usage_unknown for a dispatched request with unknown outcome. They have
+call_kind=conversation_safety_judge and cost_category=technical. The cost value
+for the last two is a conservative upper estimate, not proof of provider debit.
+Operator reports must group these separately; the existing aggregate cost can
+still include them as a conservative cap. The account/message quota is not
+charged from that estimated dollar value.

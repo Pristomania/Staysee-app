@@ -2187,9 +2187,9 @@ Deno.serve(async (req: Request) => {
       };
       const strict=safety?.pending?await saveSafetyTurn(safety.pending,async pending=>{
         if(pending)return await quotaServiceClient.rpc("complete_chat_turn_with_safety",{...saveArgs,p_safety:pending});
-        const reply=await quotaServiceClient.rpc("complete_chat_turn",saveArgs);
-        return {...reply,data:{turn:reply.data}};
-      },prepareSafety):null;
+        return await quotaServiceClient.rpc("complete_chat_turn_preserving_safety",saveArgs);
+      },prepareSafety,()=>quotaServiceClient.rpc("complete_chat_turn_preserving_safety",saveArgs)):null;
+      if(strict?.degraded)console.warn("[staysee-chat] safety_state_degraded; reply-only fallback; turn="+strict.outcome?.turn);
       if(strict&&(!strict.ok||strict.outcome?.turn==='missing')){
         if(strict.uncertain){
           // Keep the durable turn pending: a repeat recovers the same request,

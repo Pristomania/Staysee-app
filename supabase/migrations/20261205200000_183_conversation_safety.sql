@@ -77,15 +77,35 @@ BEGIN
  VALUES(t.conversation_id,status_value,expected+1,signal_id,clarify_id,assessed_id,p_request_id)
  ON CONFLICT(conversation_id) DO UPDATE SET status=EXCLUDED.status,revision=EXCLUDED.revision,
   signal_message_id=EXCLUDED.signal_message_id,last_clarify_message_id=EXCLUDED.last_clarify_message_id,
-  last_assessed_message_id=EXCLUDED.last_assessed_message_id,last_request_id=EXCLUDED.last_request_id,updated_at=clock_timestamp();
+  last_assessed_message_id=EXCLUDED.last_assessed_message_id,last_request_id=EXCLUDED.last_request_id,updated_at=clock_timestamp()
+ WHERE public.conversation_safety_states.revision=expected;
+ IF NOT FOUND THEN RAISE EXCEPTION 'stale_safety_revision'; END IF;
  RETURN jsonb_build_object('turn','saved','safetyApplied',true);
 END$$;
 REVOKE ALL ON FUNCTION public.complete_chat_turn_with_safety(uuid,text,text,text,timestamptz,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.complete_chat_turn_with_safety(uuid,text,text,text,timestamptz,jsonb) TO service_role;
 
+-- A failed optional-state write must not discard an otherwise complete reply.
+-- Keep the same owner/deletion guard, turn lock and idempotent legacy pair saver;
+-- do not read or write safety metadata and do not reserve/refund quota here.
+CREATE FUNCTION public.complete_chat_turn_preserving_safety(p_user_id uuid,p_request_id text,p_user_content text,p_ai_content text,p_sent_at timestamptz) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE t public.chat_turns%ROWTYPE; outcome text;
+BEGIN
+ SELECT * INTO t FROM public.chat_turns WHERE user_id=p_user_id AND request_id=p_request_id FOR UPDATE;
+ IF NOT FOUND THEN RETURN jsonb_build_object('turn','missing'); END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.conversations c JOIN public.profiles p ON p.id=c.user_id
+  WHERE c.id=t.conversation_id AND c.user_id=p_user_id AND c.is_active AND p.room_deletion_requested_at IS NULL)
+ THEN RAISE EXCEPTION 'conversation_unavailable'; END IF;
+ outcome:=public.complete_chat_turn(p_user_id,p_request_id,p_user_content,p_ai_content,p_sent_at);
+ RETURN jsonb_build_object('turn',outcome,'safetyApplied',false);
+END$$;
+REVOKE ALL ON FUNCTION public.complete_chat_turn_preserving_safety(uuid,text,text,text,timestamptz) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.complete_chat_turn_preserving_safety(uuid,text,text,text,timestamptz) TO service_role;
+
 CREATE FUNCTION public.export_my_conversation_safety() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
- SELECT coalesce(jsonb_agg(jsonb_build_object('conversationId',s.conversation_id,'status',s.status,'revision',s.revision,
+ SELECT coalesce(jsonb_agg(jsonb_build_object('conversationId',s.conversation_id,'conversationTitle',coalesce(c.title,''),'status',s.status,'revision',s.revision,
   'signalMessageId',s.signal_message_id,'lastClarifyMessageId',s.last_clarify_message_id,'lastAssessedMessageId',s.last_assessed_message_id,'updatedAt',s.updated_at)
   ORDER BY s.conversation_id),'[]'::jsonb)
  FROM public.conversation_safety_states s JOIN public.conversations c ON c.id=s.conversation_id JOIN public.profiles p ON p.id=c.user_id
@@ -93,4 +113,64 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
 $$;
 REVOKE ALL ON FUNCTION public.export_my_conversation_safety() FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.export_my_conversation_safety() TO authenticated;
+-- Keep the existing RPC name/signature for staged deployments. A null ID is a
+-- versioned capability envelope on this schema and NULL on the legacy schema.
+CREATE OR REPLACE FUNCTION public.export_my_conversation(p_conversation_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF p_conversation_id IS NULL THEN
+    RETURN jsonb_build_object('conversationSafetyVersion',1,'conversationSafety',
+      CASE WHEN EXISTS(SELECT 1 FROM public.profiles p WHERE p.id=auth.uid() AND p.room_deletion_requested_at IS NULL)
+      THEN public.export_my_conversation_safety() ELSE NULL END);
+  END IF;
+  RETURN (
+  SELECT pg_catalog.jsonb_build_object(
+    'title', coalesce(c.title, ''),
+    'conversationSafetyVersion',1,
+    'conversationSafety',coalesce((SELECT jsonb_agg(jsonb_build_object(
+      'conversationId',s.conversation_id,'conversationTitle',coalesce(c.title,''),'status',s.status,'revision',s.revision,
+      'signalMessageId',s.signal_message_id,'lastClarifyMessageId',s.last_clarify_message_id,
+      'lastAssessedMessageId',s.last_assessed_message_id,'updatedAt',s.updated_at))
+      FROM public.conversation_safety_states s WHERE s.conversation_id=c.id),'[]'::jsonb),
+    'messages', coalesce((
+      SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('sender', m.sender, 'content', m.content, 'createdAt', m.created_at)
+        ORDER BY m.created_at, m.sender DESC, m.id)
+      FROM public.messages m WHERE m.conversation_id = c.id), '[]'::jsonb),
+    'facts', coalesce((
+      SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+        'memoryKey', i.memory_key, 'conversationId', i.conversation_id, 'kind', i.kind, 'claim', i.claim, 'status', i.status,
+        'sensitivity', i.sensitivity, 'eventTimeStart', i.event_time_start, 'eventTimeEnd', i.event_time_end,
+        'topic', i.topic, 'firstSeenAt', i.first_seen_at, 'updatedAt', i.updated_at, 'alternative', i.alternative)
+        ORDER BY i.first_seen_at, i.memory_key COLLATE "C")
+      FROM public.memory_v3_dialogue_items i WHERE i.user_id = c.user_id AND i.conversation_id = c.id), '[]'::jsonb),
+    'sharedFacts', coalesce((
+      SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+        'memoryKey', i.memory_key, 'kind', i.kind, 'claim', i.claim, 'status', i.status,
+        'sensitivity', i.sensitivity, 'eventTimeStart', i.event_time_start, 'eventTimeEnd', i.event_time_end,
+        'topic', i.topic, 'firstSeenAt', i.first_seen_at, 'updatedAt', i.updated_at, 'alternative', i.alternative)
+        ORDER BY i.first_seen_at, i.memory_key COLLATE "C")
+      FROM public.memory_v3_lifecycle_shadow_items i
+      WHERE i.user_id = c.user_id AND EXISTS (SELECT 1 FROM public.memory_v3_lifecycle_shadow_evidence e
+        WHERE e.user_id = i.user_id AND e.memory_key = i.memory_key AND e.conversation_id = c.id)), '[]'::jsonb),
+    'monthSummaries', coalesce((
+      SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('content', p.content, 'createdAt', p.created_at)
+        ORDER BY p.created_at, p.id)
+      FROM public.progress_entries p
+      WHERE p.user_id = c.user_id AND p.entry_type = 'monthly'
+        AND coalesce(p.origin_conversation_id, p.conversation_id) = c.id), '[]'::jsonb),
+    'trialReports', coalesce((
+      SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('content', p.content, 'createdAt', p.created_at)
+        ORDER BY p.created_at, p.id)
+      FROM public.progress_entries p
+      WHERE p.user_id = c.user_id AND p.entry_type = 'trial'
+        AND coalesce(p.origin_conversation_id, p.conversation_id) = c.id), '[]'::jsonb)
+  )
+  FROM public.conversations c JOIN public.profiles p ON p.id = c.user_id
+  WHERE c.id = p_conversation_id AND c.user_id = auth.uid() AND c.is_active IS TRUE
+    AND p.room_deletion_requested_at IS NULL);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.export_my_conversation(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.export_my_conversation(uuid) TO authenticated;
 NOTIFY pgrst,'reload schema';

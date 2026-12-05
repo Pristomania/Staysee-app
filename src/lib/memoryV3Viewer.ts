@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { resolveSupabasePublicConfig } from './supabaseEnv';
 import {commitIfCurrent} from './accessGeneration';
+import {safetyExportLines} from './conversationSafetyExport';
 
 export interface MemoryV3ViewerItem {
   memoryKey: string;
@@ -86,6 +87,7 @@ export interface MemoryV3ExportItem {
 }
 
 export interface MemoryV3ExportData {
+  conversationSafetyDescription?:string[];
   conversationSafety?:import('./conversationSafetyExport').SafetyExportRow[];
   accountWide: MemoryV3ExportItem[];
   dialogue: MemoryV3ExportItem[];
@@ -115,7 +117,7 @@ export function downloadMemoryV3ExportAsJson(data: MemoryV3ExportData,canSave:()
     accountWide: data.accountWide,
     dialogue: data.dialogue,
     dialogueAvailable: data.dialogueAvailable,
-    ...(data.conversationSafety?{conversationSafety:data.conversationSafety}:{}),
+    ...(data.conversationSafety?{conversationSafety:data.conversationSafety,conversationSafetyDescription:safetyExportLines(data.conversationSafety)}:{}),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
