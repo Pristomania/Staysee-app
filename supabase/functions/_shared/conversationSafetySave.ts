@@ -1,0 +1,21 @@
+import type {PendingSafety} from './conversationSafetyRuntime.ts';
+type Reply={data:unknown;error:unknown};
+type Outcome={turn:'saved'|'cancelled'|'missing';safetyApplied?:boolean;stale?:boolean;staleReason?:string};
+const sqlError=(e:unknown)=>e&&typeof e==='object'&&'code' in e&&typeof e.code==='string'&&/^[A-Z0-9]{5}$/.test(e.code);
+const stale=(e:unknown)=>sqlError(e)&&'message' in (e as object)&&(e as {message:unknown}).message==='stale_safety_revision';
+/** Retry only the idempotent saver, not generation or quota reservation. */
+export async function saveSafetyTurn(initial:PendingSafety,save:(pending:PendingSafety|null)=>PromiseLike<Reply>,refresh:()=>Promise<{pending:PendingSafety|null}|null>):Promise<{ok:boolean;uncertain:boolean;outcome?:Outcome}>{
+ let pending:PendingSafety|null=initial;let refreshed=false;
+ for(let attempt=0;attempt<4;attempt++){
+  let reply:Reply;try{reply=await save(pending);}catch{reply={data:null,error:{code:'transport'}};}
+  if(reply.error){
+   if(stale(reply.error)&&!refreshed){refreshed=true;const fresh=await refresh();if(!fresh)return {ok:false,uncertain:false};pending=fresh.pending;continue;}
+   if(sqlError(reply.error))return {ok:false,uncertain:false};
+  }else if(reply.data&&typeof reply.data==='object'&&'turn' in reply.data&&['saved','cancelled','missing'].includes(String(reply.data.turn))){
+   return {ok:true,uncertain:false,outcome:reply.data as Outcome};
+  }
+  // An unknown transport/commit result gets only one identical retry.
+  if(attempt>0)return {ok:false,uncertain:true};
+ }
+ return {ok:false,uncertain:true};
+}

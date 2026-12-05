@@ -1,6 +1,7 @@
 import type {Conversation} from '../types';
 import {parseServerTimestamp} from './serverTime';
 import {parseConversationExport,type ConversationExport} from './conversationDownload';
+import {readSafetyExport} from './conversationSafetyExport';
 export {checkConversationAccess} from '../../supabase/functions/_shared/conversationAccess';
 export type {ConversationAccess} from '../../supabase/functions/_shared/conversationAccess';
 export type ListedConversation=Conversation&{can_read:boolean};
@@ -42,7 +43,9 @@ export function createConversationClient(rpc:Rpc){
    if(!uuid.test(id))throw Error('conversation_export_failed');
    const {data,error}=await rpc('export_my_conversation',{p_conversation_id:id});
    const taken=error?null:parseConversationExport(data);
-   if(!taken)throw Error('conversation_export_failed');return taken;
+   if(!taken)throw Error('conversation_export_failed');
+   const safety=await readSafetyExport(()=>rpc('export_my_conversation_safety',{}));
+   return safety===undefined?taken:{...taken,conversationSafety:safety.filter(row=>row.conversationId===id)};
   },
   remove:(id:string)=>mutate('delete_my_conversation',id),
   rename:(id:string,title:string)=>{

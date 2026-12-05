@@ -86,6 +86,7 @@ export interface MemoryV3ExportItem {
 }
 
 export interface MemoryV3ExportData {
+  conversationSafety?:import('./conversationSafetyExport').SafetyExportRow[];
   accountWide: MemoryV3ExportItem[];
   dialogue: MemoryV3ExportItem[];
   /** false when the dialogue-memory rollout flag excludes this account --
@@ -114,6 +115,7 @@ export function downloadMemoryV3ExportAsJson(data: MemoryV3ExportData,canSave:()
     accountWide: data.accountWide,
     dialogue: data.dialogue,
     dialogueAvailable: data.dialogueAvailable,
+    ...(data.conversationSafety?{conversationSafety:data.conversationSafety}:{}),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
