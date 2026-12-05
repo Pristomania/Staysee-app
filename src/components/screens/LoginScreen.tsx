@@ -14,12 +14,17 @@ import { AndroidAppDownload } from '../AndroidAppDownload';
 import { PasswordRecoveryScreen } from './PasswordRecoveryScreen';
 import { SmartCaptcha } from '../auth/SmartCaptcha';
 import { signInGuardKind, signInGuardMessage } from '../../lib/signInGuard';
+import { SignupSentCard } from '../auth/SignupSentCard';
+import { forgetSignupSentNotice, peekSignupSentNotice } from '../../lib/signupSentNotice';
 
 export function LoginScreen() {
   const { signIn } = useAuth();
   const { navigateTo } = useApp();
   const { theme } = useTheme();
-  const [email, setEmail] = useState('');
+  // Just registered: «Проверьте почту» with the address filled in. A person who comes back from the letter's link sees the
+  // «Почта подтверждена» line instead, so the card gives way to it.
+  const [sentNotice, setSentNotice] = useState(() => (peekAuthCallbackNotice() ? null : peekSignupSentNotice()));
+  const [email, setEmail] = useState(sentNotice?.email ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   // Signed in to a deleted room a moment ago and brought back here: the message with the day the address opens again.
@@ -33,6 +38,8 @@ export function LoginScreen() {
     if (notice) return AUTH_NOTICE_COPY[notice];
     return peekAppCodeNotice() ? APP_CODE_EXHAUSTED_COPY : null;
   });
+  // The person came back from the letter's link («Почта подтверждена» took the place of the card): the note about the sent letter is over.
+  useEffect(() => { if (!sentNotice) forgetSignupSentNotice(); }, [sentNotice]);
   // Shown once: forgotten as soon as the screen is up, so a later visit to this screen does not repeat it.
   useEffect(() => {
     forgetAuthCallbackNotice();
@@ -87,6 +94,7 @@ export function LoginScreen() {
 
         <div className={`flex-1 flex flex-col justify-center pb-6 ${LAYOUT_FORM_INNER_CLASS}`}>
 
+          {sentNotice ? <SignupSentCard notice={sentNotice} /> : (
           <div className="text-center mb-10 sm:mb-12">
             <p className={`${theme.textPrimary} text-[19px] sm:text-[22px] font-light leading-[1.75] tracking-tight`}>
               Иногда человеку важнее
@@ -98,6 +106,7 @@ export function LoginScreen() {
               а наконец <span className={ACCENT_TEXT_CLASS}>услышать</span> <span className={ACCENT_TEXT_CLASS}>себя</span>.
             </p>
           </div>
+          )}
 
           <form data-usage-id="LoginScreen.form.2" onSubmit={handleSubmit} className="space-y-3.5">
             <div className="relative">
@@ -175,7 +184,7 @@ export function LoginScreen() {
             <p className={`${theme.textMuted} text-xs font-light`}>Впервые здесь?</p>
             <button data-usage-id="LoginScreen.button.6"
               type="button"
-              onClick={() => navigateTo('register')}
+              onClick={() => { forgetSignupSentNotice(); setSentNotice(null); navigateTo('register'); }}
               className={`${theme.textSecondary} text-sm font-light underline underline-offset-4 decoration-dotted transition-opacity duration-200 hover:opacity-80`}
             >
               Создать своё пространство

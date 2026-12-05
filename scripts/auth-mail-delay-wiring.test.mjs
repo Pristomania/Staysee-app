@@ -7,12 +7,11 @@ const read = (name) => readFileSync(new URL(`../src/components/screens/${name}`,
 const register = read('RegisterScreen.tsx');
 const recovery = read('PasswordRecoveryScreen.tsx');
 
-test('registration asks about the delay only after the letter was requested, and keeps the old text when nothing is late', () => {
+test('registration asks about the delay only after the letter was requested, and hands it to the «Проверьте почту» card', () => {
   const branch = register.slice(register.indexOf("result.status === 'confirm_email'"));
   assert.match(branch, /mailDelayNotice\(await fetchMailDelayMinutes\(\(name\) => supabase\.rpc\(name\)\)\)/);
-  assert.ok(branch.indexOf('fetchMailDelayMinutes') < branch.indexOf('setInfo('), 'asked before the text is set');
-  assert.match(branch, /На \$\{email\.trim\(\)\} отправлено письмо для подтверждения\. После перехода по ссылке можно войти\./);
-  assert.match(branch, /\$\{delay\}/);
+  assert.ok(branch.indexOf('fetchMailDelayMinutes') < branch.indexOf('rememberSignupSentNotice('), 'asked before the card is given its text');
+  assert.match(branch, /rememberSignupSentNotice\(\{ email: email\.trim\(\), delay \}\)/, 'the sentence about the delay goes to the card');
   assert.ok(register.indexOf('signUp(email') < register.indexOf('fetchMailDelayMinutes('), 'never asked before the request itself');
 });
 
