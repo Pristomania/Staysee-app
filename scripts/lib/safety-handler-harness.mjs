@@ -12,6 +12,8 @@ export async function safetyHandlerHarness({url,anonKey,serviceKey}){
  const nativeFetch=globalThis.fetch;const oldDeno=globalThis.Deno,oldEdge=globalThis.EdgeRuntime;
  const oldMail=globalThis.__safetyTestBlockedMail;
  const tasks=[],requests=[],forbidden=[];let handler,instance=0,decision='keep';
+ const ordinaryReply='Это вымышленный ответ для проверки обработки запросов. Мы проверяем только передачу сообщений и сохранение данных в отдельной тестовой базе. Этот текст не является результатом работы настоящей модели и не используется как пример содержательной помощи.';
+ let replyContent=ordinaryReply;
  let judgeHook=null,replyHook=null,rpcHook=null,databaseHook=null,contextBuilder;
  const env={SUPABASE_URL:url,SUPABASE_ANON_KEY:anonKey,SUPABASE_SERVICE_ROLE_KEY:serviceKey,
   CLOUDRU_API_KEY:'synthetic-provider-key-never-sent',STAYSEE_CHAT_MODEL:'deepseek-ai/DeepSeek-V4-Pro',
@@ -32,6 +34,7 @@ export async function safetyHandlerHarness({url,anonKey,serviceKey}){
   if(target.origin===parsed.origin){
    if(databaseHook){const intercepted=await databaseHook(request);if(intercepted)return intercepted;}
    const rpc=target.pathname.startsWith('/rest/v1/rpc/')?target.pathname.split('/').at(-1):null;
+   if(rpc)requests.push({kind:'rpc',name:rpc,body});
    const next=()=>nativeFetch(request);
    if(rpc&&rpcHook){const intercepted=await rpcHook(rpc,body,next);if(intercepted)return intercepted;}
    return next();
@@ -51,7 +54,7 @@ export async function safetyHandlerHarness({url,anonKey,serviceKey}){
      return completion(body,JSON.stringify({action:decision,reason_code:reasons[decision],evidence_user_message_ids:['keep','unknown'].includes(decision)?[]:[packet.current_user_message_id]}));
     }
     if(replyHook)await replyHook(body);
-    return completion(body,'Это вымышленный ответ для проверки обработки запросов. Мы проверяем только передачу сообщений и сохранение данных в отдельной тестовой базе. Этот текст не является результатом работы настоящей модели и не используется как пример содержательной помощи.');
+    return completion(body,replyContent);
    }
   }
   forbidden.push(target.origin+target.pathname);throw Error('test blocks external network');
@@ -71,6 +74,8 @@ export async function safetyHandlerHarness({url,anonKey,serviceKey}){
  }catch(error){globalThis.fetch=nativeFetch;globalThis.Deno=oldDeno;globalThis.EdgeRuntime=oldEdge;globalThis.__safetyTestBlockedMail=oldMail;throw error;}
  return {
   env,requests,forbidden,
+  setContactReply:enabled=>{replyContent=ordinaryReply+(enabled?' При непосредственной опасности позвони 112.':'');},
+  setReplyContent:content=>{replyContent=content;},
   setDecision:value=>{assert.ok(value in reasons);decision=value;},
   onJudge:hook=>{judgeHook=hook;},onReply:hook=>{replyHook=hook;},onRpc:hook=>{rpcHook=hook;},
   onDatabase:hook=>{databaseHook=hook;},

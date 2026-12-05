@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {prepareConversationSafety} from './conversationSafetyRuntime.ts';
 const state={conversationId:'a',revision:1,status:'open',signalMessageId:'old',lastClarifyMessageId:'old',lastAssessedMessageId:'old'};
 const snapshot={state,messages:[{id:'old',role:'user',content:'synthetic initial signal'}]};
-const args={enabled:true,userId:'u',conversationId:'a',text:'synthetic present report'};
+const args={enabled:true,openHint:true,userId:'u',conversationId:'a',text:'synthetic present report'};
 test('off mode makes no database or model calls',async()=>{
  const r=await prepareConversationSafety({...args,enabled:false},async()=>{throw Error('must not read');},async()=>{throw Error('must not call');});assert.equal(r,null);
 });
@@ -34,8 +34,11 @@ test('the entire optional stage has a deadline, including an unresponsive databa
  const started=Date.now();assert.equal(await prepareConversationSafety({...args,timeoutMs:10},async()=>new Promise(()=>{}),async()=>''),null);assert.ok(Date.now()-started<500);
  const open=await prepareConversationSafety({...args,timeoutMs:10},async()=>snapshot,async()=>new Promise(()=>{}));assert.equal(open?.pending,null);assert.ok(open?.prompt.includes('не повторяй'));
 });
-test('a fresh conversation gets no old state and primary preflight can activate it',async()=>{
+test('a normal conversation makes no optional database or model call',async()=>{
+ assert.equal(await prepareConversationSafety({...args,openHint:false},async()=>{throw Error('must not read');},async()=>{throw Error('must not call');}),null);
+});
+test('a stale open hint with a normal snapshot cannot run primary assessment',async()=>{
  const normal={state:{...state,status:'normal',revision:0,signalMessageId:null,lastClarifyMessageId:null,lastAssessedMessageId:null},messages:[]};
  const r=await prepareConversationSafety(args,async()=>normal,async()=>'{"action":"activate","reason_code":"current_signal","evidence_user_message_ids":["@current"]}');
- assert.equal(r?.pending?.state.status,'open');assert.ok(r?.prompt.includes('один'));assert.equal(r?.pending?.state.signalMessageId,'@current');
+ assert.equal(r,null);
 });

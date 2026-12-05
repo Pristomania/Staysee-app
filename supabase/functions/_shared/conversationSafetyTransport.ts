@@ -4,8 +4,8 @@ export const SAFETY_JUDGE_MODEL='deepseek-ai/DeepSeek-V4-Pro';
 export function buildSafetyJudgeRequest(messages:Array<{role:string;content:string}>){
  return {model:SAFETY_JUDGE_MODEL,messages,max_tokens:256,temperature:0,reasoning_effort:'none',
   response_format:{type:'json_schema',json_schema:{name:'conversation_safety',strict:true,schema:{type:'object',additionalProperties:false,
-   properties:{action:{type:'string',enum:['activate','keep','clarify','clear','false_positive','unknown','declined']},
-    reason_code:{type:'string',enum:['current_signal','unresolved','ambiguous','current_self_report','historical_or_test_context','insufficient_context','unwilling_to_answer']},
+   properties:{action:{type:'string',enum:['keep','clarify','clear','false_positive','unknown','declined']},
+    reason_code:{type:'string',enum:['unresolved','ambiguous','current_self_report','historical_or_test_context','insufficient_context','unwilling_to_answer']},
     evidence_user_message_ids:{type:'array',maxItems:8,items:{type:'string'}}},required:['action','reason_code','evidence_user_message_ids']}}}};
 }
 /** Fixed domestic route. No retry/fallback, content-free errors and bounded latency. */

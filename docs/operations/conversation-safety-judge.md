@@ -10,11 +10,36 @@ one conversation, relying on the person's own words.
 `off`, `1`, and all other values disable it. Disabled chat requests make no new
 database/model calls and use the original `complete_chat_turn` saver.
 
-The draft uses schema-constrained DeepSeek V4 Pro at temperature0 through a fixed Cloud.ru endpoint before each
-tracked chat reply. There is no foreign fallback or retry. This adds a paid call
-and latency to ordinary messages too. It is an evaluated prototype, not an
-approved production cost increase. The production key was not changed; personal
-account credentials are exclusively used by explicit synthetic test scripts.
+The draft uses schema-constrained DeepSeek V4 Pro at temperature0 through a fixed
+Cloud.ru endpoint only while this conversation's status is open. Normal turns
+make no judge call or additional safety-state load: an integrity-protected bit
+travels in the conversation metadata already read for context. A state-table
+trigger synchronizes it; client metadata edits cannot create or suppress it.
+There is no foreign fallback or retry. The production key was not changed;
+personal credentials are exclusively used by explicit synthetic test scripts.
+
+Opening uses the existing `detectCrisisContactsInAssistantReply`, on the ready
+assistant reply only. No user-word trigger or primary model assessment is used.
+When a contact-bearing reply is saved, the atomic opener records the paired user
+message as the source, preserving the judge's user-evidence rules. A new contact
+in a reply that follows clear can reopen the episode in the same transaction.
+Repeated delivery of an already saved pair cannot reopen it. After clear or
+false_positive, ordinary replies make no judge calls until another contact.
+
+Judge overhead is zero in normal conversations; while open, an indicative
+estimate from the existing synthetic samples is about0.25–0.8RUB per turn,
+depending on context and current rates. This is not a guaranteed tariff or the
+cost of the main K3 reply. Earlier primary-assessment tests and the all-turn
+preflight architecture are rejected historical experiments, not acceptance
+evidence for the current contact-opening path. No new paid run was authorized
+for this correction.
+
+Known limitations: no contacts in K3's reply means no persisted opening, even if
+the reply asks about current safety. Whether K3 should always provide contacts
+on an acute signal is an owner/content decision, not silently changed here.
+Standalone103/112 in an ordinary assistant answer can false-open; the next
+judge may clear it as false_positive. Embedded longer numbers do not match the
+existing detector. A contact match is not itself a medical assessment.
 
 The judge has a closed JSON contract with evidence IDs from the current chat's
 user messages. Current clear self-report is sufficient unless the available

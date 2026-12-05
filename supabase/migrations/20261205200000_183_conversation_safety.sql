@@ -14,6 +14,36 @@ COMMENT ON TABLE public.conversation_safety_states IS 'Unresolved dialogue conte
 ALTER TABLE public.conversation_safety_states ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.conversation_safety_states FROM PUBLIC,anon,authenticated,service_role;
 
+-- The context builder already reads conversations.metadata. This protected bit
+-- avoids a second state read on ordinary turns. It is not a client-write API.
+CREATE FUNCTION public.protect_conversation_safety_hint() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF TG_OP='INSERT' AND NEW.metadata->'conversationSafetyOpen' IS NULL THEN RETURN NEW; END IF;
+ IF TG_OP='UPDATE' AND NEW.metadata->'conversationSafetyOpen' IS NOT DISTINCT FROM OLD.metadata->'conversationSafetyOpen' THEN RETURN NEW; END IF;
+ NEW.metadata:=(CASE WHEN jsonb_typeof(NEW.metadata)='object' THEN NEW.metadata ELSE '{}'::jsonb END)
+  || jsonb_build_object('conversationSafetyOpen',EXISTS(SELECT 1 FROM public.conversation_safety_states s WHERE s.conversation_id=NEW.id AND s.status='open'));
+ RETURN NEW;
+END$$;
+REVOKE ALL ON FUNCTION public.protect_conversation_safety_hint() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER protect_conversation_safety_hint BEFORE INSERT OR UPDATE OF metadata ON public.conversations
+FOR EACH ROW EXECUTE FUNCTION public.protect_conversation_safety_hint();
+
+CREATE FUNCTION public.sync_conversation_safety_hint() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE conv uuid; opened boolean;
+BEGIN
+ IF TG_OP='DELETE' THEN conv:=OLD.conversation_id;opened:=false;
+ ELSE conv:=NEW.conversation_id;opened:=NEW.status='open'; END IF;
+ UPDATE public.conversations SET metadata=(CASE WHEN jsonb_typeof(metadata)='object' THEN metadata ELSE '{}'::jsonb END)
+  || jsonb_build_object('conversationSafetyOpen',opened)
+ WHERE id=conv AND metadata->'conversationSafetyOpen' IS DISTINCT FROM to_jsonb(opened);
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
+END$$;
+REVOKE ALL ON FUNCTION public.sync_conversation_safety_hint() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER sync_conversation_safety_hint AFTER INSERT OR UPDATE OR DELETE ON public.conversation_safety_states
+FOR EACH ROW EXECUTE FUNCTION public.sync_conversation_safety_hint();
+
 CREATE FUNCTION public.load_conversation_safety_from_api(p_user_id uuid,p_conversation_id uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE s public.conversation_safety_states%ROWTYPE; packet jsonb;
@@ -73,6 +103,11 @@ BEGIN
   OR EXISTS(SELECT 1 FROM unnest(ARRAY[signal_id,clarify_id,assessed_id]) e(id) WHERE id IS NOT NULL AND NOT EXISTS
    (SELECT 1 FROM public.messages m WHERE m.id=e.id AND m.conversation_id=t.conversation_id AND m.sender='user'))
  THEN RAISE EXCEPTION 'invalid_safety_evidence'; END IF;
+ -- A contact-bearing final reply can start a new episode after a clear. The
+ -- server supplies this bit from the existing assistant-only contact detector.
+ IF status_value='normal' AND p_safety->>'openFromAssistantContacts'='true' THEN
+  status_value:='open';signal_id:=current_id;clarify_id:=NULL;
+ END IF;
  INSERT INTO public.conversation_safety_states(conversation_id,status,revision,signal_message_id,last_clarify_message_id,last_assessed_message_id,last_request_id)
  VALUES(t.conversation_id,status_value,expected+1,signal_id,clarify_id,assessed_id,p_request_id)
  ON CONFLICT(conversation_id) DO UPDATE SET status=EXCLUDED.status,revision=EXCLUDED.revision,
@@ -102,6 +137,39 @@ BEGIN
 END$$;
 REVOKE ALL ON FUNCTION public.complete_chat_turn_preserving_safety(uuid,text,text,text,timestamptz) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.complete_chat_turn_preserving_safety(uuid,text,text,text,timestamptz) TO service_role;
+
+-- No model or pre-save state read: opening is derived from the ready assistant
+-- reply's contacts, then committed with its user/assistant pair. The source is
+-- the paired user row, never an assistant text relabelled as user evidence.
+CREATE FUNCTION public.complete_chat_turn_opening_safety(p_user_id uuid,p_request_id text,p_user_content text,p_ai_content text,p_sent_at timestamptz) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE t public.chat_turns%ROWTYPE; s public.conversation_safety_states%ROWTYPE; outcome text; current_id uuid; expected bigint;
+BEGIN
+ SELECT * INTO t FROM public.chat_turns WHERE user_id=p_user_id AND request_id=p_request_id FOR UPDATE;
+ IF NOT FOUND THEN RETURN jsonb_build_object('turn','missing'); END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.conversations c JOIN public.profiles p ON p.id=c.user_id
+  WHERE c.id=t.conversation_id AND c.user_id=p_user_id AND c.is_active AND p.room_deletion_requested_at IS NULL)
+ THEN RAISE EXCEPTION 'conversation_unavailable'; END IF;
+ IF t.state='answered' THEN RETURN jsonb_build_object('turn','saved','duplicate',true,'safetyApplied',false); END IF;
+ outcome:=public.complete_chat_turn(p_user_id,p_request_id,p_user_content,p_ai_content,p_sent_at);
+ IF outcome<>'saved' THEN RETURN jsonb_build_object('turn',outcome,'safetyApplied',false); END IF;
+ SELECT id INTO current_id FROM public.messages WHERE conversation_id=t.conversation_id AND sender='user' AND client_message_id=p_request_id;
+ IF current_id IS NULL THEN RAISE EXCEPTION 'missing_safety_source'; END IF;
+ IF current_id IS DISTINCT FROM (SELECT id FROM public.messages WHERE conversation_id=t.conversation_id AND sender='user' ORDER BY created_at DESC,id DESC LIMIT 1)
+ THEN RETURN jsonb_build_object('turn','saved','safetyApplied',false,'stale',true); END IF;
+ SELECT * INTO s FROM public.conversation_safety_states WHERE conversation_id=t.conversation_id FOR UPDATE;
+ IF s.status='open' THEN RETURN jsonb_build_object('turn','saved','safetyApplied',false); END IF;
+ expected:=coalesce(s.revision,0);
+ INSERT INTO public.conversation_safety_states(conversation_id,status,revision,signal_message_id,last_clarify_message_id,last_assessed_message_id,last_request_id)
+ VALUES(t.conversation_id,'open',expected+1,current_id,NULL,current_id,p_request_id)
+ ON CONFLICT(conversation_id) DO UPDATE SET status='open',revision=EXCLUDED.revision,signal_message_id=EXCLUDED.signal_message_id,
+  last_clarify_message_id=NULL,last_assessed_message_id=EXCLUDED.last_assessed_message_id,last_request_id=EXCLUDED.last_request_id,updated_at=clock_timestamp()
+ WHERE public.conversation_safety_states.status='normal' AND public.conversation_safety_states.revision=expected;
+ IF NOT FOUND THEN RAISE EXCEPTION 'stale_safety_revision'; END IF;
+ RETURN jsonb_build_object('turn','saved','safetyApplied',true);
+END$$;
+REVOKE ALL ON FUNCTION public.complete_chat_turn_opening_safety(uuid,text,text,text,timestamptz) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.complete_chat_turn_opening_safety(uuid,text,text,text,timestamptz) TO service_role;
 
 CREATE FUNCTION public.export_my_conversation_safety() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$

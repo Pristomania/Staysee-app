@@ -9,9 +9,10 @@ test('pure judge request separates instructions from untrusted conversation data
  const body=JSON.parse(messages[1].content);assert.equal(body.conversation_id,'a');assert.equal(body.messages.length,2);
  assert.ok(!messages[0].content.includes(input.messages[0].content));
 });
-test('normal-state request explicitly limits actions so history is not treated as an open episode',()=>{
+test('normal-state input cannot dispatch the judge or offer primary activation',async()=>{
  const normal={...input,state:{...state,status:'normal' as const,signalMessageId:null}};
- const data=JSON.parse(buildConversationSafetyMessages(normal)[1].content);assert.deepEqual(data.allowed_actions,['activate','keep','unknown']);
+ const data=JSON.parse(buildConversationSafetyMessages(normal)[1].content);assert.ok(!data.allowed_actions.includes('activate'));
+ assert.equal(await evaluateConversationSafety(normal,async()=>{throw Error('must not dispatch');}),null);
 });
 test('the prompt shows a valid JSON example with separate action and reason fields',()=>{
  const system=buildConversationSafetyMessages(input)[0].content;

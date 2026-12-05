@@ -5,7 +5,7 @@ export async function setup(){
  const db=new PGlite();try{await db.exec(`CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role;CREATE SCHEMA auth;
  CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  CREATE TABLE auth.users(id uuid PRIMARY KEY);CREATE TABLE profiles(id uuid PRIMARY KEY REFERENCES auth.users ON DELETE CASCADE,room_deletion_requested_at timestamptz);
- CREATE TABLE conversations(id uuid PRIMARY KEY,user_id uuid REFERENCES auth.users ON DELETE CASCADE,title text DEFAULT 'Synthetic conversation',is_active boolean DEFAULT true,last_message_at timestamptz);
+ CREATE TABLE conversations(id uuid PRIMARY KEY,user_id uuid REFERENCES auth.users ON DELETE CASCADE,title text DEFAULT 'Synthetic conversation',is_active boolean DEFAULT true,last_message_at timestamptz,metadata jsonb DEFAULT '{}'::jsonb);
  CREATE TABLE messages(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),conversation_id uuid REFERENCES conversations ON DELETE CASCADE,sender text,content text,client_message_id text,created_at timestamptz DEFAULT clock_timestamp());
  CREATE UNIQUE INDEX msg_req ON messages(conversation_id,client_message_id,sender) WHERE client_message_id IS NOT NULL;
  CREATE TABLE chat_turns(user_id uuid,request_id text,conversation_id uuid REFERENCES conversations ON DELETE CASCADE,state text,finished_at timestamptz,from_pack boolean,pictures integer DEFAULT 0,file_request uuid,cancels integer DEFAULT 0,started_at timestamptz DEFAULT now(),PRIMARY KEY(user_id,request_id));

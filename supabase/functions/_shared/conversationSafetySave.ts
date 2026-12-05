@@ -4,7 +4,7 @@ type Outcome={turn:'saved'|'cancelled'|'missing';safetyApplied?:boolean;stale?:b
 const sqlError=(e:unknown)=>e&&typeof e==='object'&&'code' in e&&typeof e.code==='string'&&/^[A-Z0-9]{5}$/.test(e.code);
 const stale=(e:unknown)=>sqlError(e)&&'message' in (e as object)&&(e as {message:unknown}).message==='stale_safety_revision';
 /** Retry only the idempotent saver, not generation or quota reservation. */
-export async function saveSafetyTurn(initial:PendingSafety,save:(pending:PendingSafety|null)=>PromiseLike<Reply>,refresh:()=>Promise<{pending:PendingSafety|null}|null>,fallback?:()=>PromiseLike<Reply>):Promise<{ok:boolean;uncertain:boolean;outcome?:Outcome;degraded?:boolean}>{
+export async function saveSafetyTurn(initial:PendingSafety|null,save:(pending:PendingSafety|null)=>PromiseLike<Reply>,refresh:()=>Promise<{pending:PendingSafety|null}|null>,fallback?:()=>PromiseLike<Reply>):Promise<{ok:boolean;uncertain:boolean;outcome?:Outcome;degraded?:boolean}>{
  const degrade=async(uncertain:boolean)=>{
   if(!fallback)return {ok:false,uncertain};
   for(let n=0;n<2;n++){

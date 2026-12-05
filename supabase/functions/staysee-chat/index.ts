@@ -149,6 +149,7 @@ import { parseAndStripProtocolSignals } from "../_shared/protocolSignalParser.ts
 import { logProtocolSignals } from "../_shared/protocolEvents.ts";
 import { isProtocolSignalsEnabled } from "../_shared/protocolSignalMode.ts";
 import { logCrisisContactsFromAssistantReply } from "../_shared/logCrisisContacts.ts";
+import { detectCrisisContactsInAssistantReply } from "../_shared/crisisContactLog.ts";
 import { buildProtocolSignalPrompt } from "../_shared/protocolSignalPrompt.ts";
 import {prepareConversationSafety,safetyPreflightEnabled} from "../_shared/conversationSafetyRuntime.ts";
 import {completeSafetyJudge,SAFETY_JUDGE_MODEL} from "../_shared/conversationSafetyTransport.ts";
@@ -1748,6 +1749,7 @@ Deno.serve(async (req: Request) => {
     // Uses this conversation's messages, independent of the memory preference.
     const prepareSafety = () => openTurn && userId && conversationId ? prepareConversationSafety({
       enabled:safetyPreflightEnabled(Deno.env.get("STAYSEE_CONVERSATION_SAFETY_MODE")),
+      openHint:packetForSummary?.conversationMeta?.metadata?.conversationSafetyOpen===true,
       // The typed words only; photo descriptions are written by another model.
       // A transport disconnect is not the person's explicit DB-backed «Стоп».
       userId,conversationId,text:String(typedMessage).trim(),
@@ -2185,8 +2187,11 @@ Deno.serve(async (req: Request) => {
         p_ai_content: prepareAiDisplayText(result.content),
         p_sent_at: new Date(startMs).toISOString(),
       };
-      const strict=safety?.pending?await saveSafetyTurn(safety.pending,async pending=>{
-        if(pending)return await quotaServiceClient.rpc("complete_chat_turn_with_safety",{...saveArgs,p_safety:pending});
+      const opensFromContacts=safetyPreflightEnabled(Deno.env.get("STAYSEE_CONVERSATION_SAFETY_MODE"))
+        && !isCalmFallbackContent && detectCrisisContactsInAssistantReply(saveArgs.p_ai_content).length>0;
+      const strict=(safety?.pending||opensFromContacts)?await saveSafetyTurn(safety?.pending??null,async pending=>{
+        if(pending)return await quotaServiceClient.rpc("complete_chat_turn_with_safety",{...saveArgs,p_safety:{...pending,openFromAssistantContacts:opensFromContacts}});
+        if(opensFromContacts)return await quotaServiceClient.rpc("complete_chat_turn_opening_safety",saveArgs);
         return await quotaServiceClient.rpc("complete_chat_turn_preserving_safety",saveArgs);
       },prepareSafety,()=>quotaServiceClient.rpc("complete_chat_turn_preserving_safety",saveArgs)):null;
       if(strict?.degraded)console.warn("[staysee-chat] safety_state_degraded; reply-only fallback; turn="+strict.outcome?.turn);
