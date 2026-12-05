@@ -1,0 +1,17 @@
+[Unit]
+Description=StaySee: tell the owner in Telegram when a new person has finished signing up
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 /opt/staysee-registration-notify/registration-notify.py --run
+TimeoutStartSec=60
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/staysee-registration-notify
+UMask=0077
+# No Restart: the next minute looks again. The saved position moves only after the message went out.
