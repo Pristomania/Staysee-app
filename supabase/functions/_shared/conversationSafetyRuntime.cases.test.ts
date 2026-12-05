@@ -31,8 +31,13 @@ test('model-written photo descriptions cannot become user self-report evidence',
 });
 
 test('the entire optional stage has a deadline, including an unresponsive database loader',{timeout:500},async()=>{
+ // AbortSignal.timeout is unref'ed in Node. The deliberately handle-free mocks
+ // need one live handle so Node22 cannot exit before either deadline is tested.
+ const keepAlive=setInterval(()=>{},1000);
+ try{
  const started=Date.now();assert.equal(await prepareConversationSafety({...args,timeoutMs:10},async()=>new Promise(()=>{}),async()=>''),null);assert.ok(Date.now()-started<500);
  const open=await prepareConversationSafety({...args,timeoutMs:10},async()=>snapshot,async()=>new Promise(()=>{}));assert.equal(open?.pending,null);assert.ok(open?.prompt.includes('не повторяй'));
+ }finally{clearInterval(keepAlive);}
 });
 test('a normal conversation makes no optional database or model call',async()=>{
  assert.equal(await prepareConversationSafety({...args,openHint:false},async()=>{throw Error('must not read');},async()=>{throw Error('must not call');}),null);
