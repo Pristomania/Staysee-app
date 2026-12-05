@@ -4,6 +4,10 @@ import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import { mapSignUpError } from '../../lib/authErrors';
+import { fetchMailDelayMinutes, mailDelayNotice } from '../../lib/authMailDelay';
+import { supabase } from '../../lib/supabase';
+import { rememberSignupSentNotice } from '../../lib/signupSentNotice';
+import { forgetReferralInvitation, readReferralInvitation } from '../../lib/referralViewModel';
 import { ROOM_COPY } from '../../lib/roomCopy';
 import { takeRegisterDraft } from '../../lib/registerDraft';
 import { PublicDocumentLink } from '../legal/PublicLegalLinks';
@@ -28,7 +32,6 @@ export function RegisterScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaReset, setCaptchaReset] = useState(0);
@@ -42,7 +45,6 @@ export function RegisterScreen() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setInfo(null);
     if (!confirmedAge18) {
       setError(ROOM_COPY.age18Required);
       return;
@@ -60,6 +62,10 @@ export function RegisterScreen() {
     if (!captchaToken) { setError('Пройдите проверку «Я не робот».'); return; }
     setLoading(true);
     try {
+      // The code of the invitation link, kept by this browser (lib/referralViewModel.ts). It travels with the sign-up, so the
+      // database links the new account to the inviter at once and the letter can be opened on any device.
+      let invitation: string | null = null;
+      try { invitation = readReferralInvitation(window.localStorage); } catch { /* Blocked storage never stops a registration. */ }
       // What the person agreed to: the version and the hash of the exact texts the app shows.
       const result = await signUp(email, password, {
         terms: { version: OFFER_META.version, sha256: OFFER_META.sha256 },
@@ -67,7 +73,7 @@ export function RegisterScreen() {
         // The tick that the person is 18 or older (it is checked above): recorded like the other two.
         age_18: AGE_18_META,
         ...(acceptedMarketing?{email_marketing:EMAIL_MARKETING_META}:{}),
-      }, captchaToken);
+      }, captchaToken, invitation);
       if (result.error) {
         setError(mapSignUpError(result.error.message));
         return;
@@ -76,10 +82,15 @@ export function RegisterScreen() {
         setError(ROOM_COPY.roomExistsEmail);
         return;
       }
+      // The account is made: the code of the link has done its work and is not offered to the next registration.
+      try { forgetReferralInvitation(window.localStorage); } catch { /* Blocked storage never stops a registration. */ }
       if (result.status === 'confirm_email') {
-        setInfo(
-          `На ${email.trim()} отправлено письмо для подтверждения. После перехода по ссылке можно войти.`,
-        );
+        // The account exists and the letter is on its way: the person must see that something happened. The next screen is the
+        // sign-in one with «Проверьте почту» on top and the address filled in; the form they filled in is not left behind.
+        // A letter over our sending limit waits in a queue: say so, with the time, so the person does not ask again.
+        const delay = mailDelayNotice(await fetchMailDelayMinutes((name) => supabase.rpc(name)));
+        rememberSignupSentNotice({ email: email.trim(), delay });
+        navigateTo('login', { replace: true });
         return;
       }
       // status === 'session' — App переключит экран на main
@@ -253,9 +264,6 @@ export function RegisterScreen() {
 
           {error && (
             <p className="text-red-400/75 text-xs font-light pt-0.5">{error}</p>
-          )}
-          {info && (
-            <p className={`${theme.textSecondary} text-xs font-light pt-0.5 leading-relaxed`}>{info}</p>
           )}
 
           <div className={theme.textSecondary}><SmartCaptcha onToken={setCaptchaToken} resetKey={captchaReset} /></div>

@@ -1,0 +1,12 @@
+[Unit]
+Description=StaySee: every minute, send sign-in letters that wait in the queue
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=60s
+AccuracySec=5s
+Persistent=false
+Unit=staysee-auth-email-drain.service
+
+[Install]
+WantedBy=timers.target

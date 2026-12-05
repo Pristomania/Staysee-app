@@ -1,0 +1,16 @@
+[Unit]
+Description=StaySee: send sign-in letters that waited over the sending limit
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 /opt/staysee-auth-email/auth-email-drain.py --run
+TimeoutStartSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+UMask=0077
+# No Restart: the next minute picks up whatever is still waiting. A failed letter is retried by the database rules.
