@@ -7,8 +7,8 @@ export const REFERRAL_RULES_META = {
   "title": "Правила реферальной программы",
   "subtitle": "Сервис StaySee AI",
   "version": "1.2",
-  "effectiveDate": "будет указана при публикации",
-  "sha256": "d57b2ccadf1fd409676452a347e53e852ac0cd0a0f0daa498158dc26b4f6fac6"
+  "effectiveDate": "05.12.2026",
+  "sha256": "464d5583f262250078b679a74b9b6eb217c373e248f21e9baed6eee6a5a2f037"
 };
 
 export const REFERRAL_RULES_SECTIONS: LegalSection[] = [

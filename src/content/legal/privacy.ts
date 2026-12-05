@@ -7,8 +7,8 @@ export const PRIVACY_POLICY_META = {
   "title": "Политика обработки персональных данных",
   "subtitle": "Сервис StaySee AI",
   "version": "1.18",
-  "effectiveDate": "будет указана при публикации",
-  "sha256": "b218c896082b58a8c7433f1f7569a4acdd94a21de3bb0fe535656903d45b56b5"
+  "effectiveDate": "05.12.2026",
+  "sha256": "9fac3994cddc4d0f59db71987bb92020493e8577535eef46f7a64964dd498162"
 };
 
 export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [

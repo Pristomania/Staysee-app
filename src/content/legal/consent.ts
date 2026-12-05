@@ -7,8 +7,8 @@ export const CONSENT_META = {
   "title": "Согласие на обработку персональных данных",
   "subtitle": "Сервис StaySee AI",
   "version": "1.13",
-  "effectiveDate": "будет указана при публикации",
-  "sha256": "77076f78a69864a05c28487c30508a92ebd6a80ab43a36a374308abe5259f56d"
+  "effectiveDate": "05.12.2026",
+  "sha256": "fb2ad3b897ecfb1b91eb52b466c9e271a8900720c1929c134a08f7e297ef2cac"
 };
 
 export const CONSENT_SECTIONS: LegalSection[] = [
