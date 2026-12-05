@@ -38,6 +38,7 @@ export interface UsageAuditFields {
 
 /** Distinguishes background/system calls from the main chat reply (undefined = chat reply). */
 export type UsageCallKind =
+  | "conversation_safety_judge"
   | "legacy_conversation_summary"
   | "legacy_cross_memory_synthesis"
   | "memory_lifecycle_extractor"

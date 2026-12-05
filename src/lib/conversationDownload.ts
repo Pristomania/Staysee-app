@@ -1,5 +1,6 @@
 import { projectMemoryV3ExportItems, type MemoryV3ExportItem, type MemoryV3ViewerSourceItem } from '../../supabase/functions/_shared/memoryV3/viewerProjection';
 import { splitPhotoBlocks } from './photoBlocks';
+import {safetyExportLines,parseSafetyExportRows,type SafetyExportRow} from './conversationSafetyExport';
 
 /**
  * A conversation as a file the person takes away before deleting it: a plain text file (it opens on any phone and loses
@@ -9,6 +10,7 @@ import { splitPhotoBlocks } from './photoBlocks';
  */
 
 export interface ConversationExport {
+  conversationSafety?:SafetyExportRow[];
   title: string;
   messages: Array<{ sender: 'user' | 'ai'; content: string; createdAt: string }>;
   facts: MemoryV3ExportItem[];
@@ -63,7 +65,12 @@ export function parseConversationExport(data: unknown): ConversationExport | nul
   const monthSummaries = parseList(row.monthSummaries ?? [], parseSummary);
   const trialReports = parseList(row.trialReports ?? [], parseSummary);
   if (!messages || !facts || !sharedFacts || !monthSummaries || !trialReports) return null;
-  return { title: row.title, messages, facts: projectMemoryV3ExportItems(facts), sharedFacts: projectMemoryV3ExportItems(sharedFacts), monthSummaries, trialReports };
+  let safety:SafetyExportRow[]|undefined;
+  if('conversationSafetyVersion' in row||'conversationSafety' in row){
+    if(row.conversationSafetyVersion!==1)return null;
+    const parsed=parseSafetyExportRows(row.conversationSafety);if(!parsed)return null;safety=parsed;
+  }
+  return { title: row.title, messages, facts: projectMemoryV3ExportItems(facts), sharedFacts: projectMemoryV3ExportItems(sharedFacts), monthSummaries, trialReports,...(safety?{conversationSafety:safety}:{}) };
 }
 
 const nameOf = (title: string) => title.trim() || 'Новая беседа';
@@ -104,6 +111,7 @@ export function conversationsFileText(conversations: ConversationExport[], optio
     for (const look of looks) {
       lines.push('', `──── ${look.name}, ${moment(look.createdAt, timeZone)} ────`, look.content.replace(/^#{1,6}\s+/gm, '').replace(/\*\*/g, ''));
     }
+    if(conversation.conversationSafety?.length)lines.push('',...safetyExportLines(conversation.conversationSafety));
   }
   // Windows line ends: the old Notepad shows the file as it is meant.
   return `${lines.join('\n').replace(/\r\n?/g, '\n').replace(/\n/g, '\r\n')}\r\n`;

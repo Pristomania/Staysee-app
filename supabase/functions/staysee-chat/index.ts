@@ -150,6 +150,9 @@ import { logProtocolSignals } from "../_shared/protocolEvents.ts";
 import { isProtocolSignalsEnabled } from "../_shared/protocolSignalMode.ts";
 import { logCrisisContactsFromAssistantReply } from "../_shared/logCrisisContacts.ts";
 import { buildProtocolSignalPrompt } from "../_shared/protocolSignalPrompt.ts";
+import {prepareConversationSafety,safetyPreflightEnabled} from "../_shared/conversationSafetyRuntime.ts";
+import {completeSafetyJudge,SAFETY_JUDGE_MODEL} from "../_shared/conversationSafetyTransport.ts";
+import {saveSafetyTurn} from "../_shared/conversationSafetySave.ts";
 import {
   continuationTokenBudget,
   OUTPUT_TOKEN_CEILING_GUIDANCE,
@@ -1733,13 +1736,39 @@ Deno.serve(async (req: Request) => {
         : [...historyMessages, { role: "user", content: message }];
 
     // On a recall turn the person's last message gets the note for the model (not saved, not shown): see recallGrounding.ts.
-    const modelMessages = recallTurn ? withRecallUserNote(messages, recallUserNote) : messages;
+    let modelMessages = recallTurn ? withRecallUserNote(messages, recallUserNote) : messages;
 
     // ── L7: Response budget + model call ─────────────────────────────────────
     // Nothing here is decided by the words of the message: the reply may be as long as the tier allows, and the model is the one
     // that is configured (owner's rule, 20.11.2026).
 
     const outputBudget = responseTokenCeiling(userTier);
+
+    // Explicit opt-in; before rollout this path does not read or write safety data.
+    // Uses this conversation's messages, independent of the memory preference.
+    const prepareSafety = () => openTurn && userId && conversationId ? prepareConversationSafety({
+      enabled:safetyPreflightEnabled(Deno.env.get("STAYSEE_CONVERSATION_SAFETY_MODE")),
+      // The typed words only; photo descriptions are written by another model.
+      // A transport disconnect is not the person's explicit DB-backed «Стоп».
+      userId,conversationId,text:String(typedMessage).trim(),
+    },async(signal)=>{
+      const {data,error}=await quotaServiceClient.rpc("load_conversation_safety_from_api",{p_user_id:userId,p_conversation_id:conversationId}).abortSignal(signal!);
+      if(error)throw Error("safety_load_unavailable");return data;
+    },async(judgeMessages,signal)=>{
+      const started=Date.now();
+      const judged=await completeSafetyJudge({apiKey:Deno.env.get(CLOUDRU_API_KEY_ENV),messages:judgeMessages,signal,onUsage:usage=>{
+        writeCost(logOpenRouterUsage(makeServiceClient(),buildUsageLogRow({userId,conversationId,
+          model:SAFETY_JUDGE_MODEL,promptTokens:usage.promptTokens,completionTokens:usage.completionTokens,
+          callKind:"conversation_safety_judge",costCategory:"technical",audit:{requestId:requestId??null,latencyMs:Date.now()-started,
+            finishReason:usage.finishReason,promptVersion:"conversation-safety-v2",generationStatus:"background",
+            errorCode:usage.status==='measured'?null:'safety_usage_'+usage.status},
+        })));
+      }});
+      return judged.content;
+    }):Promise.resolve(null);
+    const safety=await prepareSafety();
+    if(safety?.prompt)systemPrompt=[systemPrompt,safety.prompt].join("\n\n");
+    if(safety?.sourceMessage)modelMessages=[safety.sourceMessage,...modelMessages];
 
     if (isProtocolSignalsEnabled()) {
       systemPrompt = [systemPrompt, buildProtocolSignalPrompt()].join("\n\n");
@@ -2149,13 +2178,31 @@ Deno.serve(async (req: Request) => {
     let turnSaved = false;
     const worthKeeping = !!result.content?.trim() && !isCalmFallbackContent;
     if (openTurn && worthKeeping) {
-      const { data: outcome, error: saveError } = await quotaServiceClient.rpc("complete_chat_turn", {
+      const saveArgs={
         p_user_id: userId,
         p_request_id: openTurn.requestId,
         p_user_content: userTextField.userText ?? String(typedMessage).trim(),
         p_ai_content: prepareAiDisplayText(result.content),
         p_sent_at: new Date(startMs).toISOString(),
-      });
+      };
+      const strict=safety?.pending?await saveSafetyTurn(safety.pending,async pending=>{
+        if(pending)return await quotaServiceClient.rpc("complete_chat_turn_with_safety",{...saveArgs,p_safety:pending});
+        return await quotaServiceClient.rpc("complete_chat_turn_preserving_safety",saveArgs);
+      },prepareSafety,()=>quotaServiceClient.rpc("complete_chat_turn_preserving_safety",saveArgs)):null;
+      if(strict?.degraded)console.warn("[staysee-chat] safety_state_degraded; reply-only fallback; turn="+strict.outcome?.turn);
+      if(strict&&(!strict.ok||strict.outcome?.turn==='missing')){
+        if(strict.uncertain){
+          // Keep the durable turn pending: a repeat recovers the same request,
+          // or the existing eight-minute abandoned-worker path refunds it.
+          openTurn=null;
+        }else{await giveBack();await failTurn();}
+        return new Response(JSON.stringify({content:CALM_ERRORS.unavailable}),{
+          status:503,headers:{...corsHeaders,"Content-Type":"application/json"},
+        });
+      }
+      const legacy=strict?null:await quotaServiceClient.rpc("complete_chat_turn",saveArgs);
+      const outcome=strict?strict.outcome?.turn:legacy?.data;
+      const saveError=legacy?.error;
       if (outcome === "cancelled") {
         // «стоп»: nothing is saved or shown, the message is the person's again.
         await giveBack();
