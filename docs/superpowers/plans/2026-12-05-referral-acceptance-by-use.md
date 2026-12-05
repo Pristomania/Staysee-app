@@ -39,10 +39,12 @@
 - [x] RED: strict optional metadata pair in BillingCart/HTTP, exact transmission, stale/malformed proof, compatibility of saved attempts and nonreferral/testpromo routes.
 - [x] Add rules proof to newly selected carts in BillingPaymentPanel; persist and send only through authenticated checkout. Extend server validation/RPC call without changing money inputs.
 - [x] Show full rules link below bonus balance; remove readiness announcement. Keep price information, payment errors, actual correction notices and ordinary registration consents.
-- [x] Verify typecheck and focused client/HTTP tests. Browser fixture attempted on localhost/127.0.0.1:5281 but timed out; mobile/desktop visual check remains unverified, no bank navigation.
+- [x] Verify typecheck and focused client/HTTP tests. Browser fixture desktop/390px verified on5282 after moving the local server outside sandbox loopback restriction; no console errors or bank navigation.
 
 ### Task3 — Final verification and draft handoff
 
 - [x] Finish complete offline suite (six loopback sandbox failures passed on a focused unsandboxed9/9 rerun; one existing skip). Production build passes; independent review clean; retention coverage corrected with Auth purge regression.
 - [x] Update operational handoff from 'Claude implements' to implemented draft, including migration order/configuration and limits. Address document9.2 ambiguity without altering historical guarantees.
 - [x] Save report and changes only in this draft branch/PR396. No release or merge.
+
+DB integration CI47475556901:success on implementation1c3ea40; all migrations and integration tests passed.
