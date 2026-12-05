@@ -17,7 +17,8 @@ import { hasAuthCallbackNotice } from './lib/authCallbackNotice';
 import { markAppReady, reloadPage, setReportRoute } from './lib/clientErrorReporter';
 import { hasRoomDeletedNotice } from './lib/roomDeletedNotice';
 import {readCheckoutEntry,checkoutEntryDecision,clearCheckoutEntryUrl} from './lib/checkoutEntry';
-import {captureReferralInvitation} from './lib/referralViewModel';
+import {captureReferralInvitation,forgetReferralInvitation} from './lib/referralViewModel';
+import {forgetSignupSentNotice} from './lib/signupSentNotice';
 import {
   WelcomeScreen,
   LoginScreen,
@@ -45,9 +46,13 @@ const PUBLIC_SCREENS = ['welcome', 'login', 'register', 'terms', 'privacy', 'pol
 const AUTH_ENTRY_SCREENS = ['welcome', 'login', 'register'] as const;
 
 function AppContent() {
-  useEffect(()=>{try{captureReferralInvitation(window.location.search,window.sessionStorage);}catch{/* Restricted storage must never prevent the app from opening. */}},[]);
+  // The link's code is kept in the browser itself for 7 days: the person may close the tab, and the registration (or the letter) can come later.
+  useEffect(()=>{try{captureReferralInvitation(window.location.search,window.localStorage);}catch{/* Restricted storage must never prevent the app from opening. */}},[]);
   const { has: planHas, loaded: planLoaded } = usePlan();
   const { user, loading, passwordRecoveryPending, emergencyResetAuth } = useAuth();
+  // Somebody is signed in on this browser: the card «Проверьте почту» is over, and a link's code is of no use to a person who already has an
+  // account (it must not wait for the next person on a shared computer).
+  useEffect(()=>{if(!user)return;forgetSignupSentNotice();try{forgetReferralInvitation(window.localStorage);}catch{/* Restricted storage must never prevent the app from opening. */}},[user]);
   const {
     currentScreen,
     currentConversation,
