@@ -1,8 +1,10 @@
 // Test-only adapter for the actual Deno chat entry. No remote model/mail traffic.
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
 import {build} from 'esbuild';
 import {mkdir} from 'node:fs/promises';
-import {resolve} from 'node:path';
+import {readFileSync} from 'node:fs';
+import {resolve,dirname} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 export async function safetyHandlerHarness({url,anonKey,serviceKey}){
@@ -10,7 +12,7 @@ export async function safetyHandlerHarness({url,anonKey,serviceKey}){
  const nativeFetch=globalThis.fetch;const oldDeno=globalThis.Deno,oldEdge=globalThis.EdgeRuntime;
  const oldMail=globalThis.__safetyTestBlockedMail;
  const tasks=[],requests=[],forbidden=[];let handler,instance=0,decision='keep';
- let judgeHook=null,replyHook=null,rpcHook=null;
+ let judgeHook=null,replyHook=null,rpcHook=null,databaseHook=null,contextBuilder;
  const env={SUPABASE_URL:url,SUPABASE_ANON_KEY:anonKey,SUPABASE_SERVICE_ROLE_KEY:serviceKey,
   CLOUDRU_API_KEY:'synthetic-provider-key-never-sent',STAYSEE_CHAT_MODEL:'deepseek-ai/DeepSeek-V4-Pro',
   STAYSEE_PROMPT_CORE:'v2',STAYSEE_PROMPT_CORE_DOC:'k3',STAYSEE_CONVERSATION_SAFETY_MODE:'preflight',
@@ -28,6 +30,7 @@ export async function safetyHandlerHarness({url,anonKey,serviceKey}){
   const request=new Request(input,init);const target=new URL(request.url);
   const body=request.method==='POST'?await request.clone().json().catch(()=>null):null;
   if(target.origin===parsed.origin){
+   if(databaseHook){const intercepted=await databaseHook(request);if(intercepted)return intercepted;}
    const rpc=target.pathname.startsWith('/rest/v1/rpc/')?target.pathname.split('/').at(-1):null;
    const next=()=>nativeFetch(request);
    if(rpc&&rpcHook){const intercepted=await rpcHook(rpc,body,next);if(intercepted)return intercepted;}
@@ -54,10 +57,11 @@ export async function safetyHandlerHarness({url,anonKey,serviceKey}){
   forbidden.push(target.origin+target.pathname);throw Error('test blocks external network');
  };
  const directory=resolve('.superpowers/sdd/2026-12-05-conversation-safety-judge-discussion');await mkdir(directory,{recursive:true});
- const outfile=resolve(directory,'chat-handler-fixture-'+process.pid+'.mjs');
+ const outfile=resolve(directory,'chat-handler-fixture-'+process.pid+'-'+randomUUID()+'.mjs');
  try{
   await build({entryPoints:['supabase/functions/staysee-chat/index.ts'],bundle:true,format:'esm',platform:'node',outfile,
    plugins:[{name:'edge-runtime-test-boundaries',setup(b){
+    b.onLoad({filter:/[\\/]staysee-chat[\\/]index\.ts$/},args=>({contents:readFileSync(args.path,'utf8')+'\nexport {buildContextPacket};',loader:'ts',resolveDir:dirname(args.path)}));
     b.onResolve({filter:/^jsr:/},args=>({path:args.path,namespace:'empty-types'}));
     b.onLoad({filter:/.*/,namespace:'empty-types'},()=>({contents:'',loader:'js'}));
     b.onResolve({filter:/^npm:@supabase\/supabase-js@/},()=>({path:'@supabase/supabase-js',external:true}));
@@ -69,7 +73,9 @@ export async function safetyHandlerHarness({url,anonKey,serviceKey}){
   env,requests,forbidden,
   setDecision:value=>{assert.ok(value in reasons);decision=value;},
   onJudge:hook=>{judgeHook=hook;},onReply:hook=>{replyHook=hook;},onRpc:hook=>{rpcHook=hook;},
-  async coldStart(){await import(pathToFileURL(outfile).href+'?instance='+instance++);assert.equal(typeof handler,'function');},
+  onDatabase:hook=>{databaseHook=hook;},
+  async coldStart(){const loaded=await import(pathToFileURL(outfile).href+'?instance='+instance++);contextBuilder=loaded.buildContextPacket;assert.equal(typeof handler,'function');},
+  context:input=>contextBuilder(input),
   async send(body,token,{signal}={}){
    assert.equal(typeof handler,'function');return handler(new Request('http://localhost/functions/v1/staysee-chat',{
     method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),signal,
