@@ -24,7 +24,8 @@ try{
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    assert.equal(await page.locator('section button').evaluateAll(nodes=>nodes.some(n=>n.scrollWidth>n.clientWidth||n.scrollHeight>n.clientHeight)),false,'full labels fit without clipping');
    const colors=await page.locator('section button').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).color));
-   assert.ok(colors.every(color=>color===(theme==='light'?'rgb(133, 98, 50)':'rgb(201, 169, 110)')),`recovery actions retain gold accent in ${theme}`);
+   const themedColor={deep:'rgb(201, 169, 110)',light:'rgb(30, 26, 22)',mist:'rgb(154, 172, 186)'}[theme];
+   assert.ok(colors.every(color=>color===themedColor),`recovery actions follow the selected ${theme} palette`);
   }
   await page.screenshot({path:`output/checkout-recovery/resumable-${width}.png`,fullPage:true});
   await page.evaluate(()=>{document.documentElement.style.fontSize='100%';});

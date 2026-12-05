@@ -20,19 +20,19 @@ No new charges, auth RLS widening, credentials in outputs, APK changes or unrela
 ### Task 1: Narrow renewal recipient
 Files: create migration 181 (180 belongs to PR396); modify robokassaBillingWorker.ts and recurring test fixture; add scripts/billing-renewal-recipient.test.ts.
 Interface: public.billing_renewal_dispatch_email(uuid) RETURNS text; EXECUTE only staysee_billing_worker.
-- [ ] Write and run failing real-RLS worker-discovery test.
-- [ ] Add helper and replace direct auth JOIN/lookup in worker; preserve all other fences.
-- [ ] Verify due, future, cancelled, inactive, public ACL, expired-free, unknown IDs and unresolved dispatch tests.
-- [ ] Run full offline suite/typecheck/lint; commit scoped files.
+- [x] Write and run failing real-RLS worker-discovery test.
+- [x] Add helper and replace direct auth JOIN/lookup in worker; preserve all other fences.
+- [x] Verify due, future, cancelled, inactive, public ACL, expired-free, unknown IDs and unresolved dispatch tests.
+- [x] Run full offline suite/typecheck/lint; commit scoped files.
 
 ### Task 2: Compact recovery actions
 Files: PendingBillingOrders.tsx; scripts/check-checkout-recovery-browser.mjs.
-- [ ] Add failing geometry checks for equal-height buttons on one row at 360/390/1280 with enlarged font.
-- [ ] Use two equal columns, compact padding and >=44 px touch height; single check button remains single when no resume.
-- [ ] Run isolated fixture checks for all themes and previous recovery behaviour; commit scoped files.
+- [x] Add failing geometry checks for equal-height buttons on one row at 360/390/1280 with enlarged font.
+- [x] Use two equal columns, compact padding and >=44 px touch height; single check button remains single when no resume.
+- [x] Run isolated fixture checks for all themes and previous recovery behaviour; commit scoped files.
 
 ### Task 3: Review and release readiness
-- [ ] Independent whole-branch review and fix important findings with regression tests.
+- [x] Independent whole-branch review and fix important findings with regression tests.
 - [ ] Check current main/deploy coordination; PR/checks before any merge.
-- [ ] Release server migration/runtime only with shared lock, backups and no due debit; verify real worker using READ ONLY (never call dispatch).
+- [x] Release server migration/runtime only with shared lock, backups and no due debit; verify real worker using READ ONLY (never call dispatch).
 - [ ] Record precise local/CI/live evidence and unresolved acceptance items.

@@ -7,7 +7,7 @@ import {PaymentCheckingNotice} from './PaymentCheckingNotice';
 import {createBillingPoller} from '../../lib/billingPolling';
 export function PendingCheckoutCard({order,busy,enabled=true,onResume,onCheck}:{order:RecoveryOrder;busy:boolean;enabled?:boolean;onResume:()=>void;onCheck:()=>void}){
  const {theme}=useTheme();
- const button=`min-h-11 min-w-0 w-full rounded-xl border px-2 py-2 text-[0.8125rem] leading-snug ${theme.btnBg} ${theme.name==='light'?'text-[#856232]':'text-[#c9a96e]'} ${theme.btnBorder}`;
+ const button=`min-h-11 min-w-0 w-full rounded-xl border px-2 py-2 text-[0.8125rem] leading-snug ${theme.btnBg} ${theme.btnText} ${theme.btnBorder}`;
  return <section className={`space-y-3 rounded-2xl border p-5 ${theme.surface} ${theme.border}`} aria-label="Незавершённая покупка">
   <p className={`text-sm ${theme.textSecondary}`}>Незавершённая покупка</p>
   <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-base font-medium">{order.productName.replace(/^StaySee AI:\s*/,'')}</h2><span>{(order.amountKopecks/100).toLocaleString('ru-RU',{maximumFractionDigits:2})} ₽</span></div>

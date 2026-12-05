@@ -10,4 +10,4 @@ Keep auth column permissions and leased-mail policy unchanged. No passwords, con
 
 Recovery buttons retain full labels, equal columns, same height, compact padding, at least 44 CSS px touch height. Test 360/390/1280 widths, all themes and enlarged font without overflow or overlap. Checking-only states must not gain a pay action.
 
-Настя clarified that the labels must remain gold, not grey. Use existing deep-theme gold #c9a96e in both dark themes, readable dark gold #856232 in the light theme. This is local to these recovery actions, not a global palette change.
+Final clarification from Настя supersedes the interim gold request: keep the selected theme palette (theme.btnText). Deep is gold, Mist grey-blue, Light dark text. She mistook the Mist preview for her own theme. Do not impose gold on other themes; change only geometry.
