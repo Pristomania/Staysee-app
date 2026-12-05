@@ -8,6 +8,7 @@ import {
   type MessageCounter,
   WARN_AT_REMAINING,
   counterLine,
+  counterLines,
   exhaustedReply,
   lowMessagesLine,
   messageCounter,
@@ -190,6 +191,17 @@ const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).to
   // everything else the line can say stays as it was
   const free = must({ tier: 'free', period_requests_used: 30, period_started_at: daysAgo(30), last_request_at: daysAgo(2) }, NOW);
   assert(tariffsRenewalLine(free, 'free', NOW) === renewalLine(free, 'free', NOW) && tariffsRenewalLine(free, 'free', NOW) !== '', 'the free plan keeps its renewal words');
+}
+
+// ── the cabinet and the tariffs screen show the counter line by line (owner's remark of 05.12.2026): the bought ones only when there are some ──
+{
+  const none = must({ tier: 'basic', period_requests_used: 0, period_started_at: daysAgo(1) }, NOW);
+  assert(JSON.stringify(counterLines(none)) === JSON.stringify(['Осталось 300 из 300 сообщений']), `no bought messages, one line: ${JSON.stringify(counterLines(none))}`);
+  const withPack = messageCounter({ tier: 'basic', period_requests_used: 0, period_started_at: daysAgo(1) }, NOW, [{ messages_left: 100, expires_at: '2027-06-01T00:00:00Z' }])!;
+  assert(JSON.stringify(counterLines(withPack)) === JSON.stringify(['Осталось 300 из 300 сообщений', 'Докупленных: 100 сообщений']), `bought messages on their own line: ${JSON.stringify(counterLines(withPack))}`);
+  const spent = messageCounter({ tier: 'basic', period_requests_used: 300, period_started_at: daysAgo(1) }, NOW, [{ messages_left: 100, expires_at: '2027-06-01T00:00:00Z' }])!;
+  assert(counterLines(spent).length === 1 && counterLines(spent)[0] === counterLine(spent), 'plan messages spent: the one existing line');
+  assert(counterLines(must({ tier: 'premium', unlimited_usage: true }, NOW))[0] === 'Без ограничений', 'unlimited stays one line');
 }
 
 // ── plural ───────────────────────────────────────────────────────────────────────────────────────────

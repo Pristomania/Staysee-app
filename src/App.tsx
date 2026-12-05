@@ -13,6 +13,7 @@ import {ConversationLeaseProvider} from './context/ConversationLeaseContext';
 import { FirstVisitTour } from './components/FirstVisitTour';
 import { AndroidUpdateNotice } from './components/AndroidUpdateNotice';
 import { canWriteAppHistory, isAppHistoryState, replaceAppHistory } from './lib/appHistory';
+import { takeBootScreen } from './lib/bootScreen';
 import { hasAuthCallbackNotice } from './lib/authCallbackNotice';
 import { markAppReady, reloadPage, setReportRoute } from './lib/clientErrorReporter';
 import { hasRoomDeletedNotice } from './lib/roomDeletedNotice';
@@ -148,6 +149,14 @@ function AppContent() {
     }
 
     if (AUTH_ENTRY_SCREENS.includes(currentScreen as (typeof AUTH_ENTRY_SCREENS)[number])) {
+      // A page loaded anew (a reload for a new version, a swipe back from the payment page, a page the phone dropped) stays in the section the
+      // person had open, when that section needs no conversation (src/lib/bootScreen.ts); every other start is the conversations.
+      const back = takeBootScreen();
+      if (back) {
+        applyHistoryState(back);
+        if (canWriteAppHistory()) replaceAppHistory(back);
+        return;
+      }
       replaceNavigation('main');
     }
 
@@ -161,6 +170,7 @@ function AppContent() {
     currentScreen,
     currentConversation,
     replaceNavigation,
+    applyHistoryState,
     popNavigationRef,
     historySettlement,
     checkoutEntry,

@@ -73,7 +73,7 @@ describe("the sections", () => {
 
 describe("the cabinet", () => {
   it("shows the real counter and the way to the tariffs, not the old daily figure", () => {
-    assert.match(profile, /counterLine\(counter\)/);
+    assert.match(profile, /<UsageSummary[^>]*counter=\{counter\}/); // the counter is shown by the shared block, line by line
     assert.match(profile, /navigateTo\('tariffs'\)/);
     assert.doesNotMatch(profile, /сегодня \$\{remaining\}/);
     assert.doesNotMatch(profile, /fetchUsageTier/);

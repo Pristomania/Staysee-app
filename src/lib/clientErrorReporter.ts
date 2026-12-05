@@ -347,9 +347,16 @@ export function startClientErrorReporting(isSignedIn: () => boolean, target: { u
   }
 
   reportRender = (error, componentStack) => reporter.report('render_error', error, { where: componentStack });
+  reportHealth = (message, details) => reporter.report('render_error', message, details);
 }
 
 let reportRender: (error: unknown, componentStack: string) => void = () => {};
+let reportHealth: (message: string, details: Record<string, unknown>) => void = () => {};
+
+/** The page came back (or started) and looked empty: the guard of src/lib/resumeGuard.ts tells what it saw. */
+export function reportPageHealth(message: string, details: Record<string, unknown>): void {
+  reportHealth(message, details);
+}
 
 /** The screen could not be drawn (called by the safety net around the app). */
 export function reportRenderError(error: unknown, componentStack: string): void {

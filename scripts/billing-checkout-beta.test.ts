@@ -23,7 +23,7 @@ test('subscription checkout has only the recurring consent, no voice upsell',()=
 });
 test('voice is a separate one-time purchase, not an add-on in the subscription checkout',()=>{
  const source=readFileSync(new URL('../src/components/screens/TariffsScreen.tsx',import.meta.url),'utf8');
- assert.match(source,/data-pack-voice/);assert.match(source,/setProduct\('voice60'\)/);assert.match(source,/<VoiceMinutesLine/);
+ assert.match(source,/data-pack-voice/);assert.match(source,/setProduct\('voice60'\)/);assert.match(source,/<UsageSummary/);assert.match(readFileSync(new URL('../src/components/UsageSummary.tsx',import.meta.url),'utf8'),/<VoiceMinutesLine/);
  assert.doesNotMatch(render('basic'),/Добавить|390 ₽|Разово, только к первому/);
 });
 test('checkout keeps essential recurring consent but removes technical and alarming duplicate explanations',()=>{

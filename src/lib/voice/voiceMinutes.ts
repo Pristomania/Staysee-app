@@ -31,6 +31,15 @@ export function voiceMinutesLine(minutes: VoiceMinutes | null): string | null {
   return minutes.packSecondsLeft > 0 ? `${plan} · докупленных ${amount(minutes.packSecondsLeft)}` : plan;
 }
 
+/** The same line by line: the bought minutes on a line of their own, only when there are some (owner, 05.12.2026). */
+export function voiceMinutesLines(minutes: VoiceMinutes | null): string[] {
+  const line = voiceMinutesLine(minutes);
+  if (!minutes || line === null) return [];
+  if (minutes.unlimited || minutes.limitSeconds === null || minutes.planSecondsLeft === null || minutes.packSecondsLeft <= 0) return [line];
+  const whole = Math.floor(minutes.packSecondsLeft / 60);
+  return [line.split(' · ')[0], `Докупленных: ${minutes.packSecondsLeft < 60 ? amount(minutes.packSecondsLeft) : `${whole} ${minutesWord(whole)}`}`];
+}
+
 /**
  * The money of the voice is spent while minutes are still left (owner, 03.12.2026): the reserve costs more than the main host, so the money
  * of a plan's minutes can end first. The person is then told to write to support, as with the spending ceiling of the chat.
