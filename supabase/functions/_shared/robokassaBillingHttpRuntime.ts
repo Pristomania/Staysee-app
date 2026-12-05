@@ -1,5 +1,8 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.107.0';
 import {createBillingHttp} from './robokassaBillingHttp.ts';
+import {reconcileExpiredInitialCheckout} from './checkoutReconcile.ts';
+import {providerOperationState} from './robokassaBillingWorker.ts';
+import {validLiveResultConfig} from './robokassaLiveResult.ts';
 export function serveBillingHttp(route:'create'|'subscription'):void{
  const url=Deno.env.get('SUPABASE_URL')??'',key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'',anon=Deno.env.get('SUPABASE_ANON_KEY')??'';
  const config={enabled:Deno.env.get('ROBOKASSA_LIVE_CREATE_ENABLED')==='1'&&Deno.env.get('ROBOKASSA_MODE')==='live',
@@ -17,6 +20,13 @@ export function serveBillingHttp(route:'create'|'subscription'):void{
    if(error)throw safeError(error.message);if(!data||typeof data!=='object')throw Error('billing_unavailable');return data;
   },
   recovery:async(userId,orderId,resume,signal)=>{
+   if(!resume&&validLiveResultConfig({enabled:Deno.env.get('ROBOKASSA_MODE')==='live'&&config.resultEnabled,merchantLogin:config.merchantLogin,password2:config.password2,testPasswords:config.testPasswords})){
+    await reconcileExpiredInitialCheckout({
+     claim:async(owner,preferred,abort)=>{const r=await db.rpc('claim_expired_checkout_check',{p_user_id:owner,p_order_id:preferred}).abortSignal(abort);if(r.error)throw Error('billing_unavailable');return r.data;},
+     state:invoice=>providerOperationState(invoice,{merchantLogin:config.merchantLogin,password2:config.password2}),
+     finish:async(owner,c,state,abort)=>{const r=await db.rpc('finish_expired_checkout_check',{p_user_id:owner,p_order_id:c.orderId,p_token:c.token,p_state:state}).abortSignal(abort);if(r.error)throw Error('billing_unavailable');},
+    },userId,orderId,signal);
+   }
    const {data,error}=await db.rpc(resume?'billing_resume_snapshot':'billing_recovery_orders',{p_user_id:userId,p_order_id:orderId}).abortSignal(signal);
    if(error)throw new Error(error.message==='checkout_not_resumable'?'checkout_not_resumable':'billing_unavailable');
    return data;

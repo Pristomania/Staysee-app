@@ -37,6 +37,14 @@ try{
   await page.getByRole('button',{name:'failed-handoff',exact:true}).click();await page.getByRole('button',{name:'Продолжить оплату',exact:true}).click();
   await page.waitForTimeout(500);assert.equal(await page.getByRole('link',{name:'напишите в поддержку'}).count(),1,'handoff error must remain actionable after metadata reload');
   await page.getByRole('button',{name:'return',exact:true}).click();await page.getByRole('button',{name:'К беседам',exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.checkoutFixture.submits),0,'return never automatically submits');
+  await page.getByRole('button',{name:'expiring',exact:true}).click();await page.getByRole('button',{name:'Продолжить оплату',exact:true}).waitFor();
+  await page.waitForFunction(()=>window.checkoutFixture.closed>0,undefined,{timeout:10000});
+  assert.equal(await page.getByRole('button',{name:'Продолжить оплату',exact:true}).count(),0,'verified expired order disappears without manual reload');
+  assert.equal(await page.evaluate(()=>window.checkoutFixture.submits),0,'expiry refresh never pays');
+  await page.getByRole('button',{name:'expiry-unknown',exact:true}).click();await page.getByRole('button',{name:'Продолжить оплату',exact:true}).waitFor();
+  await page.getByRole('link',{name:'напишите в поддержку'}).waitFor({timeout:10000});
+  assert.equal(await page.getByRole('button',{name:'Продолжить оплату',exact:true}).count(),0,'unknown payment cannot be retried');
+  assert.equal(await page.evaluate(()=>window.checkoutFixture.closed),0,'timeout alone never announces cancellation');
   console.log(JSON.stringify({width,passed:true,blockedExternalRequests:external}));await context.close();
  }
 }finally{await browser.close();}
