@@ -17,14 +17,6 @@ const authUrl = Deno.env.get('STAYSEE_PUBLIC_API_URL') ?? serviceUrl;
 const siteUrl = Deno.env.get('STAYSEE_SITE_URL') ?? 'https://app.stayseeai.online';
 const service = createClient(serviceUrl, required('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
 const webhook = new Webhook(required('SEND_EMAIL_HOOK_SECRET').replace(/^v1,whsec_/, ''));
-// Our own sending rule (letters beyond it wait in a queue, migration 175). Postbox itself takes about 200 a day; the rest
-// of the room is left to payment letters. Both can be changed in the function settings without a new release.
-function positiveInt(name: string, fallback: number): number {
-  const value = Number(Deno.env.get(name));
-  return Number.isInteger(value) && value >= 1 && value <= 100000 ? value : fallback;
-}
-const hourlyLimit = positiveInt('AUTH_EMAIL_HOURLY_LIMIT', 30);
-const dailyLimit = positiveInt('AUTH_EMAIL_DAILY_LIMIT', 150);
 const smtpOptions = {
   host: 'postbox.cloud.yandex.net', port: 587, secure: false, requireTLS: true,
   auth: { user: required('POSTBOX_SMTP_USER'), pass: required('POSTBOX_SMTP_PASSWORD') },
@@ -43,13 +35,14 @@ Deno.serve(createAuthEmailHandler({
     return data;
   },
   admit: async (count, signal) => {
-    const { data, error } = await service.rpc('auth_email_try_send', { p_count: count, p_hour_limit: hourlyLimit, p_day_limit: dailyLimit }).abortSignal(signal);
+    // The limits (30 an hour, 150 a day) live in the database table auth_email_settings: one place for this function and the server job.
+    const { data, error } = await service.rpc('auth_email_try_send', { p_count: count }).abortSignal(signal);
     // No answer is not a "no": the handler then sends directly, as it did before the queue.
     if (error || typeof data !== 'boolean') throw new Error('budget_unavailable');
     return data;
   },
-  enqueue: async (mail, signal) => {
-    const { error } = await service.rpc('auth_email_enqueue', { p_mail: mail }).abortSignal(signal);
+  enqueue: async (mail, kind, signal) => {
+    const { error } = await service.rpc('auth_email_enqueue', { p_mail: mail, p_kind: kind }).abortSignal(signal);
     if (error) throw new Error('queue_unavailable');
   },
   send: async (mail, signal) => {

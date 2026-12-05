@@ -74,10 +74,28 @@ assert.equal((await slowSmtp(request())).status, 503);
 const pairEvent = { ...event, user: { ...event.user, new_email: 'new@example.invalid' }, email_data: { email_action_type: 'email_change', token_hash: 'new', token_hash_new: 'old' } };
 {
   let direct = 0; const queued: string[] = []; let admitted = 0;
-  const base = { ...dependencies, send: async () => { direct++; }, enqueue: async (mail: { to: string }) => { queued.push(mail.to); } };
+  const kinds: string[] = [];
+  const base = { ...dependencies, send: async () => { direct++; }, enqueue: async (mail: { to: string }, kind: string) => { queued.push(mail.to); kinds.push(kind); } };
   // No slot: nothing is sent, the letter is queued, the answer is a success so the person is not shown an error.
   assert.equal((await createAuthEmailHandler({ ...base, admit: async (count) => { admitted = count; return false; } })(request())).status, 200);
   assert.equal(direct, 0); assert.deepEqual(queued, [event.user.email]); assert.equal(admitted, 1);
+  assert.deepEqual(kinds, ['room_deleted'], 'a letter for a room that is being deleted is not a sign-in letter: no notice is owed for it');
+  // The kind of the request goes with the letter, because the notice must say which letter did not go.
+  const kindOf = async (verifyEvent: unknown, profile: Parameters<typeof createAuthEmailHandler>[0]['lookupProfile'] = async () => null) => {
+    kinds.length = 0; queued.length = 0;
+    const result = await createAuthEmailHandler({ ...base, verify: () => verifyEvent, lookupProfile: profile, admit: async () => false })(request());
+    assert.equal(result.status, 200);
+    return kinds.slice();
+  };
+  assert.deepEqual(await kindOf(event), ['recovery']);
+  assert.deepEqual(await kindOf({ ...event, email_data: { ...event.email_data, email_action_type: 'signup' } }), ['signup']);
+  assert.deepEqual(await kindOf({ ...event, email_data: { ...event.email_data, email_action_type: 'magiclink' } }), ['magiclink']);
+  assert.deepEqual(await kindOf({ ...event, email_data: { ...event.email_data, email_action_type: 'reauthentication', token: '123456' } }), ['reauthentication']);
+  assert.deepEqual(await kindOf(pairEvent), ['email_change', 'email_change']);
+  assert.deepEqual(await kindOf({ ...event, email_data: { ...event.email_data, email_action_type: 'password_changed_notification' } }), ['security']);
+  assert.deepEqual(await kindOf({ ...event, email_data: { ...event.email_data, email_action_type: 'password_changed_notification' } }, async () => ({ room_deletion_requested_at: '2026-11-03', room_purge_after: '2027-02-04' })), ['security'], 'a security notice is a security notice even for a room that is being deleted');
+  assert.deepEqual(await kindOf(event, async () => ({ room_deletion_requested_at: '2026-11-03', room_purge_after: '2027-02-04' })), ['room_deleted']);
+  kinds.length = 0; queued.length = 0;
   // A slot: sent at once, nothing queued.
   direct = 0; queued.length = 0;
   assert.equal((await createAuthEmailHandler({ ...base, admit: async () => true })(request())).status, 200);

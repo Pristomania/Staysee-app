@@ -1,12 +1,12 @@
-import { buildAuthEmails, type AuthEmailEvent, type AuthMail, type DeletionProfile } from './authEmail.ts';
+import { authMailKind, buildAuthEmails, type AuthEmailEvent, type AuthMail, type AuthMailKind, type DeletionProfile } from './authEmail.ts';
 export interface AuthEmailDependencies {
   verify: (payload: string, headers: Headers) => unknown;
   lookupProfile: (userId: string, signal: AbortSignal) => Promise<DeletionProfile | null>;
   send: (mail: AuthMail, signal: AbortSignal) => Promise<void>;
   /** True when a sending slot is taken and the letters go out now. False: the limit is used, the letters wait in the queue. */
   admit?: (count: number, signal: AbortSignal) => Promise<boolean>;
-  /** Keeps one letter for the server job that sends it when a slot opens (migration 175). */
-  enqueue?: (mail: AuthMail, signal: AbortSignal) => Promise<void>;
+  /** Keeps one letter for the server job that sends it when a slot opens (migration 175). The kind is for the notice if it never goes out. */
+  enqueue?: (mail: AuthMail, kind: AuthMailKind, signal: AbortSignal) => Promise<void>;
   authUrl: string;
   siteUrl: string;
 }
@@ -44,6 +44,7 @@ export function createAuthEmailHandler(deps: AuthEmailDependencies, timeoutMs = 
       const profile = await deps.lookupProfile(event.user.id, signal);
       signal.throwIfAborted();
       const mails = buildAuthEmails(event, profile, deps);
+      const kind = authMailKind(event, profile);
       // A broken slot counter must never stop sign-in letters: with no answer the letters go out as before.
       let sendNow = true;
       if (deps.admit) {
@@ -52,7 +53,7 @@ export function createAuthEmailHandler(deps: AuthEmailDependencies, timeoutMs = 
       if (!sendNow) {
         // Over the limit: the letters wait. Without a queue this is the old failure.
         if (!deps.enqueue) return response(503);
-        await Promise.all(mails.map(mail => deps.enqueue!(mail, signal)));
+        await Promise.all(mails.map(mail => deps.enqueue!(mail, kind, signal)));
         signal.throwIfAborted();
         return response(200);
       }
@@ -66,7 +67,7 @@ export function createAuthEmailHandler(deps: AuthEmailDependencies, timeoutMs = 
       signal.throwIfAborted();
       // The provider said no (daily limit, refusal). Keep only the letters that did not go; they are tried again later.
       const refused = mails.filter((_, index) => results[index].status === 'rejected');
-      await Promise.all(refused.map(mail => deps.enqueue!(mail, signal)));
+      await Promise.all(refused.map(mail => deps.enqueue!(mail, kind, signal)));
       signal.throwIfAborted();
       return response(200);
     } catch {

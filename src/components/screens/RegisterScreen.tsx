@@ -4,6 +4,8 @@ import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import { mapSignUpError } from '../../lib/authErrors';
+import { fetchMailDelayMinutes, mailDelayNotice } from '../../lib/authMailDelay';
+import { supabase } from '../../lib/supabase';
 import { ROOM_COPY } from '../../lib/roomCopy';
 import { takeRegisterDraft } from '../../lib/registerDraft';
 import { PublicDocumentLink } from '../legal/PublicLegalLinks';
@@ -77,8 +79,12 @@ export function RegisterScreen() {
         return;
       }
       if (result.status === 'confirm_email') {
+        // A letter over our sending limit waits in a queue: say so, with the time, so the person does not ask again.
+        const delay = mailDelayNotice(await fetchMailDelayMinutes((name) => supabase.rpc(name)));
         setInfo(
-          `На ${email.trim()} отправлено письмо для подтверждения. После перехода по ссылке можно войти.`,
+          delay
+            ? `На ${email.trim()} отправим письмо для подтверждения. ${delay} После перехода по ссылке можно войти.`
+            : `На ${email.trim()} отправлено письмо для подтверждения. После перехода по ссылке можно войти.`,
         );
         return;
       }

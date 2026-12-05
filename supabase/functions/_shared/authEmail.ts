@@ -4,6 +4,15 @@ export interface AuthEmailEvent {
 }
 export interface DeletionProfile { room_deletion_requested_at: string | null; room_purge_after: string | null }
 export interface AuthMail { to: string; subject: string; text: string; html: string }
+/** What a letter is, for the service notice when it never goes out. Only the sign-in kinds get a notice (migration 175). */
+export type AuthMailKind = 'signup' | 'recovery' | 'magiclink' | 'email_change' | 'reauthentication' | 'security' | 'room_deleted' | 'other';
+/** Same order as buildAuthEmails: a security notice first, then the deleted-room answer, then the kind of the request itself. */
+export function authMailKind(event: AuthEmailEvent, profile: DeletionProfile | null): AuthMailKind {
+  const action = event.email_data.email_action_type;
+  if (action.endsWith('_notification')) return 'security';
+  if (profile?.room_deletion_requested_at) return 'room_deleted';
+  return action === 'signup' || action === 'recovery' || action === 'magiclink' || action === 'email_change' || action === 'reauthentication' ? action : 'other';
+}
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }

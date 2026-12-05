@@ -3,6 +3,7 @@ import { Mail } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../lib/supabase';
 import { mapResetPasswordError, withAuthTimeout } from '../../lib/authErrors';
+import { fetchMailDelayMinutes, mailDelayNotice } from '../../lib/authMailDelay';
 import { AppContainer, LAYOUT_FORM_INNER_CLASS } from '../layout';
 import { PublicLegalLinks } from '../legal/PublicLegalLinks';
 import { SmartCaptcha } from '../auth/SmartCaptcha';
@@ -15,6 +16,7 @@ export function PasswordRecoveryScreen({ initialEmail, onBack }: { initialEmail:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
+  const [delayNotice, setDelayNotice] = useState('');
   const [retryAt, setRetryAt] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const confirmationHeading = useRef<HTMLHeadingElement>(null);
@@ -29,13 +31,15 @@ export function PasswordRecoveryScreen({ initialEmail, onBack }: { initialEmail:
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !token || !email.trim()) return;
-    setBusy(true); setError(''); setSent(false);
+    setBusy(true); setError(''); setSent(false); setDelayNotice('');
     try {
       const { error: failure } = await withAuthTimeout(supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: window.location.origin, captchaToken: token,
       }));
       if (failure) setError(mapResetPasswordError(failure.message));
       else {
+        // A letter over our sending limit waits in a queue: say so, with the time, so the person does not ask again.
+        setDelayNotice(mailDelayNotice(await fetchMailDelayMinutes((name) => supabase.rpc(name))));
         setRetryAt(Date.now() + 60_000);
         setSecondsLeft(60);
         setSent(true);
@@ -52,7 +56,9 @@ export function PasswordRecoveryScreen({ initialEmail, onBack }: { initialEmail:
         {sent ? <>
           <h1 ref={confirmationHeading} tabIndex={-1} className={`${theme.textPrimary} text-xl font-light text-center mb-3 outline-none`}>Проверьте почту</h1>
           <p className={`${theme.textSecondary} text-sm font-light text-center mb-7`}>
-            Если для этого адреса есть аккаунт, мы отправили ссылку для восстановления пароля. Проверьте также папку «Спам».
+            {delayNotice
+              ? `Если для этого адреса есть аккаунт, ссылка для восстановления пароля уже в очереди. ${delayNotice} Проверьте также папку «Спам».`
+              : 'Если для этого адреса есть аккаунт, мы отправили ссылку для восстановления пароля. Проверьте также папку «Спам».'}
           </p>
           <button data-usage-id="PasswordRecoveryScreen.button.2" type="button" onClick={onBack}
             className={`w-full py-4 rounded-xl border ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover}`}>
