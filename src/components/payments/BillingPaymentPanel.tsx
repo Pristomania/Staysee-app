@@ -8,6 +8,7 @@ import {billingProductAvailable} from '../../lib/billingClient';
 import {paymentStatusCopy} from '../../lib/livePaymentStatus';
 import {canCheckPayment} from '../../lib/paymentPresentation';
 import {OFFER_META} from '../../content/legal/offer';
+import {REFERRAL_RULES_META} from '../../content/legal/referralRules';
 import {BillingPackCard} from './BillingPackCard';
 import {SubscriptionCancelAction} from './SubscriptionCancelAction';
 import {FISCAL_ACCESS_NOTICE,SubscriptionCheckoutCard,SubscriptionManageCard} from './SubscriptionApprovalCards';
@@ -71,7 +72,7 @@ function Panel({userId,api,storage,enabled,productId,currentTier,purchasedAccess
  const serverOwnsPending=recovery&&!!state.attempt?.orderId&&state.result?.order.status!=='applied'&&state.result?.order.status!=='paid_unfulfilled';
  const purchase=(quote:ReferralQuote|null=null,ready=true,useBonuses=false,bonusControl?:ReactNode)=>{
   if(!productId)return null;
-  const withQuote=(cart:BillingCart):BillingCart=>quote?{...cart,referral:{quote,useBonuses}}:cart;
+  const withQuote=(cart:BillingCart):BillingCart=>quote?{...cart,referral:{quote,useBonuses,rules:{version:REFERRAL_RULES_META.version,sha256:REFERRAL_RULES_META.sha256}}}:cart;
   const checkout=(cart:BillingCart)=>{if(quote&&Date.parse(quote.expiresAt)<=Date.now())return Promise.reject(Error('quote_expired'));return pay(withQuote(cart));};
   const testPromo=quote?.promoDiscountKopecks!==undefined&&quote.testRecurringText!==undefined&&quote.testRenewalMinutes!==undefined&&quote.renewalPriceKopecks!==null?{recurringText:quote.testRecurringText,renewalMinutes:quote.testRenewalMinutes,renewalPriceKopecks:quote.renewalPriceKopecks}:undefined;
   return productId==='basic'||productId==='premium'?<SubscriptionCheckoutCard key={`${productId}:${quote?.id??''}:${state.error??''}`} planId={productId} paymentEnabled={enabled&&eligible&&ready} payableKopecks={quote?.payableKopecks} originalKopecks={quote?.grossKopecks} bonusControl={bonusControl} testPromo={testPromo} onConfirm={v=>checkout({productId:v.planId,addVoice:v.addVoice,offerHash:v.offerHash,fiscalText:v.fiscalText,recurringText:v.recurringText})}/>:<BillingPackCard key={`${productId}:${quote?.id??''}:${state.error??''}`} productId={productId} enabled={enabled&&eligible&&ready} payableKopecks={quote?.payableKopecks} originalKopecks={quote?.grossKopecks} bonusControl={bonusControl} onConfirm={()=>checkout({productId,addVoice:false,offerHash:OFFER_META.sha256,recurringText:'',fiscalText:FISCAL_ACCESS_NOTICE})}/>;

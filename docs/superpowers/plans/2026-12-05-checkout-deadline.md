@@ -19,21 +19,23 @@ No new charges/refunds, no rewriting existing signed deadlines, no price/auth/re
 
 ### Task1: SQL deadline and owned reconciliation
 Files: migration182, scripts/checkout-deadline-sql.test.mjs, scripts/lib/checkout-deadline-test-db.mjs.
-- [ ] RED real SQL: NEW initial expires-created=3480seconds, legacy expiry unchanged, no extra15minute closure grace.
-- [ ] Add trigger/private wrapper and claim/finish lease RPCs. Existing status mutation remains guarded/idempotent.
-- [ ] Verify public ACL, ownership, leases/cooldown, paid/in-flight protection, late callbacks, reminders and no new order creation.
+- [x] RED real SQL: NEW initial expires-created=3480seconds, legacy expiry unchanged, no extra15minute closure grace.
+- [x] Add trigger/private wrapper and claim/finish lease RPCs. Existing status mutation remains guarded/idempotent.
+- [x] Verify public ACL, ownership, leases/cooldown, paid/in-flight protection, late callbacks, reminders and no new order creation.
 
 ### Task2: Server adapter and client expiry
 Files: shared checkout reconciliation module+tests, billing HTTP runtime recovery adapter, billing worker fallback selection, frontend expiry poller+tests and PendingBillingOrders hook.
-- [ ] RED actual SQL-backed adapter: expired abandoned order disappears, unknown/processing remains, no renewal/create invoked.
-- [ ] Implement max one provider-state query, no charge endpoint; remove fallback15minute delay, preserve renewal-specific delay.
-- [ ] RED→GREEN visible bounded expiry refresh, no overlap/timer tails, background stop, skew safety and server closure contract.
-- [ ] Browser fixture expiry without reload; keep PR401single-button/support layout and theme colours.
+- [x] RED actual SQL-backed adapter: expired abandoned order disappears, unknown/processing remains, no renewal/create invoked.
+- [x] Implement max one provider-state query, no charge endpoint; remove fallback15minute delay, preserve renewal-specific delay.
+- [x] RED→GREEN visible bounded expiry refresh, no overlap/timer tails, background stop, skew safety and server closure contract.
+- [x] Browser fixture expiry without reload; keep PR401single-button/support layout and theme colours.
 
 ### Task3: Review, tests, release
-- [ ] Full offline/typecheck/lint/build/browser and fresh independent review.
-- [ ] PR/greenCI; apply182and complete safe functions build, unchanged env, READ ONLY postcheck. Never call dispatch for verification.
-- [ ] Merge, wait DeployStaySee and record live smoke. Keep registration closed.
+- [x] Full offline/typecheck/lint/build/browser and fresh independent review.
+- [x] PR/greenCI; apply182and complete safe functions build, unchanged env, READ ONLY postcheck. Never call dispatch for verification.
+- [x] Merge, wait DeployStaySee and record live smoke. Keep registration closed.
+
+Evidence: PR404, mergefcb9af2d, Deploy47483877895success. Final offline4179(4178pass0fail1skip), SQL8/8, browser360/390/1280; runtime212files and207production sources matchingmain; three public assets matching installed files; registration closed. Full report knowledge/codex-checkout-deadline-release-2026-12-05.md. Unrelated previously merged128/backend completed with collectionOFF after source parity review.
 
 ### Queued next project
 After this deliverable: finish the already-authorised PR396 coordinated documents/backend/config/frontend release under its own plan. Do not mistake this plan for completion of396.

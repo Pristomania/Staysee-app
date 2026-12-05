@@ -63,7 +63,7 @@ export function RegisterScreen() {
     setLoading(true);
     try {
       // The code of the invitation link, kept by this browser (lib/referralViewModel.ts). It travels with the sign-up, so the
-      // database links the new account to the inviter at once and the letter can be opened on any device.
+      // database links the new account to the inviter at once. This attribution is not acceptance of referral rules.
       let invitation: string | null = null;
       try { invitation = readReferralInvitation(window.localStorage); } catch { /* Blocked storage never stops a registration. */ }
       // What the person agreed to: the version and the hash of the exact texts the app shows.

@@ -4,7 +4,7 @@ import type {ReferralQuote} from './referralTypes';
 import {parseRecoveryOrder,parseRecoveredCheckout} from './billingRecovery';
 
 export type BillingProduct='basic'|'premium'|'pack100'|'voice60';
-export type BillingCart={productId:BillingProduct;addVoice:boolean;offerHash:string;recurringText:string;fiscalText:string;referral?:{quote:ReferralQuote;useBonuses:boolean}};
+export type BillingCart={productId:BillingProduct;addVoice:boolean;offerHash:string;recurringText:string;fiscalText:string;referral?:{quote:ReferralQuote;useBonuses:boolean;rules?:{version:string;sha256:string}}};
 export type BillingCheckout={action:string;method:'POST';fields:Record<string,string>};
 export type BillingCreated={orderId:string;checkout:BillingCheckout};
 export type BillingSession={userId:string;token:string}|null;
@@ -26,7 +26,8 @@ export function billingProductAvailable(product:BillingProduct,tier:'free'|'basi
 export function validBillingCart(v:unknown):v is BillingCart{
  if(!object(v)||!exact(v,['productId','addVoice','offerHash','recurringText','fiscalText',...('referral' in v?['referral']:[])])||!['basic','premium','pack100','voice60'].includes(String(v.productId))||typeof v.addVoice!=='boolean'||typeof v.offerHash!=='string'||!/^[a-f0-9]{64}$/.test(v.offerHash)||typeof v.recurringText!=='string'||v.recurringText.length>4096||typeof v.fiscalText!=='string'||!v.fiscalText.trim()||v.fiscalText.length>4096)return false;
  if('referral' in v){
-  const r=v.referral;if(!object(r)||!exact(r,['quote','useBonuses'])||typeof r.useBonuses!=='boolean')return false;
+  const r=v.referral;if(!object(r)||!exact(r,['quote','useBonuses',...('rules'in r?['rules']:[])])||typeof r.useBonuses!=='boolean')return false;
+  if('rules'in r&&(!object(r.rules)||!exact(r.rules,['version','sha256'])||typeof r.rules.version!=='string'||r.rules.version.length>20||!/^\d+\.\d+$/.test(r.rules.version)||typeof r.rules.sha256!=='string'||!/^[a-f0-9]{64}$/.test(r.rules.sha256)))return false;
   try{const q=parseReferralQuote(r.quote),c=v as unknown as BillingCart;
    if(q.productId!==v.productId||q.addVoice!==v.addVoice||q.grossKopecks!==Math.round(billingAmount(c)*100)||(!r.useBonuses&&q.bonusDiscountKopecks!==0)||(r.useBonuses&&q.welcomeDiscountKopecks!==0)
     ||isBillingPlan(c.productId)&&q.renewalPriceKopecks!==(q.promoDiscountKopecks!==undefined?q.payableKopecks:PLANS[c.productId].priceRub*100)
@@ -75,7 +76,7 @@ export function parseSubscription(raw:unknown):SubscriptionState|null{
 }
 export class BillingClientError extends Error{constructor(message:string,readonly orderId?:string){super(message);}}
 /** Only explicit SQL refusals checked after lookup of an existing idempotency key and before insertion. */
-export class BillingPrecreationError extends Error{constructor(code:'test_promo_unavailable'|'terms_not_effective'|'consent_mismatch'|'monthly_plan_not_purchasable'|'referral_quote_invalid'|'referral_quote_changed'|'referral_first_order_pending'|'referral_client_update_required'|'referrals_disabled'){super(code);}}
+export class BillingPrecreationError extends Error{constructor(code:'test_promo_unavailable'|'terms_not_effective'|'consent_mismatch'|'monthly_plan_not_purchasable'|'referral_quote_invalid'|'referral_quote_changed'|'referral_first_order_pending'|'referral_client_update_required'|'referrals_disabled'|'referral_rules_not_ready'){super(code);}}
 export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:string;session:()=>Promise<BillingSession>;enabled:boolean;fetch?:typeof fetch;timeoutMs?:number}){
  const base=new URL(options.baseUrl);if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash||!isBillingUuid(options.userId))throw Error('invalid_api_config');
  const fetcher=options.fetch??fetch;
@@ -99,7 +100,7 @@ export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:s
     throw Error('session_changed');
    }
    if(!res.ok){const code=object(value)?value.error:null;
-    if(route==='robokassa-live-create'&&res.status===409&&(code==='test_promo_unavailable'||code==='terms_not_effective'||code==='consent_mismatch'||code==='monthly_plan_not_purchasable'||code==='referral_quote_invalid'||code==='referral_quote_changed'||code==='referral_first_order_pending'||code==='referral_client_update_required'||code==='referrals_disabled'))throw new BillingPrecreationError(code);
+    if(route==='robokassa-live-create'&&res.status===409&&(code==='test_promo_unavailable'||code==='terms_not_effective'||code==='consent_mismatch'||code==='monthly_plan_not_purchasable'||code==='referral_quote_invalid'||code==='referral_quote_changed'||code==='referral_first_order_pending'||code==='referral_client_update_required'||code==='referrals_disabled'||code==='referral_rules_not_ready'))throw new BillingPrecreationError(code);
     throw Error(typeof code==='string'&&['payments_disabled','terms_not_effective','consent_mismatch','monthly_plan_not_purchasable','monthly_order_pending','voice_pack_needs_plan','renewal_not_resolved','too_many_orders','subscription_not_found','authentication_required'].includes(code)?code:'billing_unavailable');}
    return value;
   };
@@ -121,7 +122,7 @@ export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:s
    if(!options.enabled)throw Error('payments_disabled');
    if(!validBillingCart(cart)||!isBillingUuid(key))throw Error('invalid_cart');
    const {referral,...plain}=cart;
-   const raw=await request('robokassa-live-create','POST',{...plain,idempotencyKey:key,...(referral?{quoteId:referral.quote.id,useBonuses:referral.useBonuses}:{})},signal);
+   const raw=await request('robokassa-live-create','POST',{...plain,idempotencyKey:key,...(referral?{quoteId:referral.quote.id,useBonuses:referral.useBonuses,...(referral.rules?{referralRulesVersion:referral.rules.version,referralRulesHash:referral.rules.sha256}:{})}:{})},signal);
    if(!object(raw)||!exact(raw,['orderId','checkout',...(referral?['pricing']:[])])||!isBillingUuid(raw.orderId))return bad();
    if(referral){const pricing=parseReferralQuote(raw.pricing);if(Object.keys(pricing).some(k=>pricing[k as keyof ReferralQuote]!==referral.quote[k as keyof ReferralQuote]))throw new BillingClientError('checkout_not_confirmed',raw.orderId);}
    try{return {orderId:raw.orderId,checkout:validateBillingCheckout(raw.checkout,cart)};}catch{throw new BillingClientError('checkout_not_confirmed',raw.orderId);}
