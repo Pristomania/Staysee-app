@@ -108,7 +108,7 @@ describe('actual chat handler with local DB and blocked external models',{
   assert.equal((await send(chat,'SYNTHETIC_UNKNOWN_COMMIT_THEN_STOP',id)).status,503);
   fixture.onRpc(null);fixture.requests.length=0;await fixture.coldStart();
   const stopped=await fixture.send({capabilities:'cancel_turn',conversationId:chat,userId:person,requestId:id},token);
-  const result=await stopped.json();assert.equal(stopped.status,200);assert.equal(result.state,'completed');
+  const result=await stopped.json();assert.equal(stopped.status,200);assert.equal(result.state,'too_late');
   assert.equal((await pair(chat,id)).length,2);assert.equal((await state(chat)).status,'open');assert.equal((await quota()).period_requests_used,6);
   assert.equal((await send(chat,'SYNTHETIC_UNKNOWN_COMMIT_THEN_STOP',id)).status,200);
   assert.equal(fixture.requests.filter((r:{kind:string})=>r.kind==='reply'||r.kind==='judge').length,0);
