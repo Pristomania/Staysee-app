@@ -2188,7 +2188,7 @@ Deno.serve(async (req: Request) => {
         p_sent_at: new Date(startMs).toISOString(),
       };
       const opensFromContacts=safetyPreflightEnabled(Deno.env.get("STAYSEE_CONVERSATION_SAFETY_MODE"))
-        && !isCalmFallbackContent && detectCrisisContactsInAssistantReply(saveArgs.p_ai_content).length>0;
+        && !isCalmFallbackContent && detectCrisisContactsInAssistantReply(result.content).length>0;
       const strict=(safety?.pending||opensFromContacts)?await saveSafetyTurn(safety?.pending??null,async pending=>{
         if(pending)return await quotaServiceClient.rpc("complete_chat_turn_with_safety",{...saveArgs,p_safety:{...pending,openFromAssistantContacts:opensFromContacts}});
         if(opensFromContacts)return await quotaServiceClient.rpc("complete_chat_turn_opening_safety",saveArgs);

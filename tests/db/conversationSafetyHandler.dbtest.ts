@@ -65,6 +65,7 @@ describe('actual chat handler with local DB and blocked external models',{
   await reset();fixture.setDecision('false_positive');assert.equal((await send(chat,'Я обсуждала цену, не своё состояние.')).status,200);assert.ok(model('judge'));assert.equal((await state(chat)).status,'normal');
   await reset();assert.equal((await send(chat,'Обычное продолжение разговора.')).status,200);assert.equal(model('judge'),undefined);
   await reset();const other=await createConversation(admin,person);fixture.setReplyContent('Вымышленный пример: цена составляет 1030 рублей.');assert.equal((await send(other,'Сколько стоит другая вещь?')).status,200);assert.equal(model('judge'),undefined);assert.equal((await state(other)).status,'normal');
+  await reset();const formatted=await createConversation(admin,person);fixture.setReplyContent('Синтетическое число **1**12.');assert.equal((await send(formatted,'Проверка форматирования числа.')).status,200);assert.equal(model('judge'),undefined);assert.equal((await state(formatted)).status,'normal','display formatting cannot broaden the original passive detector');
  });
 
  it('an invalid judge output preserves open status and the main reply still saves',async()=>{
