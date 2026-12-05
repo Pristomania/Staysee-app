@@ -31,12 +31,12 @@ test('worker cleans test-only stale or interrupted attempts before applying its 
  assert.deepEqual(rows,[]);assert.match(calls[0],/pause_stale_test_promos/);assert.match(calls[1],/SELECT s.id/);
  assert.match(calls[2],/list_due_test_promo_renewals/);
 });
-test('only an installed closed-test path may resolve its due receipt email when general auth RLS hides it',async()=>{
+test('closed-test recipient fallback requires opt-in when ordinary renewal recipient is unavailable',async()=>{
  const session={query:async(sql:string)=>{
   if(sql.includes('pg_try_advisory_lock'))return {rows:[{locked:true,pid:1}]};
   if(sql.includes('pg_advisory_unlock'))return {rows:[{value:true}]};
   if(sql.includes('SELECT user_id AS value'))return {rows:[{value:id}]};
-  if(sql.includes('SELECT email AS value'))return {rows:[]};
+  if(sql.includes('billing_renewal_dispatch_email'))return {rows:[]};
   if(sql.includes('test_promo_dispatch_email'))return {rows:[{value:'fictional@example.invalid'}]};
   if(sql.includes('prepare_billing_renewal'))return {rows:[{value:null}]};
   throw Error('unexpected query');
