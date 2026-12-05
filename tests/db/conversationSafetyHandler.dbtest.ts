@@ -98,4 +98,32 @@ describe('actual chat handler with local DB and blocked external models',{
   fixture.onRpc(null);fixture.requests.length=0;await fixture.coldStart();
   const retry=await send(chat,'SYNTHETIC_LOST_SAVE_RESPONSES',id);assert.equal(retry.status,200,JSON.stringify(retry.data));assert.equal((await pair(chat,id)).length,2);assert.equal((await quota()).period_requests_used,6);assert.equal(fixture.requests.filter((r:{kind:string})=>r.kind==='reply'||r.kind==='judge').length,0);
  });
+
+ it('Stop after an unknown committed save returns the saved reply without clearing safety or refunding a delivered turn',async()=>{
+  await reset();const chat=await createConversation(admin,person),id=randomUUID();fixture.setDecision('activate');
+  fixture.onRpc(async(name:string,_args:unknown,next:()=>Promise<Response>)=>{
+   if(name!=='complete_chat_turn_with_safety'&&name!=='complete_chat_turn_preserving_safety')return null;
+   const committed=await next();assert.equal(committed.status,200);await committed.text();return error();
+  });
+  assert.equal((await send(chat,'SYNTHETIC_UNKNOWN_COMMIT_THEN_STOP',id)).status,503);
+  fixture.onRpc(null);fixture.requests.length=0;await fixture.coldStart();
+  const stopped=await fixture.send({capabilities:'cancel_turn',conversationId:chat,userId:person,requestId:id},token);
+  const result=await stopped.json();assert.equal(stopped.status,200);assert.equal(result.state,'completed');
+  assert.equal((await pair(chat,id)).length,2);assert.equal((await state(chat)).status,'open');assert.equal((await quota()).period_requests_used,6);
+  assert.equal((await send(chat,'SYNTHETIC_UNKNOWN_COMMIT_THEN_STOP',id)).status,200);
+  assert.equal(fixture.requests.filter((r:{kind:string})=>r.kind==='reply'||r.kind==='judge').length,0);
+ });
+
+ it('Stop after an unknown uncommitted save cancels once, restores quota and never applies pending safety metadata',async()=>{
+  await reset();const chat=await createConversation(admin,person),id=randomUUID();fixture.setDecision('activate');
+  fixture.onRpc((name:string)=>['complete_chat_turn_with_safety','complete_chat_turn_preserving_safety'].includes(name)?error():null);
+  assert.equal((await send(chat,'SYNTHETIC_UNKNOWN_NO_COMMIT_THEN_STOP',id)).status,503);
+  fixture.onRpc(null);fixture.requests.length=0;await fixture.coldStart();
+  for(let i=0;i<2;i++){
+   const stopped=await fixture.send({capabilities:'cancel_turn',conversationId:chat,userId:person,requestId:id},token);
+   const result=await stopped.json();assert.equal(stopped.status,200);assert.equal(result.state,'cancelled');
+   assert.equal((await pair(chat,id)).length,0);assert.equal((await state(chat)).status,'normal');assert.equal((await quota()).period_requests_used,5);
+  }
+  assert.equal(fixture.requests.filter((r:{kind:string})=>r.kind==='reply'||r.kind==='judge').length,0);
+ });
 });
