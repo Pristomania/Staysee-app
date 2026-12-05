@@ -148,13 +148,14 @@ export function TariffsScreen() {
                 <p data-footnote className={`${theme.textMuted} mt-3 text-xs font-light leading-relaxed`}>{content.footnote}</p>
               )}
             </section>
-            <CurrentTariffTerms current={isCurrent}/>
           </Fragment>;
         })}
         {!PAYMENT_AVAILABLE && (
           <p className={`${theme.textSecondary} text-center text-xs font-light`}>{PAYMENT_STATUS_LINE}</p>
         )}
         </>}
+        {/* One link for the whole screen, at the very bottom just above the beta note (owner's wish of 05.12.2026): it belongs to the current tariff, not to one card. */}
+        {!product&&<CurrentTariffTerms current={loaded}/>}
         <p data-beta className={`${theme.textSecondary} px-1 text-xs font-light leading-relaxed`}>{BETA_NOTE}</p>
       </div>
     </StickyScreenLayout>
