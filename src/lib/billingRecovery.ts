@@ -45,7 +45,8 @@ export function parseRecoveredCheckout(raw:unknown):RecoveredCheckout{
  }catch{return bad();}
  return {order,checkout:{action:c.action,method:'POST',fields:Object.fromEntries(keys.map(k=>[k,String(f[k])]))}};
 }
-export const billingSupportHref=(id?:string)=>'mailto:staysee_ai@mail.ru?subject='+encodeURIComponent('Проверка оплаты StaySee'+(uuid(id)?' — заказ '+id:''));
+export const BILLING_SUPPORT_EMAIL='staysee_ai@mail.ru';
+export const billingSupportHref=(id?:string)=>'mailto:'+BILLING_SUPPORT_EMAIL+'?subject='+encodeURIComponent('Проверка оплаты StaySee'+(uuid(id)?' — заказ '+id:''));
 const referenceKey=(user:string)=>'staysee:billing-recovery:'+user;
 export function saveRecoveryReference(storage:BillingStorage,user:string,order:Pick<RecoveryOrder,'orderId'|'invoiceId'>){
  if(!uuid(user)||!uuid(order.orderId)||!invoice(order.invoiceId))return bad();
