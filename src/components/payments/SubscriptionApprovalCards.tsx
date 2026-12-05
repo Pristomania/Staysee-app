@@ -5,6 +5,7 @@ import {PLANS} from '../../lib/plans';
 import {betaDiscount,subscriptionConsent} from '../../lib/planCopy';
 import {OFFER_META} from '../../content/legal/offer';
 import {PublicDocumentLink} from '../legal/PublicLegalLinks';
+import {StruckPrice} from './StruckPrice';
 import {SubscriptionCancelAction} from './SubscriptionCancelAction';
 import {subscriptionPresentation,type SubscriptionPresentationInput} from '../../lib/subscriptionPresentation';
 import {billingProductAvailable} from '../../lib/billingClient';
@@ -37,7 +38,7 @@ function Checkout({planId,onConfirm,paymentEnabled=false,payableKopecks,original
   {deal&&<p data-beta-discount className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-[#e6cd95] to-[#c9a96e] px-3 py-1 text-xs font-semibold text-[#16120a]"><Gift aria-hidden="true" size={14} strokeWidth={1.6}/>{deal.badge}</p>}
   {bonusControl}
   <div className="space-y-3">
-   <div className="flex flex-wrap items-baseline gap-4"><p data-current-price className="text-4xl font-medium tracking-tight">{rub(firstPrice)}</p>{originalPrice&&<s data-regular-price className={`relative inline-block text-lg ${theme.textPrimary}`} style={{opacity:0.8,textDecoration:'none'}}>{originalPrice}<svg aria-hidden="true" viewBox="0 0 100 24" preserveAspectRatio="none" style={{position:'absolute',inset:0,width:'100%',height:'100%',overflow:'visible',pointerEvents:'none'}}><path d="M 1 21 L 99 3" fill="none" stroke="#c9a96e" strokeWidth="2.2" strokeLinecap="round"/></svg></s>}</div>
+   <div className="flex flex-wrap items-baseline gap-4"><p data-current-price className="text-4xl font-medium tracking-tight">{rub(firstPrice)}</p>{originalPrice&&<StruckPrice>{originalPrice}</StruckPrice>}</div>
    <p data-plan-volume className={`text-sm leading-relaxed ${theme.textSecondary}`}>{plan.periodDays} дней · {plan.messages} сообщений · {plan.voiceMinutes} минут голоса</p>
   </div>
   <dl className={`grid grid-cols-2 gap-3 rounded-xl p-3 ${theme.bg}`}><div><dt className={`text-xs ${theme.textSecondary}`}>Первый платёж</dt><dd data-first-payment className="mt-1 text-xl">{rub(firstPrice)}</dd></div><div><dt className={`text-xs ${theme.textSecondary}`}>{testPromo?(testPromo.renewalMinutes===10?'Одно тестовое списание':'Автопродление'):<>Далее, каждые {plan.periodDays} дней во время беты</>}</dt><dd data-recurring-payment className="mt-1 text-xl">{testPromo?(testPromo.renewalMinutes===10?rub(testPromo.renewalPriceKopecks/100):'Выключено'):rub(plan.priceRub)}</dd></div></dl>

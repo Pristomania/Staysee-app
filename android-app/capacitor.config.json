@@ -5,7 +5,7 @@
   "server": {
     "url": "https://app.stayseeai.online",
     "errorPath": "offline.html",
-    "allowNavigation": ["staysee.ru", "*.staysee.ru", "stayseeai.online", "*.stayseeai.online", "robokassa.ru", "*.robokassa.ru"]
+    "allowNavigation": ["app.stayseeai.online", "staysee.ru", "*.staysee.ru", "robokassa.ru", "*.robokassa.ru"]
   },
   "android": {
     "backgroundColor": "#0a0e1a",

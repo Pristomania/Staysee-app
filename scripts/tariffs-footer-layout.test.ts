@@ -19,5 +19,10 @@ test('beta price explanation follows all tariff and extra-package cards in the a
   const html=renderWithTheme(React.createElement(TariffsScreen));
   const footer=html.indexOf('data-beta');assert.ok(footer>html.lastIndexOf('data-plan='));assert.ok(footer>html.indexOf('data-pack-voice'));assert.ok(footer>html.indexOf('data-pack='));
   assert.equal((html.match(/data-beta/g)??[]).length,1);assert.match(html.slice(footer),/Идёт бета-тестирование/);
+  // Owner's wish of 05.12.2026: the subscription and refund terms are ONE link at the very bottom, below every tariff and extra-package card and just above the beta note.
+  const terms=html.indexOf('Условия подписки и возврата');assert.ok(terms>=0,'the terms link is on the screen');
+  assert.equal((html.match(/Условия подписки и возврата/g)??[]).length,1);
+  assert.ok(terms>html.lastIndexOf('data-plan='));assert.ok(terms>html.indexOf('data-pack-voice'));assert.ok(terms>html.indexOf('data-pack='));assert.ok(terms<footer);
+  assert.equal(html.slice(terms,html.lastIndexOf('<p',footer)).match(/<(section|p|ul|button)[ >]/g)?.length??0,0,'nothing between the terms link and the beta note');
  }finally{if(old)Object.defineProperty(globalThis,'window',old);else Reflect.deleteProperty(globalThis,'window');}
 });
