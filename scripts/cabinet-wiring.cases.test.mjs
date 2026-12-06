@@ -31,3 +31,13 @@ describe('the address in the cabinet', () => {
     assert.match(profile, /break-all/, 'a long address wraps instead of leaving the screen');
   });
 });
+
+describe('the way back from the payment page (06.12.2026)', () => {
+  it('marks that the person left for payment right before the browser goes there', () => {
+    const billing = read('src/lib/billingBrowser.ts');
+    assert.match(billing, /import \{markLeavingForPayment\} from '\.\/bootScreen';/);
+    const mark = billing.indexOf('markLeavingForPayment();');
+    const submit = billing.indexOf('HTMLFormElement.prototype.submit.call(form)');
+    assert.ok(mark > 0 && submit > mark, 'the mark is written before the form is submitted');
+  });
+});
