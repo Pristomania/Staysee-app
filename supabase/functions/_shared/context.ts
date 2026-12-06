@@ -247,12 +247,24 @@ async function fetchRecentMessages(
 ): Promise<RecentMessage[]> {
   // Messages are stored in Supabase for session continuity.
   // Admin UI must not expose message content.
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("messages")
     .select("id, sender, role, content, created_at")
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: false })
     .limit(MAX_RECENT_MESSAGES);
+  // The canonical schema has sender; some installations also have role.
+  // Retry only schema incompatibility, preserving the same access and window.
+  if (error?.code === "42703" || error?.code === "PGRST204") {
+    const fallback = await supabase
+      .from("messages")
+      .select("id, sender, content, created_at")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: false })
+      .limit(MAX_RECENT_MESSAGES);
+    data = fallback.data?.map((row) => ({ ...row, role: undefined })) ?? null;
+    error = fallback.error;
+  }
   if (error) console.error("[context] fetchRecentMessages:", error.message);
   if (!data) return [];
   // Reverse so oldest-first for the model

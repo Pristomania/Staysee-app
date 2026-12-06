@@ -4,6 +4,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {existsSync} from 'node:fs';
 import {ThemeProvider} from '../src/context/ThemeContext';
+import {OFFER_META} from '../src/content/legal/offer';
 (globalThis as unknown as {React:typeof React}).React=React;
 const path=new URL('../src/components/payments/CurrentTariffTerms.tsx',import.meta.url);
 test('only the current tariff exposes one pinned subscription and refund terms link',async()=>{
@@ -11,7 +12,7 @@ test('only the current tariff exposes one pinned subscription and refund terms l
  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null}});
  try{
   const render=(current:boolean)=>renderToStaticMarkup(React.createElement(ThemeProvider,{children:React.createElement(lib.CurrentTariffTerms,{current})}));
-  assert.equal(render(false),'');const html=render(true);assert.equal((html.match(/<a /g)??[]).length,1);assert.match(html,/Условия подписки и возврата/);assert.match(html,/https:\/\/stayseeai.online\/offer-v1\.17-/);assert.doesNotMatch(html,/<button|Настройки подписки/);
+  assert.equal(render(false),'');const html=render(true);assert.equal((html.match(/<a /g)??[]).length,1);assert.match(html,/Условия подписки и возврата/);assert.ok(html.includes(`https://stayseeai.online/offer-v${OFFER_META.version}-${OFFER_META.sha256.slice(0,12)}.html`));assert.doesNotMatch(html,/<button|Настройки подписки/);
  }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage');}
 });
 
