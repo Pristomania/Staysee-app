@@ -2,7 +2,7 @@
 // The .md files are the source; src/content/legal/{offer,privacy,consent}.ts are generated: run `npm run build:legal`
 // after changing a document. A test fails if the committed files are out of date.
 import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { readLegalMarkdown } from './lib/legal-documents.mjs';
 
@@ -115,12 +115,24 @@ function renderFile({ source, prefix, withType }, doc, sha256) {
 /** { "src/content/legal/offer.ts": "…", … } built from the documents on disk. */
 export function buildLegalFiles() {
   const files = {};
+  const signupPolicy = {};
   for (const document of DOCUMENTS) {
     const md = normalize(readLegalMarkdown(document.source));
     const doc = parseLegalDocument(md, { splitLevel: document.splitLevel });
     const sha256 = createHash("sha256").update(md, "utf8").digest("hex");
     files[document.target] = renderFile(document, doc, sha256);
+    if (document.prefix === 'OFFER') signupPolicy.terms = {version: doc.version, sha256};
+    if (document.prefix === 'CONSENT') signupPolicy.pd_processing = {version: doc.version, sha256};
   }
+  // Read only the two literal fields, never evaluate TypeScript. Keep the
+  // existing client age declaration as the single source of its proof.
+  const ageSource = readFileSync(new URL('src/lib/consents.ts', ROOT), 'utf8');
+  const ageBlock = /export const AGE_18_META[^=]*=\s*\{([^}]+)\}/.exec(ageSource)?.[1] ?? '';
+  const version = /version:\s*['"]([^'"]+)['"]/.exec(ageBlock)?.[1];
+  const hash = /sha256:\s*['"]([a-f0-9]{64})['"]/.exec(ageBlock)?.[1];
+  if (!version || !hash) throw Error('Cannot read AGE_18_META for signup policy');
+  signupPolicy.age_18 = {version, sha256: hash};
+  files['deploy/smartcaptcha/signupConsentPolicy.json'] = JSON.stringify(signupPolicy,null,2)+'\n';
   return files;
 }
 

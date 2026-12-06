@@ -1,10 +1,23 @@
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
+import {loadSignupPolicy,validSignupPolicy} from './signupPolicy.mjs';
 
 const HOSTS = new Set(['staysee.ru', 'www.staysee.ru', 'app.stayseeai.online']);
 const GUARDED = new Set(['/signup', '/recover', '/resend', '/otp', '/magiclink']);
 const CREATES_ACCOUNT = new Set(['/signup', '/otp', '/magiclink']);
 const MAX_BODY = 64 * 1024;
+const REQUIRED_CONSENTS = ['terms','pd_processing','age_18'];
+function validSignupConsents(data, policy) {
+  const proofs = data && typeof data === 'object' && !Array.isArray(data) ? data.consents : null;
+  if (!proofs || typeof proofs !== 'object' || Array.isArray(proofs)) return false;
+  return REQUIRED_CONSENTS.every(kind => {
+    const proof = proofs[kind], expected = policy[kind];
+    return expected && typeof expected.version === 'string' && /^[a-f0-9]{64}$/.test(expected.sha256)
+      && proof && typeof proof === 'object' && !Array.isArray(proof)
+      && Object.keys(proof).sort().join(',') === 'sha256,version'
+      && proof.version === expected.version && proof.sha256 === expected.sha256;
+  });
+}
 
 // Guessing passwords (02.12.2026, the owner's rule): after 3 wrong passwords for one e-mail the next try needs the check
 // "I am not a robot"; after 5 the e-mail is closed for 15 minutes; a right password forgets the count. Kept in memory: a restart of the
@@ -46,7 +59,7 @@ async function validateWithYandex({ secret, token, ip }) {
   return response.json();
 }
 
-export function createGateway({ upstream = 'http://auth:9999', secret, validate = validateWithYandex, now = () => Date.now(), signupMode = 'closed', signupEmail = '' } = {}) {
+export function createGateway({ upstream = 'http://auth:9999', secret, validate = validateWithYandex, now = () => Date.now(), signupMode = 'closed', signupEmail = '', consentPolicy = loadSignupPolicy() } = {}) {
   const target = new URL(upstream);
   const attempts = createAttemptGuard({ now });
   const allowedEmail = typeof signupEmail === 'string' && /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[A-Za-z]{2,24}$/.test(signupEmail.trim()) ? signupEmail.trim().toLowerCase() : '';
@@ -96,8 +109,17 @@ export function createGateway({ upstream = 'http://auth:9999', secret, validate 
       // Only OTP's supported, explicit false is login-only. Do not trust legacy magiclink creation semantics.
       const loginOnly = path === '/otp' && Object.hasOwn(body, 'create_user') && body.create_user === false;
       const createsAccount = CREATES_ACCOUNT.has(path) && !loginOnly;
+      if (createsAccount && Object.keys(body).some(key=>key.toLowerCase()==='data'&&key!=='data')) {
+        reject(400, 'invalid_json'); return;
+      }
       if (createsAccount && signupMode !== 'open' && !(signupMode === 'restricted' && allowedEmail && typeof body.email === 'string' && body.email.trim().toLowerCase() === allowedEmail)) {
         reject(403, 'signup_disabled'); return;
+      }
+      if (createsAccount && !validSignupPolicy(consentPolicy)) {
+        reject(503, 'signup_consents_unavailable'); return;
+      }
+      if (createsAccount && !validSignupConsents(body.data, consentPolicy)) {
+        reject(400, 'signup_consents_required'); return;
       }
       if (passwordGrant && json && typeof body.email === 'string' && body.email.trim()) {
         guessedEmail = body.email;

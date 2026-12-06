@@ -53,6 +53,9 @@ same(mapSignUpError('auth_timeout'), 'Сервер не ответил вовр�
 same(mapSignUpError('User already registered'), ROOM_COPY.roomExistsEmail, 'already registered');
 same(mapSignUpError('Password should be at least 8 characters (weak)').startsWith('Пароль слишком простой.'), true, 'weak password');
 same(mapSignUpError('captcha verification process failed'), 'Не удалось подтвердить проверку «Я не робот». Пройдите её ещё раз.', 'sign-up: captcha');
+same(mapSignUpError('signup_consents_required'), 'Обновите страницу и подтвердите обязательные согласия перед созданием комнаты.', 'sign-up: missing or stale consent');
+same(mapSignUpError('signup_consents_unavailable'), 'Регистрация временно недоступна. Попробуйте позже.', 'sign-up: policy unavailable');
+same(mapSignUpError('Database error saving new user'), 'Не удалось создать комнату. Попробуйте позже.', 'sign-up: journal rollback');
 same(mapResetPasswordError('captcha verification process failed'), 'Не удалось подтвердить проверку «Я не робот». Пройдите её ещё раз.', 'reset: captcha');
 same(mapSignUpError('some other thing'), 'Не получилось создать комнату. Попробуйте другой email или войдите, если уже регистрировались.', 'unknown sign-up error');
 
