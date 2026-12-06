@@ -4,8 +4,13 @@
  * (src/lib/firstContact.ts) is a message of Stacy, not of the person, so it must not make the conversation look "already begun".
  */
 
-import { readFileSync } from 'node:fs';
 import { conversationAwaitsFirstWords } from './conversationNaming';
+
+// This project has no @types/node, so `node:fs` has no type declarations under tsconfig.app.json even though it runs fine via tsx.
+// A dynamic import keeps the specifier untyped (the same way conversationDynamicsView.cases.test.ts does it).
+const nodeFs = (await import(/* @vite-ignore */ 'node:fs' as string)) as {
+  readFileSync: (path: URL, encoding: string) => string;
+};
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -18,7 +23,7 @@ assert(!conversationAwaitsFirstWords([{ sender: 'user' }]), 'the person has writ
 assert(!conversationAwaitsFirstWords([{ sender: 'ai' }, { sender: 'user' }, { sender: 'ai' }]), 'introduction, then the person, then the answer');
 
 // The chat screen must use it when it opens a conversation that already holds messages (it once set «not new» there unconditionally).
-const chatScreen = readFileSync(new URL('../components/screens/ChatScreen.tsx', import.meta.url), 'utf8');
+const chatScreen = nodeFs.readFileSync(new URL('../components/screens/ChatScreen.tsx', import.meta.url), 'utf8');
 assert(chatScreen.includes('setIsNewRoom(conversationAwaitsFirstWords(rows))'), 'the chat screen asks the helper whether the person has written');
 assert(!/setIsNewRoom\(false\);\s*const suppressAiId/.test(chatScreen), 'and no longer says "not new" just because some message is saved');
 
