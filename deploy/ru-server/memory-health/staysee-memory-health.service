@@ -1,0 +1,21 @@
+[Unit]
+Description=StaySee hourly check that the memory health check answers
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 /opt/staysee-memory-health/memory-health-run.py --run
+TimeoutStartSec=300
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/staysee-memory-health/state
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
