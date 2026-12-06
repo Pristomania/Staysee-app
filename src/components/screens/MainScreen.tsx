@@ -302,6 +302,7 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
             <p className={`${theme.textSecondary} text-lg font-light mb-2`}>Здесь пока тихо.</p>
             <p className={`${theme.textMuted} text-sm font-light mb-10`}>Начните беседу, когда будете готовы.</p>
             <button data-usage-id="MainScreen.button.4"
+              data-tour="start"
               onClick={createNewRoom}
               disabled={busy}
               className={`px-8 py-3.5 rounded-lg border transition-all duration-300 ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover}`}
@@ -402,6 +403,7 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
             {(
               <button data-usage-id="MainScreen.button.11"
                 type="button"
+                data-tour="start"
                 onClick={createNewRoom}
                 disabled={busy}
                 className={`

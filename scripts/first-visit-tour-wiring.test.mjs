@@ -24,7 +24,8 @@ const MARKS = {
   'dynamics-create': ['components/screens/ConversationDynamicsScreen.tsx'],
 };
 
-const hasMark = (source, target) => new RegExp(`data-tour="([^"]* )?${target}( [^"]*)?"`).test(source);
+// A mark is a `data-tour` on the element itself, or `backTour` handed to the back arrow of a screen header (it writes the `data-tour`).
+const hasMark = (source, target) => new RegExp(`(?:data-tour|backTour)="([^"]* )?${target}( [^"]*)?"`).test(source);
 const hasOwnMark = (source, target) => source.includes(`data-tour="${target}"`);
 
 test('the list of tour targets in the code and in this test are the same', () => {
@@ -65,4 +66,23 @@ test('the tour is mounted once, for the whole application, not on a screen', () 
 
 test('the send button is not marked for the tour', () => {
   assert.doesNotMatch(read('components/screens/ChatScreen.tsx'), /data-tour="[^"]*send/i);
+});
+
+test('«Начать беседу» is lit on both buttons that start a conversation (the empty list and the end of the list)', () => {
+  const marks = read('components/screens/MainScreen.tsx').match(/data-tour="start"/g) ?? [];
+  assert.ok(marks.length >= 2, `found ${marks.length}`);
+});
+
+test('the back arrow of the cabinet carries its words and its mark; the header writes both', () => {
+  const profile = read('components/screens/ProfileScreen.tsx');
+  assert.match(profile, /backTour="cabinet-back"/);
+  assert.match(profile, /backText=/);
+  const header = read('components/layout/screenUi.tsx');
+  assert.match(header, /data-tour=\{backTour\}/);
+  assert.match(header, /\{backText &&/);
+});
+
+test('the walk ends when the person goes to a screen none of its steps is on', () => {
+  const source = read('components/FirstVisitTour.tsx');
+  assert.match(source, /walkLeftBehind\(run\.stops, screen\)/);
 });

@@ -66,6 +66,8 @@ export function ProfileScreen() {
           title={ROOM_COPY.contextTitle}
           subtitle={ROOM_COPY.contextSubtitle}
           backLabel="К беседам"
+          backText="К беседам"
+          backTour="cabinet-back"
         />
       )}
     >
