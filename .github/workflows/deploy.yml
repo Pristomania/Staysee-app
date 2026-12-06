@@ -4,6 +4,7 @@ env:
   VITE_SUPABASE_URL: https://staysee.ru/supabase
   VITE_SUPABASE_ANON_KEY: ci-public-build-placeholder
   VITE_STAYSEE_REFERRALS_ENABLED: '1'
+  VITE_PRODUCT_USAGE: 'on'
 
 on:
   push:

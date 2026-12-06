@@ -93,7 +93,7 @@ it('the paid plans are a subscription with automatic charges, the packs are boug
     assert.match(doc, /банковской карты Оператор не получает/);
   }
   assert.match(docs.consent, /\*\*Редакция:\*\* 1\.14/);
-  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.19/);
+  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.20/);
 });
 
 it('the offer and the policy say «in Russia» and name no provider; the named list stays in the consent (owner, 02.12.2026)', () => {
