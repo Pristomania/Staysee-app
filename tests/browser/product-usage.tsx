@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AdminContext } from '../../src/admin/adminContext';
-import { UsageSection } from '../../src/admin/sections/UsageSection';
+import { LegacyUsageSection as UsageSection } from '../../src/admin/sections/UsageSection';
 import { ThemeProvider } from '../../src/context/ThemeContext';
 import { ConversationGuideContent } from '../../src/components/screens/ConversationGuideScreen';
 import { bindUsageSession, clearUsage, flushUsage } from '../../src/lib/productUsage/runtime';

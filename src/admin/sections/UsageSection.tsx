@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import {UsageDashboard} from './usage/UsageDashboard';
 import { useAdmin } from '../adminContext';
 import {PLANS} from '../../lib/plans';
 import { describeAdminError } from '../../lib/admin/adminViewModels';
@@ -11,7 +12,8 @@ const INPUT = 'rounded border border-neutral-300 bg-white px-2 py-1.5 text-sm';
 const PRESETS: Array<[Preset, string]> = [['today', 'Сегодня'], ['yesterday', 'Вчера'], ['7', '7 дней'], ['30', '30 дней'], ['month', 'Этот месяц'], ['previous-month', 'Прошлый месяц']];
 const COLUMNS: Array<[SortMetric, string]> = [['views', 'Открытия'], ['clicks', 'Нажатия'], ['successes', 'Успешно'], ['errors', 'Ошибки'], ['users', 'Людей ≈'], ['ratio', 'Доля ошибок']];
 
-export function UsageSection() {
+export function UsageSection() {return <UsageDashboard/>;}
+export function LegacyUsageSection() {
   const [params, setParams] = useState<UsageParams>(() => ({ ...datePreset('30'), include_technical: false, screen: '', tier: '', device: '', granularity: 'day' }));
   const valid = usageRange(params.since, params.until) && params.until <= moscowToday();
   return <section aria-label="Использование">
