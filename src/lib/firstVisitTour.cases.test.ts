@@ -1,6 +1,7 @@
 import {
   TOUR_MAX_STEPS,
   TOUR_TEXT_MAX_CHARS,
+  canBeginPart,
   journeyFor,
   markTourClosed,
   markTourPartDone,
@@ -10,6 +11,7 @@ import {
   readTourState,
   spotlightBox,
   tourStorageKey,
+  tourText,
   walkLeftBehind,
   type TourAccess,
   type TourStore,
@@ -308,4 +310,30 @@ await runCase('a button that is not on the screen is not picked, and a button in
     { element: 'b', shown: true, menu: false, inView: true },
   ]);
   assertEqual(lastInView?.element, 'b', 'among buttons in view the last (the latest answer) is lit');
+});
+
+await runCase('a page nobody looks at does not begin a part (the other tab of the same browser must not use up the walk)', () => {
+  const none = { list: false, chat: false, cabinet: false };
+  assertEqual(canBeginPart('main', none, false), null, 'a hidden page');
+  assertEqual(canBeginPart('main', none, true), 'list');
+  assertEqual(canBeginPart('chat', none, false), null);
+  assertEqual(canBeginPart('chat', none, true), 'chat');
+  assertEqual(canBeginPart('profile', none, false), null);
+  assertEqual(canBeginPart('main', { ...none, list: true }, true), null, 'a part that is seen stays seen');
+});
+
+await runCase('on a narrow screen the steps of the «⋯» menu say that the row is in the menu', () => {
+  const inMenu = new Set(['notes', 'dynamics', 'voice-choice']);
+  for (const access of PLANS) {
+    for (const stop of journeyFor('chat', access)) {
+      assertEqual(tourText(stop, false), stop.text, 'the wide screen keeps the plain words');
+      if (inMenu.has(stop.target)) {
+        assert(stop.menuText && stop.menuText.includes('⋯'), `${stop.target}: the words for the menu must name the «⋯» button`);
+        assert(stop.menuText.length <= TOUR_TEXT_MAX_CHARS, `too long (${stop.menuText.length}): ${stop.menuText}`);
+        assertEqual(tourText(stop, true), stop.menuText);
+      } else {
+        assertEqual(tourText(stop, true), stop.text, `${stop.target} is not in the menu: same words`);
+      }
+    }
+  }
 });
