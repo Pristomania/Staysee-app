@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {bonusSelection,captureReferralInvitation,forgetReferralInvitation,readReferralInvitation,signUpInvitationMetadata,parseReferralMoneyInput} from '../src/lib/referralViewModel';
+import {bonusSelection,canApplyBonuses,captureReferralInvitation,forgetReferralInvitation,readReferralInvitation,signUpInvitationMetadata,parseReferralMoneyInput} from '../src/lib/referralViewModel';
 test('admin money input parses kopecks exactly and rejects fractional or exponential tricks',()=>{
  assert.equal(parseReferralMoneyInput('118,27'),11827);assert.equal(parseReferralMoneyInput('-0.29'),-29);
  for(const text of ['1e4','1.001','NaN','','--1','10000001'])assert.throws(()=>parseReferralMoneyInput(text));
@@ -33,4 +33,12 @@ test('the link is remembered for 7 days in the browser itself, so closing the ta
  captureReferralInvitation('?ref='+code,storage,1000);
  assert.equal(readReferralInvitation(storage,1000+6*86400000),code);
  assert.equal(readReferralInvitation(storage,1000+7*86400000+1),null);
+});
+
+test('the points can be applied only when there are points to spend: a zero or a negative balance leaves the box inactive',()=>{
+ assert.equal(canApplyBonuses({availableKopecks:0}),false);
+ assert.equal(canApplyBonuses({availableKopecks:-500}),false);
+ assert.equal(canApplyBonuses({availableKopecks:1}),true);
+ assert.equal(canApplyBonuses({availableKopecks:60000}),true);
+ assert.equal(canApplyBonuses(null),false,'no wallet loaded, nothing to apply');
 });

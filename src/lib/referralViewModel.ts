@@ -11,6 +11,8 @@ export function bonusSelection(priceKopecks:number,freeKopecks:number){
  if(!Number.isSafeInteger(priceKopecks)||priceKopecks<=0||priceKopecks>1e9||!Number.isSafeInteger(freeKopecks))throw Error('invalid_money');
  const bonusKopecks=Math.min(Math.max(0,freeKopecks),Math.floor(priceKopecks*30/100));return {bonusKopecks,payableKopecks:priceKopecks-bonusKopecks};
 }
+/** Points can be applied only when there are some to spend: a zero or a negative balance leaves the box «Применить баллы» inactive. */
+export function canApplyBonuses(wallet:{availableKopecks:number}|null|undefined):boolean{return !!wallet&&wallet.availableKopecks>0;}
 export function readReferralInvitation(storage:StoragePort,now=Date.now()):string|null{
  try{const raw=storage.getItem(REFERRAL_CAPTURE_KEY);if(!raw)return null;const v=JSON.parse(raw);if(!v||Object.keys(v).sort().join(',')!=='capturedAt,code'||typeof v.code!=='string'||!/^[a-f0-9]{32}$/.test(v.code)||!Number.isSafeInteger(v.capturedAt)||v.capturedAt>now||now-v.capturedAt>7*86400000){storage.removeItem(REFERRAL_CAPTURE_KEY);return null;}return v.code;}catch{return null;}
 }
