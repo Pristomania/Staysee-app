@@ -10,6 +10,7 @@ import {
   readTourState,
   spotlightBox,
   tourStorageKey,
+  walkLeftBehind,
   type TourAccess,
   type TourStore,
 } from './firstVisitTour';
@@ -50,13 +51,46 @@ const brokenStore: TourStore = {
   setItem: () => { throw new Error('storage is closed'); },
 };
 
-const targets = (part: 'list' | 'chat', access: TourAccess) => journeyFor(part, access).map((stop) => stop.target);
+const targets = (part: 'list' | 'chat' | 'cabinet', access: TourAccess) => journeyFor(part, access).map((stop) => stop.target);
 
-await runCase('the list part goes theme, size, the cabinet button, then into the cabinet, on every plan', () => {
+await runCase('the list part goes theme, size, «Начать беседу», then only lights the cabinet button, on every plan', () => {
   for (const access of PLANS) {
-    assertList(targets('list', access), ['theme', 'size', 'cabinet', 'cabinet-sections']);
-    assertList(journeyFor('list', access).map((stop) => stop.screen), ['main', 'main', 'main', 'profile']);
+    assertList(targets('list', access), ['theme', 'size', 'start', 'cabinet']);
+    assertList(journeyFor('list', access).map((stop) => stop.screen), ['main', 'main', 'main', 'main']);
+    assert(journeyFor('list', access).every((stop) => !stop.go && !stop.back), 'the list walk never leads away by itself');
   }
+});
+
+await runCase('the cabinet part lights the sections and the way back to the conversations, on every plan', () => {
+  for (const access of PLANS) {
+    assertList(targets('cabinet', access), ['cabinet-sections', 'cabinet-back']);
+    assertList(journeyFor('cabinet', access).map((stop) => stop.screen), ['profile', 'profile']);
+  }
+});
+
+await runCase('the words of the new steps are the ones the owner approved', () => {
+  const texts = new Map(journeyFor('list', PREMIUM).concat(journeyFor('cabinet', PREMIUM)).map((stop) => [stop.target, stop.text]));
+  assertEqual(texts.get('start'), 'Начните здесь: нажмите «Начать беседу»');
+  assertEqual(texts.get('cabinet'), 'Личный кабинет: тариф, записки, память, документы');
+  assertEqual(texts.get('cabinet-sections'), 'Здесь всё, что может понадобиться');
+  assertEqual(texts.get('cabinet-back'), 'Отсюда можно вернуться к беседам');
+});
+
+await runCase('a walk is over when the person goes to a screen none of its steps is on, and not in the moment after «back»', () => {
+  const list = journeyFor('list', BASIC);
+  assertEqual(walkLeftBehind(list, 'main'), false);
+  assertEqual(walkLeftBehind(list, 'chat'), true, 'pressing «Начать беседу» ends the list walk');
+  assertEqual(walkLeftBehind(list, 'profile'), true, 'going to the cabinet ends the list walk (its own part begins there)');
+  const chat = journeyFor('chat', PREMIUM);
+  assertEqual(walkLeftBehind(chat, 'chat'), false);
+  assertEqual(walkLeftBehind(chat, 'conversation-notes'), false, 'the screen is still the notes for a frame after «back»');
+  assertEqual(walkLeftBehind(chat, 'conversation-dynamics'), false);
+  assertEqual(walkLeftBehind(chat, 'main'), true);
+  assertEqual(walkLeftBehind(chat, 'profile'), true);
+  const cabinet = journeyFor('cabinet', BASIC);
+  assertEqual(walkLeftBehind(cabinet, 'profile'), false);
+  assertEqual(walkLeftBehind(cabinet, 'conversation-notes'), true);
+  assertEqual(walkLeftBehind(cabinet, 'main'), true);
 });
 
 await runCase('the conversation part follows the plan: free sees only the notes', () => {
@@ -83,7 +117,7 @@ await runCase('the stops that stay in the conversation come first, the ones that
 
 await runCase('a button that leads away is followed by a stop on the screen it leads to, and a stop with «back» brings the person home', () => {
   for (const access of PLANS) {
-    for (const part of ['list', 'chat'] as const) {
+    for (const part of ['list', 'chat', 'cabinet'] as const) {
       const stops = journeyFor(part, access);
       stops.forEach((stop, index) => {
         if (stop.go) {
@@ -110,7 +144,7 @@ await runCase('the dynamics step says weekly on basic and weekly with the month 
 });
 
 await runCase('the send button is never explained', () => {
-  for (const part of ['list', 'chat'] as const) {
+  for (const part of ['list', 'chat', 'cabinet'] as const) {
     for (const access of PLANS) {
       for (const stop of journeyFor(part, access)) {
         assert(!/send/i.test(stop.target), `target ${stop.target}`);
@@ -121,7 +155,7 @@ await runCase('the send button is never explained', () => {
 });
 
 await runCase('the tour is short: few steps and short words', () => {
-  for (const part of ['list', 'chat'] as const) {
+  for (const part of ['list', 'chat', 'cabinet'] as const) {
     for (const access of PLANS) {
       const stops = journeyFor(part, access);
       assert(stops.length >= 1 && stops.length <= TOUR_MAX_STEPS, `${part}: ${stops.length} steps`);
@@ -131,21 +165,37 @@ await runCase('the tour is short: few steps and short words', () => {
 });
 
 await runCase('each part starts on its own screen, once, and never while the other one is not seen yet on a wrong screen', () => {
-  const none = { list: false, chat: false };
+  const none = { list: false, chat: false, cabinet: false };
   assertEqual(partToStart('main', none), 'list');
   assertEqual(partToStart('chat', none), 'chat');
-  assertEqual(partToStart('profile', none), null);
+  assertEqual(partToStart('profile', none), 'cabinet');
   assertEqual(partToStart('tariffs', none), null);
-  assertEqual(partToStart('main', { list: true, chat: false }), null);
-  assertEqual(partToStart('chat', { list: true, chat: false }), 'chat');
-  assertEqual(partToStart('chat', { list: false, chat: true }), null);
-  assertEqual(partToStart('main', { list: true, chat: true }), null);
+  assertEqual(partToStart('main', { ...none, list: true }), null);
+  assertEqual(partToStart('chat', { ...none, list: true }), 'chat');
+  assertEqual(partToStart('chat', { ...none, chat: true }), null);
+  assertEqual(partToStart('profile', { ...none, cabinet: true }), null);
+  assertEqual(partToStart('main', { list: true, chat: true, cabinet: true }), null);
 });
 
 await runCase('a person who has not seen the tour sees both parts', () => {
   const state = readTourState(memoryStore(), 'user-1');
   assertEqual(state.list, false);
   assertEqual(state.chat, false);
+  assertEqual(state.cabinet, false);
+});
+
+await runCase('an account that finished the older two parts sees the cabinet part once', () => {
+  const key = tourStorageKey('user-1');
+  const store = memoryStore({ [key]: JSON.stringify({ list: true, chat: true }) });
+  const state = readTourState(store, 'user-1');
+  assertEqual(state.list, true);
+  assertEqual(state.chat, true);
+  assertEqual(state.cabinet, false, 'the stored state of the earlier version has no cabinet key');
+  assertEqual(partToStart('profile', state), 'cabinet');
+  markTourPartDone(store, 'user-1', 'cabinet');
+  assertEqual(readTourState(store, 'user-1').cabinet, true);
+  assertEqual(readTourState(store, 'user-1').list, true, 'finishing the cabinet part keeps the others');
+  assertEqual(partToStart('profile', readTourState(store, 'user-1')), null, 'and it is not shown again');
 });
 
 await runCase('a finished part is remembered for this account only', () => {
@@ -165,15 +215,18 @@ await runCase('«Закрыть» removes the whole tour, both parts', () => {
   const state = readTourState(store, 'user-1');
   assertEqual(state.list, true);
   assertEqual(state.chat, true);
+  assertEqual(state.cabinet, true);
 });
 
 await runCase('a closed or broken memory of the device means «do not show», never «show again every time»', () => {
   const closed = readTourState(brokenStore, 'user-1');
   assertEqual(closed.list, true);
   assertEqual(closed.chat, true);
+  assertEqual(closed.cabinet, true);
   const garbage = readTourState(memoryStore({ [tourStorageKey('user-1')]: '{not json' }), 'user-1');
   assertEqual(garbage.list, true);
   assertEqual(garbage.chat, true);
+  assertEqual(garbage.cabinet, true);
   markTourPartDone(brokenStore, 'user-1', 'list'); // must not throw
   markTourClosed(brokenStore, 'user-1');
 });

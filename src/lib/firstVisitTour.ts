@@ -5,19 +5,23 @@
  *
  * It is one walk that goes with the person from screen to screen (owner, 04.12.2026, after the first try): pressing the lit button
  * works as «Далее» and the walk follows to the next screen; «Далее» on a button that leads away presses it for the person and brings
- * them back afterwards. Two parts, because the walk starts in two places: the list of conversations («list») and a conversation
- * («chat»). Each part is shown once to an account on a device; «Закрыть» ends both. The memory of the device is the only place that
- * remembers it, so when that memory is closed or broken the tour is NOT shown (a walk that comes back at every visit would be intrusive).
+ * them back afterwards. Three parts, because the walk starts in three places: the list of conversations («list»), a conversation
+ * («chat») and the personal cabinet («cabinet»). Each part is shown once to an account on a device; «Закрыть» ends all of them. The
+ * memory of the device is the only place that remembers it, so when that memory is closed or broken the tour is NOT shown (a walk that
+ * comes back at every visit would be intrusive).
+ *
+ * After the owner's remarks of 06.12.2026 the walk never takes the person anywhere on its own at the start: the list part lights
+ * the theme, the size, «Начать беседу» and the cabinet button, and stops there; the cabinet has a part of its own.
  */
 
-export type TourPart = 'list' | 'chat';
+export type TourPart = 'list' | 'chat' | 'cabinet';
 
 /** The screens of the application that the walk visits (the names are those of the application). */
 export type TourScreen = 'main' | 'profile' | 'chat' | 'conversation-notes' | 'conversation-dynamics';
 
 /** The lit buttons. Each one has `data-tour="<target>"` on the real element (a test keeps the two in step). */
 export const TOUR_TARGETS = [
-  'theme', 'size', 'cabinet', 'cabinet-sections',
+  'theme', 'size', 'start', 'cabinet', 'cabinet-sections', 'cabinet-back',
   'dictation', 'listen', 'voice-choice', 'notes', 'notes-add', 'dynamics', 'dynamics-create',
 ] as const;
 export type TourTarget = (typeof TOUR_TARGETS)[number];
@@ -52,8 +56,10 @@ export const TOUR_TEXT_MAX_CHARS = 64;
 const STOP = {
   theme: { target: 'theme', screen: 'main', text: 'Тема: выберите, что приятнее глазу.' },
   size: { target: 'size', screen: 'main', text: 'Размер: сделайте всё крупнее или мельче.' },
-  cabinet: { target: 'cabinet', screen: 'main', text: 'Контекст: нажмите, там разделы и подсказки.', go: true },
-  cabinetSections: { target: 'cabinet-sections', screen: 'profile', text: 'Здесь «Как начать беседу», записки и динамика.' },
+  start: { target: 'start', screen: 'main', text: 'Начните здесь: нажмите «Начать беседу»' },
+  cabinet: { target: 'cabinet', screen: 'main', text: 'Личный кабинет: тариф, записки, память, документы' },
+  cabinetSections: { target: 'cabinet-sections', screen: 'profile', text: 'Здесь всё, что может понадобиться' },
+  cabinetBack: { target: 'cabinet-back', screen: 'profile', text: 'Отсюда можно вернуться к беседам' },
   dictation: { target: 'dictation', screen: 'chat', text: 'Голос: говорите, а текст появится сам.' },
   listen: { target: 'listen', screen: 'chat', text: '«Слушать»: Стейси прочитает ответ вслух.' },
   voiceChoice: { target: 'voice-choice', screen: 'chat', text: 'Голос: выберите, как Стейси читает ответы.' },
@@ -66,7 +72,8 @@ const STOP = {
 
 /** The steps of one part for one plan, in the order of the walk: first what stays in the conversation, then what leads away. */
 export function journeyFor(part: TourPart, access: TourAccess): TourStop[] {
-  if (part === 'list') return [STOP.theme, STOP.size, STOP.cabinet, STOP.cabinetSections];
+  if (part === 'list') return [STOP.theme, STOP.size, STOP.start, STOP.cabinet];
+  if (part === 'cabinet') return [STOP.cabinetSections, STOP.cabinetBack];
   const stops: TourStop[] = [];
   if (access.voiceInput) stops.push(STOP.dictation);
   if (access.voiceChoice) stops.push(STOP.listen, STOP.voiceChoice);
@@ -87,22 +94,24 @@ export interface TourState {
   /** The part is finished (or the tour was closed): do not show it. */
   list: boolean;
   chat: boolean;
+  /** The part of the personal cabinet (added 06.12.2026: an older stored state has no such key and shows it once). */
+  cabinet: boolean;
 }
 
 export function tourStorageKey(userId: string): string {
   return `staysee-tour-v1:${userId}`;
 }
 
-const NOTHING_MORE: TourState = { list: true, chat: true };
+const NOTHING_MORE: TourState = { list: true, chat: true, cabinet: true };
 
 export function readTourState(store: TourStore, userId: string): TourState {
   try {
     const raw = store.getItem(tourStorageKey(userId));
-    if (raw === null) return { list: false, chat: false };
+    if (raw === null) return { list: false, chat: false, cabinet: false };
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return NOTHING_MORE;
     const value = parsed as Record<string, unknown>;
-    return { list: value.list === true, chat: value.chat === true };
+    return { list: value.list === true, chat: value.chat === true, cabinet: value.cabinet === true };
   } catch {
     // A closed or spoiled memory cannot tell what was shown; the tour stays quiet rather than coming back at every visit.
     return NOTHING_MORE;
@@ -128,11 +137,21 @@ export function markTourClosed(store: TourStore, userId: string): void {
   write(store, userId, NOTHING_MORE);
 }
 
-/** The part that begins on this screen, if the person has not seen it: the list begins on the list, the conversation on a conversation. */
+/** The part that begins on this screen, if the person has not seen it: the list begins on the list, the conversation on a conversation, the cabinet in the cabinet. */
 export function partToStart(screen: string, state: TourState): TourPart | null {
   if (screen === 'main' && !state.list) return 'list';
   if (screen === 'chat' && !state.chat) return 'chat';
+  if (screen === 'profile' && !state.cabinet) return 'cabinet';
   return null;
+}
+
+/**
+ * The walk is over for a person who goes to a screen none of its steps is on (they pressed «Начать беседу» during the list walk, or went
+ * to the cabinet by themselves): the part of the new screen can begin. A screen that any step of the walk is on keeps the walk, also
+ * the one a step has just left: for a frame after «back» the screen is still the old one.
+ */
+export function walkLeftBehind(stops: readonly TourStop[], screen: string): boolean {
+  return !stops.some((stop) => stop.screen === screen);
 }
 
 // ── Where things go on the screen ──────────────────────────────────────────────────────────────

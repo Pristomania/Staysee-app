@@ -11,8 +11,10 @@ const read = (path) => readFileSync(fileURLToPath(new URL(`../src/${path}`, impo
 const MARKS = {
   theme: ['components/ThemePicker.tsx'],
   size: ['components/InterfaceSizePicker.tsx'],
+  start: ['components/screens/MainScreen.tsx'],
   cabinet: ['components/screens/MainScreen.tsx'],
   'cabinet-sections': ['components/screens/ProfileScreen.tsx'],
+  'cabinet-back': ['components/screens/ProfileScreen.tsx'],
   dictation: ['components/screens/ChatScreen.tsx'],
   listen: ['components/chat/ListenButton.tsx'],
   'voice-choice': ['components/screens/ChatScreen.tsx', 'components/chat/MobileChatActions.tsx'],
