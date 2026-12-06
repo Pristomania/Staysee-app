@@ -2,14 +2,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 import { useTheme } from '../context/ThemeContext';
 import {
+  canBeginPart,
   journeyFor,
   markTourClosed,
   markTourPartDone,
-  partToStart,
   pickTourElement,
   placeCard,
   readTourState,
   spotlightBox,
+  tourText,
   walkLeftBehind,
   type Box,
   type Size,
@@ -78,7 +79,7 @@ const sameBox = (a: Box, b: Box): boolean =>
   Math.abs(a.top - b.top) < 0.5 && Math.abs(a.left - b.left) < 0.5 && Math.abs(a.width - b.width) < 0.5 && Math.abs(a.height - b.height) < 0.5;
 
 interface Run { part: TourPart; stops: TourStop[]; index: number }
-interface View { box: Box; avoid: Box | null }
+interface View { box: Box; avoid: Box | null; /** The real button is the «⋯» button or a row of its menu: the words then name the menu. */ inMenu: boolean }
 
 /**
  * The walk through the real buttons at the first visit, one walk for the whole application: it follows the person from screen to
@@ -115,7 +116,7 @@ export function FirstVisitTour({ userId, screen, access, ready, goBack }: {
 
   const showView = useCallback((next: View | null) => {
     const before = lastView.current;
-    if (before && next && sameBox(before.box, next.box) && (before.avoid === null) === (next.avoid === null)
+    if (before && next && sameBox(before.box, next.box) && (before.avoid === null) === (next.avoid === null) && before.inMenu === next.inMenu
       && (!before.avoid || !next.avoid || sameBox(before.avoid, next.avoid))) return;
     lastView.current = next;
     setView(next);
@@ -151,16 +152,18 @@ export function FirstVisitTour({ userId, screen, access, ready, goBack }: {
     setRun(null);
   }, [run, screen, showView]);
 
-  // Begin: on the screen where a part begins, once the first button is really there, if this account has not seen the part.
+  // Begin: on the screen where a part begins, once the first button is really there, if this account has not seen the part, and only
+  // while somebody looks at the page: the tab that stays behind when the link of the e-mail opens in another one must not use the part up.
   useEffect(() => {
     if (run || !ready || !userId) return;
     const store = deviceStore();
-    const part = partToStart(screen, readTourState(store, userId));
-    if (!part) return;
-    const stops = journeyFor(part, accessRef.current);
     let tries = 0;
     let timer = 0;
     const attempt = () => {
+      // Read again at the moment of beginning: another tab may have used the part up, or the page may have been hidden meanwhile.
+      const part = canBeginPart(screen, readTourState(store, userId), document.visibilityState === 'visible');
+      if (!part) return;
+      const stops = journeyFor(part, accessRef.current);
       if (findTarget(stops[0].target)) {
         markTourPartDone(store, userId, part);
         setRun({ part, stops, index: 0 });
@@ -169,8 +172,20 @@ export function FirstVisitTour({ userId, screen, access, ready, goBack }: {
       tries += 1;
       if (tries < START_TRIES) timer = window.setTimeout(attempt, START_RETRY_MS);
     };
-    timer = window.setTimeout(attempt, SETTLE_MS);
-    return () => window.clearTimeout(timer);
+    const begin = () => {
+      tries = 0;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(attempt, SETTLE_MS);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') begin();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    begin();
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [run, ready, userId, screen, dynamics, monthSummary, voiceInput, voiceChoice]);
 
   // Follow the real button of the step, every frame: a change of size or theme, a menu, a scroll, a keyboard all move it.
@@ -209,7 +224,7 @@ export function FirstVisitTour({ userId, screen, access, ready, goBack }: {
         hit.element.click(); // the menu opens; the next frames find the row inside it
       }
       const panel = hit.element.closest('[data-tour-panel]');
-      showView({ box: rectOf(hit.element), avoid: panel ? rectOf(panel) : null });
+      showView({ box: rectOf(hit.element), avoid: panel ? rectOf(panel) : null, inMenu: hit.viaMenu || !!panel });
     };
     frame = window.requestAnimationFrame(tick);
     return () => {
@@ -286,7 +301,7 @@ export function FirstVisitTour({ userId, screen, access, ready, goBack }: {
         style={{ top: place.top, left: place.left, width, background: theme.bgHex }}
       >
         <p className={`mb-1 text-[11px] font-light tabular-nums ${theme.textMuted}`}>{run.index + 1} из {run.stops.length}</p>
-        <p className={`${theme.textPrimary} text-sm font-light leading-snug`} aria-live="polite">{stop.text}</p>
+        <p className={`${theme.textPrimary} text-sm font-light leading-snug`} aria-live="polite">{tourText(stop, view.inMenu)}</p>
         <div className="mt-3 flex items-center justify-between gap-2">
           <button data-usage-id="FirstVisitTour.button.1"
             type="button"

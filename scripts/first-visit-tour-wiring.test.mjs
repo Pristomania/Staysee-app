@@ -86,3 +86,16 @@ test('the walk ends when the person goes to a screen none of its steps is on', (
   const source = read('components/FirstVisitTour.tsx');
   assert.match(source, /walkLeftBehind\(run\.stops, screen\)/);
 });
+
+test('a part begins only while the page is looked at, and the state is read again at the moment of beginning', () => {
+  const source = read('components/FirstVisitTour.tsx');
+  assert.match(source, /canBeginPart\(screen, readTourState\(store, userId\), document\.visibilityState === 'visible'\)/);
+  assert.match(source, /addEventListener\('visibilitychange'/);
+  assert.match(source, /removeEventListener\('visibilitychange'/);
+});
+
+test('the words of a step name the «⋯» menu when its real button is in the menu', () => {
+  const source = read('components/FirstVisitTour.tsx');
+  assert.match(source, /tourText\(stop, view\.inMenu\)/);
+  assert.match(source, /inMenu: hit\.viaMenu \|\| !!panel/);
+});

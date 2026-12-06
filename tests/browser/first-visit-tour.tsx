@@ -5,11 +5,14 @@
 // because the real screens need the whole application; scripts/first-visit-tour-wiring.test.mjs keeps the marks of the real ones in step.
 import React, { useCallback, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Activity, Feather, MessageCircle } from 'lucide-react';
+import { Activity, Brain, Feather, Gauge, MessageCircle, ScrollText } from 'lucide-react';
 import { ConversationListScreen } from '../../src/components/screens/MainScreen';
 import { MobileChatActions } from '../../src/components/chat/MobileChatActions';
 import { ListenButton } from '../../src/components/chat/ListenButton';
 import { CabinetRow } from '../../src/components/CabinetRow';
+import { ScreenBackHeader, StickyScreenLayout } from '../../src/components/layout';
+import { ROOM_COPY } from '../../src/lib/roomCopy';
+import { CABINET_BACK_TEXT } from '../../src/lib/backLabels';
 import { InterfaceSizePicker } from '../../src/components/InterfaceSizePicker';
 import { FirstVisitTour } from '../../src/components/FirstVisitTour';
 import { ThemeProvider, useTheme } from '../../src/context/ThemeContext';
@@ -49,15 +52,20 @@ function Back({ onBack }: { onBack: () => void }) {
 function Profile({ onBack }: { onBack: () => void }) {
   const { theme } = useTheme();
   const card = `rounded-xl border ${theme.surface} ${theme.border}`;
-  return <div className="p-4">
-    <Back onBack={onBack} />
-    <h1 className="mb-4">Контекст</h1>
-    <section className="space-y-1.5" aria-label="Разделы и настройки" data-tour="cabinet-sections">
+  // The real layout of the cabinet: a pinned header with the arrow and its words, the rows that scroll under it.
+  return <StickyScreenLayout header={<ScreenBackHeader pinned onBack={onBack} title={ROOM_COPY.contextTitle} subtitle={ROOM_COPY.contextSubtitle}
+    backLabel="К беседам" backText={CABINET_BACK_TEXT} backTour="cabinet-back" />}>
+    <p className="mb-4 text-xs font-light">Вы вошли как <span className="break-all">person@example.com</span></p>
+    <section className="mb-6 space-y-1.5" aria-label="Разделы и настройки" data-tour="cabinet-sections">
+      <CabinetRow icon={Gauge} title="Тарифы и лимиты" theme={theme} cardClass={card} />
       <CabinetRow icon={Activity} title="Динамика бесед" theme={theme} cardClass={card} />
       <CabinetRow icon={Feather} title="Записки" theme={theme} cardClass={card} />
+      <CabinetRow icon={Brain} title="Память бесед" theme={theme} cardClass={card} />
       <CabinetRow icon={MessageCircle} title="Как начать беседу" theme={theme} cardClass={card} />
+      <CabinetRow icon={ScrollText} title="Документы" theme={theme} cardClass={card} trailing="expand" expanded={false} />
     </section>
-  </div>;
+    {[1, 2, 3, 4].map((n) => <section key={n} className={`${card} mb-4 px-4 py-6`}>Блок кабинета {n}: настройки, код приложения, выход, удаление.</section>)}
+  </StickyScreenLayout>;
 }
 
 function Chat({ go }: { go: (screen: Screen) => void }) {
