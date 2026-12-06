@@ -1,5 +1,6 @@
 import { USAGE_CONTROLS } from './productUsageControls.ts';
 import { USAGE_CONTROL_SCREENS } from './productUsageControlScreens.ts';
+import { SEMANTIC_USAGE_DEFINITIONS } from './productUsageDefinitions.ts';
 /** Only public, static labels belong here. Never derive an identifier from user data or DOM text. */
 export const USAGE_SCREENS: Record<string, string> = {
   welcome: 'Добро пожаловать', greeting: 'Знакомство', login: 'Вход', register: 'Регистрация',
@@ -15,6 +16,7 @@ const DIRECT: Record<string, string> = { WelcomeScreen: 'welcome', GreetingScree
   ResetPasswordScreen: 'reset-password', MainScreen: 'main', ChatScreen: 'chat', ProfileScreen: 'profile', ConversationGuideScreen: 'conversation-guide',
   MemoryScreen: 'memory', ConversationDynamicsScreen: 'conversation-dynamics', ConversationNotesScreen: 'conversation-notes', TariffsScreen: 'tariffs', PrivacyScreen: 'privacy', ReferralRulesScreen: 'referral-rules' };
 export function usageActionScreens(action: string): string[] {
+  if (Object.prototype.hasOwnProperty.call(SEMANTIC_USAGE_DEFINITIONS, action)) return ['chat'];
   if (action === 'screen.view' || action.startsWith('screen.')) return Object.keys(USAGE_SCREENS);
   if (action.startsWith('guide.')) return ['conversation-guide'];
   const component = action.split('.')[0];
@@ -53,6 +55,7 @@ export const GUIDE_USAGE: Record<string, readonly string[]> = {
   open: ['unsure'],
 };
 export const USAGE_ACTIONS: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(SEMANTIC_USAGE_DEFINITIONS).map(([id,d]) => [id,d.label])),
   ...USAGE_CONTROLS,
   ...Object.fromEntries(Object.entries(USAGE_VARIANTS).flatMap(([base, variants]) => Object.entries(variants).map(([variant, label]) => [`${base}.${variant}`, `${USAGE_CONTROLS[base]?.split(' · ')[0]} · ${label}`]))),
   'screen.view': 'Открыть раздел', 'guide.copy': 'Скопировать', 'guide.conversations': 'К беседам',

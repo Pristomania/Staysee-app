@@ -2125,7 +2125,7 @@ ${built.message}` : built.message));
                       <span className={`h-3.5 w-3.5 animate-spin rounded-full border ${theme.spinnerBorder} ${theme.spinnerTop}`} />
                     </button>
                   ) : (
-                    <button data-usage-id="ChatScreen.button.20"
+                    <button data-usage-id="chat.send.click"
                       type="button"
                       onClick={() => void handleSend()}
                       disabled={(!inputValue.trim() && attachedImages.length === 0) || lengthState.tooLong || fileReading || imagePreparing}

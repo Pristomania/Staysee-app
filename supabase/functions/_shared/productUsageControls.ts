@@ -168,7 +168,7 @@ export const USAGE_CONTROLS: Record<string, string> = {
   "ChatScreen.button.17": "Чат · Отправить",
   "ChatScreen.button.18": "Чат · Скрыть предложение сохранить",
   "ChatScreen.button.19": "Чат · Открыть память",
-  "ChatScreen.button.20": "Чат · Записать заметку",
+  "ChatScreen.button.20": "Чат · Историческая метка (смысл не подтверждён)",
   "ChatScreen.button.21": "Чат · Не сейчас",
   "ConversationDynamicsScreen.button.1": "Динамика · Раскрыть запись динамики",
   "ConversationDynamicsScreen.button.2": "Динамика · Раскрыть раздел динамики",
