@@ -197,7 +197,7 @@ export function AppLockGate(props: {
           >
             Пропустить
           </button>
-          <p className={`mt-3 text-xs font-light text-center ${theme.textMuted}`}>Включить или поменять код можно в разделе «Контекст».</p>
+          <p className={`mt-3 text-xs font-light text-center ${theme.textMuted}`}>Включить или поменять код можно в разделе «Личный кабинет».</p>
         </div>
       )}
     </>
