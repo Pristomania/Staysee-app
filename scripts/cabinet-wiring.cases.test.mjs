@@ -21,11 +21,11 @@ describe('the list of documents in the cabinet', () => {
 });
 
 describe('the address in the cabinet', () => {
-  it('is shown at the top, before the plan card, in plain words', () => {
+  it('is shown at the top, before the sections, in plain words', () => {
     assert.match(read('src/lib/roomCopy.ts'), /signedInAs: 'Вы вошли как'/);
     const at = profile.indexOf('ROOM_COPY.signedInAs');
     assert.ok(at > 0, 'the line is there');
-    assert.ok(at < profile.indexOf('{counter && ('), 'above the plan card');
+    assert.ok(at < profile.indexOf('data-tour="cabinet-sections"'), 'above the sections');
     assert.match(profile, /\{user\?\.email && \(/);
     assert.match(profile, /\{user\.email\}/);
     assert.match(profile, /break-all/, 'a long address wraps instead of leaving the screen');
@@ -84,5 +84,25 @@ describe('a way into the cabinet from a conversation (06.12.2026)', () => {
       assert.ok(chat.includes(`data-usage-id="${id}"`) || menu.includes(`data-usage-id="${id}"`), `${id} is on the page`);
       assert.ok(controls.includes(`"${id}"`), `${id} is in the register`);
     }
+  });
+});
+
+describe('«Тарифы и лимиты» in the cabinet (06.12.2026)', () => {
+  it('the card with the limits at the top is gone; the counter stays on the screen «Тарифы»', () => {
+    assert.doesNotMatch(profile, /<UsageSummary/);
+    assert.doesNotMatch(profile, /renewalLine/);
+    assert.match(read('src/components/screens/TariffsScreen.tsx'), /<UsageSummary/);
+  });
+  it('a row «Тарифы и лимиты» opens the screen «Тарифы» (it never expands) and is the first of the sections', () => {
+    const row = profile.indexOf('title="Тарифы и лимиты"');
+    assert.ok(row > profile.indexOf('data-tour="cabinet-sections"'), 'inside the sections');
+    assert.ok(row < profile.indexOf('title="Динамика бесед"'), 'before the others');
+    const block = profile.slice(profile.lastIndexOf('<CabinetRow', row), profile.indexOf('/>', row));
+    assert.match(block, /navigateTo\('tariffs'\)/);
+    assert.doesNotMatch(block, /trailing=|expanded=/);
+  });
+  it('the row is known to the statistics of use', () => {
+    assert.match(read('src/components/CabinetRow.tsx'), /'Тарифы и лимиты':'tariffs'/);
+    assert.match(read('supabase/functions/_shared/productUsageCatalog.ts'), /'CabinetRow\.button\.1': \{[^}]*tariffs:'Тарифы и лимиты'/);
   });
 });
