@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { usageControlEvent } from '../src/lib/productUsage/client';
-import { USAGE_ACTIONS, usageActionScreens } from '../supabase/functions/_shared/productUsageCatalog';
+import { USAGE_ACTIONS, USAGE_SCREENS, usageActionScreens } from '../supabase/functions/_shared/productUsageCatalog';
+import {ROOM_COPY} from '../src/lib/roomCopy';
 import {PUBLIC_LEGAL_LINKS} from '../src/lib/publicSite';
 import {handleUsage} from '../supabase/functions/_shared/productUsage';
 
@@ -34,4 +35,11 @@ test('biometrics, dictation and editing controls keep their own meaning after in
  ['memory','memory.legacy.chat.expand','Старая память беседы'],['memory','memory.scope.expand','Где использовать память']]){
   assert.ok(usageControlEvent(screen,id,'click'),id); assert.ok(USAGE_ACTIONS[id].includes(label),id);
  }
+});
+test('new cabinet navigation and moved tariff row remain observable after PR414',()=>{
+ assert.ok(usageControlEvent('chat','ChatScreen.button.cabinet','click'));
+ assert.ok(usageControlEvent('chat','MobileChatActions.button.cabinet','click'));
+ assert.ok(usageControlEvent('profile','CabinetRow.button.1','click','tariffs'));
+ assert.equal(USAGE_SCREENS.profile,ROOM_COPY.contextTitle);
+ assert.ok(USAGE_ACTIONS['MainScreen.button.1'].toLocaleLowerCase('ru').includes(ROOM_COPY.contextTitle.toLocaleLowerCase('ru')));
 });

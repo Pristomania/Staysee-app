@@ -201,7 +201,7 @@ export const USAGE_CONTROLS: Record<string, string> = {
   "LoginScreen.button.4": "Вход · Восстановить пароль",
   "LoginScreen.button.5": "Вход · Войти",
   "LoginScreen.button.6": "Вход · Создать своё пространство",
-  "MainScreen.button.1": "Беседы · Контекст",
+  "MainScreen.button.1": "Беседы · Открыть личный кабинет",
   "MainScreen.button.2": "Беседы · Обновить список",
   "MainScreen.button.3": "Беседы · Посмотреть тарифы",
   "MainScreen.button.4": "Беседы · Начать беседу",

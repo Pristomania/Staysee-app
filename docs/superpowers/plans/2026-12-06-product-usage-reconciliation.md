@@ -10,6 +10,10 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-06-product-usage-reconciliation-design.md`.
 
+## Execution status, 06.12.2026
+
+Tasks 1–5 implemented and independently reviewed; Important findings fixed RED→GREEN. Final tree includes Claude navigation PR #414 / main c567f64f. The original task checklists below are the execution brief; commit/test evidence and deviations are recorded in `knowledge/codex-usage-reconciliation-implementation-2026-12-06.md`. Task 6 local verification is recorded there; full Supabase integration CI, publication and activation are separate pending gates, not silently marked complete. Textarea Enter stays newline; the full authenticated focused-button keyboard scenario is the one deferred minor.
+
 ## Global Constraints
 
 - No messages, replies, audio, clipboard contents, conversation/file names, parameterized URLs, personal facts or individual event timelines in analytics.
@@ -26,7 +30,7 @@
 ## Review Focus
 
 1. A user upgrades or gets a refund while voice/chat work runs: report its frozen trusted tier, without changing entitlement enforcement.
-2. A click handler, capture observer and Enter share a send path: one human attempt, one saved message, not two or three.
+2. The button handler and capture observer must not double-count one human attempt. Textarea Enter stays newline; focused native-button keyboard activation follows click. The full authenticated Enter/Space browser scenario remains a minor deferred check.
 3. Voice is stopped, chunked, retried or completed through fallback: retain actual resource consumption, never multiply user operations by chunks.
 4. A tariff/device/date filter or CSV exposes a small sensitive group indirectly: preserve the same suppression boundary everywhere.
 5. Collection is off, browser delivery is lost, the report hits a bound or device is unknown: no misleading zero, success claim or exact user count.
@@ -63,7 +67,7 @@
 
 **Interfaces:** Keep `trackUsage(event)` and `captureUsageScope()` as the session-safe entry points. Add a finite `UsageOutcome` value `cancelled`; only explicitly declared actions can emit attempts/results. No client-supplied duration, tariff, account ID, provider response or free-form reason. Use `chat.send.attempt`, `chat.send.blocked`, `chat.copy`, `voice.dictation.operation`, `voice.listen.operation` as semantic actions; map human labels in the definitions. DOM click and logical operation events are distinct metrics.
 
-- [ ] Write failing tests: button and Enter each emit one attempt; DOM capture does not add a second attempt; closed send emits a limit/tariff transition but no send attempt; clipboard success/refusal is tracked without text; late promise after account change is dropped; cancellation is not an error.
+- [ ] Write failing tests: the common button send path emits one attempt; DOM capture does not add a second attempt; closed send emits a limit/tariff transition but no send attempt; clipboard success/refusal is tracked without text; late promise after account change is dropped; cancellation is not an error. Do not introduce send-on-Enter behavior as part of analytics.
 - [ ] Run `node node_modules/tsx/dist/cli.mjs --test scripts/product-usage-client.cases.test.ts scripts/product-usage-operation-events.cases.test.ts` and confirm failures at the missing behavior.
 - [ ] Instrument the common send entry, not every request retry. Capture operation scope before async work; retain queue limits, short-lived batching, disabled-state behavior and no-persistence policy.
 - [ ] Instrument copy outcome and voice lifecycle at user-operation boundaries. A cached audio replay counts a new play action, not new generated seconds; chunks/fallback do not count as separate launches.

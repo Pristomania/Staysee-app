@@ -3,6 +3,11 @@ import {usageLabelV2} from '../../../supabase/functions/_shared/productUsageRepo
 import {SEMANTIC_USAGE_DEFINITIONS} from '../../../supabase/functions/_shared/productUsageDefinitions';
 import {USAGE_SCREENS} from './catalog';
 export const TARIFF_LABELS:Record<string,string>={free:'Знакомство',basic:'Стэйси тебя помнит',premium:'Стэйси тебя знает',visitor:'До входа',unknown:'Не определён'};
+export function isPurchaseUsageRowV2(row:UsageMetricV2):boolean{
+ return row.screen==='tariffs'||row.screen==='access-gate'||row.blocked>0
+  ||/^(Billing|Payment|PendingBilling|PurchaseReview|Subscription|Referral|FreeEnd|VoiceMinutesNotice)\./i.test(row.action)
+  ||row.action.endsWith('.tariffs')||['server.payment','chat.send.blocked','ProfileScreen.button.2'].includes(row.action);
+}
 export type TariffMetricV2='primary'|'views'|'clicks'|'successes'|'errors'|'cancelled'|'blocked'|'quantity'|'users';
 export const TARIFF_METRICS_V2:[TariffMetricV2,string][]=[['primary','Основной показатель'],['views','Открытия'],['clicks','Нажатия / попытки'],['successes','Завершено'],['errors','Ошибки'],['cancelled','Отмены'],['blocked','Запреты / лимиты'],['quantity','Ресурсные минуты'],['users','Пользователи ≈']];
 export function tariffMetricValueV2(row:UsageMetricV2,metric:TariffMetricV2):string{

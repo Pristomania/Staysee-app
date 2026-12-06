@@ -5,7 +5,7 @@ import {datePreset,moscowToday} from '../../../lib/productUsage/viewModels';
 import {USAGE_SCREENS} from '../../../lib/productUsage/catalog';
 import {usageRange,type UsageParams} from '../../../../supabase/functions/_shared/productUsageReport';
 import {USAGE_V2_CATALOGUE,usageLabelV2,type UsageMetricV2,type UsageReportV2,type UsageViewV2} from '../../../../supabase/functions/_shared/productUsageReportV2';
-import {minuteValue,usageCellsV2,usageCsvV2,tariffComparisonV2,TARIFF_LABELS,primaryUsageValueV2,usageChangeV2,canCompareUsageV2,tariffMetricValueV2,TARIFF_METRICS_V2,type TariffMetricV2} from '../../../lib/productUsage/viewModelsV2';
+import {minuteValue,usageCellsV2,usageCsvV2,tariffComparisonV2,TARIFF_LABELS,primaryUsageValueV2,usageChangeV2,canCompareUsageV2,tariffMetricValueV2,TARIFF_METRICS_V2,isPurchaseUsageRowV2,type TariffMetricV2} from '../../../lib/productUsage/viewModelsV2';
 
 const INPUT='min-w-0 max-w-full rounded border border-neutral-300 bg-white px-2 py-1.5 text-sm';
 const VIEWS:[UsageViewV2,string][]=[['overview','Обзор'],['actions','Разделы и кнопки'],['tiers','По тарифам'],['purchase','Покупка и ограничения'],['quality','Качество данных']];
@@ -35,7 +35,7 @@ export function UsageDashboard({onOpenBilling}:{onOpenBilling?:()=>void}={}){
  const comparable=(row:UsageMetricV2)=>!!data&&!!range&&canCompareUsageV2(row,data.meta,range.previousSince)&&(row.source!=='client'||clientEnabled);
  const rows=useMemo(()=>{
   const input=(data?.current??[]).filter(r=>`${usageLabelV2(r.action)} ${USAGE_SCREENS[r.screen]??''}`.toLocaleLowerCase('ru').includes(search.toLocaleLowerCase('ru'))
-   &&(view!=='purchase'||r.screen==='tariffs'||/Billing|Payment|Subscription|Referral|blocked|FreeEnd|server.payment/i.test(r.action)));
+   &&(view!=='purchase'||isPurchaseUsageRowV2(r)));
   return [...input].sort((a,b)=>{const x=a[sort],y=b[sort];if(x===null||y===null)return x===y?0:x===null?1:-1;return (ascending?1:-1)*(x-y)||a.key.localeCompare(b.key);});
  },[data,search,sort,ascending,view]);
  useEffect(()=>setPage(0),[key,search,sort,ascending]);

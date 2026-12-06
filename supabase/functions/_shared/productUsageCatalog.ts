@@ -4,7 +4,7 @@ import { SEMANTIC_USAGE_DEFINITIONS } from './productUsageDefinitions.ts';
 /** Only public, static labels belong here. Never derive an identifier from user data or DOM text. */
 export const USAGE_SCREENS: Record<string, string> = {
   welcome: 'Добро пожаловать', greeting: 'Знакомство', login: 'Вход', register: 'Регистрация',
-  'reset-password': 'Восстановление доступа', main: 'Беседы', chat: 'Чат', profile: 'Контекст и настройки',
+  'reset-password': 'Восстановление доступа', main: 'Беседы', chat: 'Чат', profile: 'Личный кабинет',
   'conversation-guide': 'Как начать беседу', memory: 'Память', 'conversation-dynamics': 'Динамика',
   'conversation-notes': 'Заметки', tariffs: 'Тарифы', privacy: 'Приватность', disclaimer: 'Дисклеймер',
   terms: 'Оферта', policy: 'Политика данных', consent: 'Согласие', 'referral-rules': 'Правила реферальной программы',
