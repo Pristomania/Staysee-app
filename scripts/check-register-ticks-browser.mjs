@@ -77,6 +77,35 @@ try {
   await page.screenshot({ path: `${OUT}/register-form.png`, fullPage: true });
   assert.deepEqual(errors, []);
   console.log('PASS the rows stay in order');
+
+  // 5. The captcha is not on the page while the agreements are ticked (owner, 06.12.2026, twice: a tap on the second tick set the captcha, and
+  // for a few seconds no tick answered). It is put there when the three required ticks are set, and stays.
+  const captchaThere = () => page.evaluate(() => !!document.querySelector('iframe[src*="smartcaptcha"], .smart-captcha, .SmartCaptcha-Overlay') || /Загружаем проверку/.test(document.body.innerText));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('[data-usage-id="WelcomeScreen.button.2"]').waitFor({ timeout: 20000 });
+  await page.getByText('Создать комнату', { exact: true }).first().click();
+  await page.waitForSelector('[data-usage-id="RegisterScreen.input.5"]');
+  await page.waitForTimeout(6000);
+  assert.equal(await captchaThere(), false, 'no captcha on the form while nothing is ticked');
+  for (const id of ['RegisterScreen.input.5', 'RegisterScreen.input.6']) {
+    const c = await centre(id);
+    await page.touchscreen.tap(c.x, c.y);
+    await page.waitForTimeout(400);
+    assert.equal(await captchaThere(), false, `no captcha after ${id}: two of the three are not enough`);
+  }
+  assert.deepEqual((await states()).slice(0, 2), [true, true]);
+  const third = await centre('RegisterScreen.input.7');
+  await page.touchscreen.tap(third.x, third.y);
+  await page.waitForFunction(() => !!document.querySelector('iframe[src*="smartcaptcha"], .smart-captcha, .SmartCaptcha-Overlay') || /Загружаем проверку/.test(document.body.innerText), null, { timeout: 15000 });
+  const fourth = await centre('MarketingConsentControl.input.1');
+  await page.touchscreen.tap(fourth.x, fourth.y);
+  await page.waitForTimeout(500);
+  assert.deepEqual(await states(), [true, true, true, true], 'all four ticks are set, the captcha did not take a tap');
+  const first = await centre('RegisterScreen.input.5');
+  await page.touchscreen.tap(first.x, first.y);
+  await page.waitForTimeout(300);
+  assert.equal(await captchaThere(), true, 'the captcha stays once it is there, even if a tick is taken back');
+  console.log('PASS the captcha comes only after the three required ticks, and stays'); 
 } finally {
   await browser.close();
   await server.close();

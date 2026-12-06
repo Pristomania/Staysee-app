@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -42,6 +42,13 @@ export function RegisterScreen() {
   const [acceptedMarketing, setAcceptedMarketing] = useState(draft?.acceptedMarketing ?? false);
 
   const canSubmit = confirmedAge18 && acceptedTerms && acceptedPd && !!captchaToken && !loading;
+
+  // The captcha is put on the page only once the three required agreements are ticked, and then stays (owner, 06.12.2026, twice: a tap on
+  // the second tick set the captcha by itself and for a few seconds no tick answered). While the person ticks, nothing of the captcha is
+  // on the page that a finger could reach.
+  const [captchaWanted, setCaptchaWanted] = useState(false);
+  const agreementsDone = confirmedAge18 && acceptedTerms && acceptedPd;
+  useEffect(() => { if (agreementsDone) setCaptchaWanted(true); }, [agreementsDone]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -267,7 +274,9 @@ export function RegisterScreen() {
             <p className="text-red-400/75 text-xs font-light pt-0.5">{error}</p>
           )}
 
-          <div className={theme.textSecondary}><SmartCaptcha onToken={setCaptchaToken} resetKey={captchaReset} /></div>
+          {captchaWanted
+            ? <div className={theme.textSecondary}><SmartCaptcha onToken={setCaptchaToken} resetKey={captchaReset} /></div>
+            : <div aria-hidden="true" style={{ height: 120 }} />}
           {/* Submit */}
           <button data-usage-id="RegisterScreen.button.9"
             type="submit"
