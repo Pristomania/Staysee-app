@@ -30,6 +30,12 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch makes the older, still running run pointless: it is cancelled, so a quick series of pushes
+# is paid once (06.12.2026: the free CI minutes of a closed repository are limited).
+concurrency:
+  group: db-integration-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   db-integration:
     runs-on: ubuntu-latest

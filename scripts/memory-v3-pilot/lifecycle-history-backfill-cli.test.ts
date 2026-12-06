@@ -12,8 +12,12 @@ const USER_ID = '11111111-1111-4111-8111-111111111111';
 const CONVERSATION_ID = '22222222-2222-4222-8222-222222222222';
 const MESSAGE_ID = '33333333-3333-4333-8333-333333333333';
 const NOW_MS = Date.parse('2026-09-22T12:00:00.000Z');
-const PRICE_PATH = 'C:\\safe\\price.json';
-const OUTPUT_PATH = 'C:\\safe\\history-backfill.json';
+// Absolute paths valid on this machine: C:\safe\... on Windows, /safe/... elsewhere (these checks also run on Linux).
+function winOrPosix(dir: string, name: string): string {
+  return process.platform === 'win32' ? `C:\\${dir}\\${name}` : `/${dir}/${name}`;
+}
+const PRICE_PATH = winOrPosix('safe', 'price.json');
+const OUTPUT_PATH = winOrPosix('safe', 'history-backfill.json');
 const PRICE = {
   route: [{
     model: LIFECYCLE_HISTORY_PRIMARY_MODEL,
@@ -188,7 +192,7 @@ describe('Memory V3 lifecycle history backfill CLI', () => {
       [...INSPECT_ARGV, '--profile', 'memory-v3-lifecycle-history-backfill-v1'],
       [INSPECT_ARGV[0], ...INSPECT_ARGV.slice(3), ...INSPECT_ARGV.slice(1, 3)],
       INSPECT_ARGV.map((entry) => entry === PRICE_PATH ? 'price.json' : entry),
-      INSPECT_ARGV.map((entry) => entry === PRICE_PATH ? 'C:\\safe\\price.txt' : entry),
+      INSPECT_ARGV.map((entry) => entry === PRICE_PATH ? winOrPosix('safe', 'price.txt') : entry),
       Object.assign([...INSPECT_ARGV], { extra: 'x' }),
       Object.defineProperty([...INSPECT_ARGV], '0', { enumerable: true, get() { return '--inspect-source'; } }),
       Object.assign([...INSPECT_ARGV], { [Symbol('raw')]: 'x' }),
