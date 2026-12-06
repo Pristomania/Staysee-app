@@ -17,6 +17,7 @@ import { AGE_18_META } from '../../lib/consents';
 import { ACCENT_TEXT_CLASS, AppContainer, LAYOUT_FORM_INNER_CLASS } from '../layout';
 import { PASSWORD_MIN_LENGTH, PASSWORD_TOO_SHORT } from '../../lib/passwordRules';
 import { SmartCaptcha } from '../auth/SmartCaptcha';
+import { CONSENT_TICK_BOX_CLASS, CONSENT_TICK_ZONE_CLASS } from '../auth/consentTick';
 import { MarketingConsentControl } from '../marketing/MarketingConsentControl';
 import { EMAIL_MARKETING_META } from '../../content/marketingConsent';
 
@@ -201,24 +202,24 @@ export function RegisterScreen() {
           </div>
 
           <label className="flex items-start gap-3 pt-1 cursor-pointer group">
-            <input data-usage-id="RegisterScreen.input.5"
+            <span className={CONSENT_TICK_ZONE_CLASS}><input data-usage-id="RegisterScreen.input.5"
               type="checkbox"
               checked={confirmedAge18}
               onChange={(e) => setConfirmedAge18(e.target.checked)}
-              className="mt-1 w-4 h-4 rounded border border-white/20 bg-transparent accent-[#c9a96e] flex-shrink-0"
-            />
+              className={CONSENT_TICK_BOX_CLASS}
+            /></span>
             <span className={`${theme.textMuted} text-xs font-light leading-[1.65] group-hover:opacity-90`}>
               {ROOM_COPY.age18Confirm}
             </span>
           </label>
 
           <label className="flex items-start gap-3 cursor-pointer group">
-            <input data-usage-id="RegisterScreen.input.6"
+            <span className={CONSENT_TICK_ZONE_CLASS}><input data-usage-id="RegisterScreen.input.6"
               type="checkbox"
               checked={acceptedTerms}
               onChange={(e) => setAcceptedTerms(e.target.checked)}
-              className="mt-1 w-4 h-4 rounded border border-white/20 bg-transparent accent-[#c9a96e] flex-shrink-0"
-            />
+              className={CONSENT_TICK_BOX_CLASS}
+            /></span>
             <span className={`${theme.textMuted} text-xs font-light leading-[1.65] group-hover:opacity-90`}>
               Я принимаю{' '}
               <PublicDocumentLink
@@ -241,12 +242,12 @@ export function RegisterScreen() {
           </label>
 
           <label className="flex items-start gap-3 cursor-pointer group">
-            <input data-usage-id="RegisterScreen.input.7"
+            <span className={CONSENT_TICK_ZONE_CLASS}><input data-usage-id="RegisterScreen.input.7"
               type="checkbox"
               checked={acceptedPd}
               onChange={(e) => setAcceptedPd(e.target.checked)}
-              className="mt-1 w-4 h-4 rounded border border-white/20 bg-transparent accent-[#c9a96e] flex-shrink-0"
-            />
+              className={CONSENT_TICK_BOX_CLASS}
+            /></span>
             <span className={`${theme.textMuted} text-xs font-light leading-[1.65] group-hover:opacity-90`}>
               Даю{' '}
               <PublicDocumentLink
