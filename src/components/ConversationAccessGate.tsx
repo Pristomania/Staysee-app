@@ -55,6 +55,6 @@ export function ConversationAccessGate({identityKey,verified,planFailed=false,co
   <h1 className={`text-base font-light ${theme.textPrimary}`}>Ваши данные сохранены</h1>
   <p className={`mt-2 text-sm font-light leading-relaxed ${theme.textSecondary}`}>{requirePaid?'Раздел будет доступен после оплаты.':'Беседа будет доступна после оплаты.'}</p>
   <button data-usage-id="ConversationAccessGate.button.1" type="button" className={`mt-6 w-full rounded-xl border px-4 py-3 text-sm font-light transition-colors ${theme.btnBg} ${theme.btnBgHover} ${theme.btnBorder} ${theme.btnBorderHover} ${theme.btnText}`} onClick={onPlans}>Посмотреть тарифы</button>
-  <button data-usage-id="ConversationAccessGate.button.2" type="button" className={`mt-2 w-full rounded-xl px-4 py-3 text-sm font-light transition-colors ${theme.textSecondary} ${theme.surfaceHover}`} onClick={onBack}>Назад</button>
+  <button data-usage-id="access.back" type="button" className={`mt-2 w-full rounded-xl px-4 py-3 text-sm font-light transition-colors ${theme.textSecondary} ${theme.surfaceHover}`} onClick={onBack}>Назад</button>
  </section></div>;
 }

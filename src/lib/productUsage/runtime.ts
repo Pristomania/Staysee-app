@@ -1,5 +1,6 @@
 import { UsageQueue } from './client';
 import type { ProductUsageEvent } from './catalog';
+import { createUsageOperation, type UsageOperationAction } from './operations';
 
 let active = false;
 const queue = new UsageQueue({
@@ -34,4 +35,5 @@ export function captureUsageScope(): (event: ProductUsageEvent) => void {
   return event => { if (active) record(event); };
 }
 export function flushUsage(): void { if (active) void queue.flush(); }
+export function startUsageOperation(action: UsageOperationAction) { return createUsageOperation(action, captureUsageScope()); }
 export function clearUsage(): void { active = false; queue.clear(); }

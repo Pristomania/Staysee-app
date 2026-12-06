@@ -756,7 +756,7 @@ export function MemoryScreen() {
 
                   {showLegacyCompatibility && (
                     <details className={`${cardBase} overflow-hidden opacity-80`}>
-                      <summary data-usage-id="MemoryScreen.summary.12" className={`cursor-pointer list-none py-3 flex items-center gap-3 ${theme.surfaceHover}`}>
+                      <summary data-usage-id="memory.legacy.chat.expand" className={`cursor-pointer list-none py-3 flex items-center gap-3 ${theme.surfaceHover}`}>
                         <History className={`w-4 h-4 ${theme.textMuted} shrink-0`} strokeWidth={1.5} />
                         <span className={`${theme.textSecondary} text-sm font-light flex-1`}>
                           Старая память беседы — для сравнения
@@ -868,7 +868,7 @@ export function MemoryScreen() {
 
               {capabilities.showProfileBulkControl && (
                 <details className={`mt-8 border-t pt-4 ${theme.border}`}>
-                  <summary data-usage-id="MemoryScreen.summary.14" className={`cursor-pointer text-sm ${theme.textSecondary}`}>Где использовать эту память</summary>
+                  <summary data-usage-id="memory.scope.expand" className={`cursor-pointer text-sm ${theme.textSecondary}`}>Где использовать эту память</summary>
                   <CrossMemoryToggle plain cardClass={cardBase} onChanged={() => void load()} />
                 </details>
               )}

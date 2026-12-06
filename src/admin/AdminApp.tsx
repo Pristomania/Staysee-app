@@ -113,7 +113,7 @@ export function AdminApp() {
           </button>
         </header>
         {tab === 'overview' && <OverviewSection />}
-        {tab === 'product_usage' && <UsageSection />}
+        {tab === 'product_usage' && <UsageSection onOpenBilling={()=>setTab('billing')}/>}
         {tab === 'people' && <PeopleSection />}
         {tab === 'costs' && <CostsSection />}
         {tab === 'billing' && <BillingSection />}

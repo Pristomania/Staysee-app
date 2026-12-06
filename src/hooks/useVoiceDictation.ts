@@ -6,6 +6,7 @@ import {
   type VoiceDictationController,
 } from '../lib/voiceDictationController';
 import { shouldApplyVoiceSnapshot } from '../lib/chatVoiceIntegration';
+import { startUsageOperation } from '../lib/productUsage/runtime';
 import { createDeferredVoiceDisposer } from '../lib/voiceDictationLifecycle';
 import { browserVoiceModelCacheDeps, isVoiceModelCached } from '../lib/voiceModelCache';
 import {
@@ -39,6 +40,7 @@ export function useVoiceDictation(options: {
   const controllerRef = useRef<VoiceDictationController | null>(null);
   if (!controllerRef.current) {
     controllerRef.current = createVoiceDictationController({
+      beginOperation: () => startUsageOperation('voice.dictation.operation'),
       adapter: createHybridDictationAdapter({
         device: createLocalVoiceDictationAdapter(),
         cloud: createCloudDictationAdapter({

@@ -68,6 +68,7 @@ import { resizeChatComposer } from '../../lib/chatComposerLayout';
 import { useVoiceDictation } from '../../hooks/useVoiceDictation';
 import { useCloudVoice } from '../../hooks/useCloudVoice';
 import { ListenButton } from '../chat/ListenButton';
+import { trackUsage,startUsageOperation } from '../../lib/productUsage/runtime';
 import { VoiceDictationBar } from '../chat/VoiceDictationBar';
 import { VoiceDownloadConsent } from '../chat/VoiceDownloadConsent';
 import { VoiceFirstListenCard } from '../chat/VoiceFirstListenCard';
@@ -254,6 +255,7 @@ export function ChatScreen() {
   const chatScrollInitRef = useRef<string | null>(null);
   const sendLockRef = useRef(false);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const sendUsageRef = useRef<ReturnType<typeof startUsageOperation>|null>(null);
   const generationEpochRef = useRef(0);
   const [sendError, setSendError] = useState<string | null>(null);
   const cloudVoice = useCloudVoice(user?.id ?? null, currentConversation?.id ?? null);
@@ -756,6 +758,7 @@ export function ChatScreen() {
   }, []);
 
   const cancelActiveGeneration = useCallback(() => {
+    sendUsageRef.current?.('cancelled');
     generationEpochRef.current += 1;
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
@@ -935,6 +938,8 @@ export function ChatScreen() {
     abortControllerRef.current = abortController;
     const revoke=()=>{lease?.setDraft(convId,pendingDraftRef.current||content);generationEpochRef.current+=1;abortController.abort();if(streamTimerRef.current)clearTimeout(streamTimerRef.current);};
     if(lease?.signal.aborted||lease?.isCurrent()===false)return;
+    const finishUsage=startUsageOperation('chat.send.attempt');
+    sendUsageRef.current=finishUsage;
     lease?.signal.addEventListener('abort',revoke,{once:true});
 
     pendingDraftRef.current = content;
@@ -966,8 +971,9 @@ export function ChatScreen() {
     patchMessages((prev) => [...prev.filter((m) => m.id !== 'greeting'), tempMsg]);
     followTailAfterPaint();
 
-    const failSend = (userMessage: string) => {
+    const failSend = (userMessage: string, outcome:'error'|'blocked'='error') => {
       if (epoch !== generationEpochRef.current) return;
+      finishUsage(outcome);
       // The message did not go: whether it was counted, the counter says.
       setLastFreeSent(null);
       setSendError(userMessage);
@@ -1056,6 +1062,7 @@ export function ChatScreen() {
               dated ??
                 aiResult.userMessage ??
                 'Сейчас не могу ответить. Попробуй ещё раз.',
+              aiResult.status==='rate_limit'||aiResult.status==='limit_error'?'blocked':'error',
             );
             if (aiResult.supportReport) setSupportReport('offer');
             return;
@@ -1174,6 +1181,7 @@ export function ChatScreen() {
           commitAssistantReply(finalAiMsg, epoch);
         }, 420);
       }
+      finishUsage('success');
     } catch (err) {
       if (isAiRequestAborted(err) || epoch !== generationEpochRef.current) {
         return;
@@ -1181,6 +1189,8 @@ export function ChatScreen() {
       console.error('[chat] send failed:', err);
       failSend(err instanceof Error&&err.message==='turn_not_saved'?'Ответ не удалось сохранить. Текст сообщения возвращён в поле ввода. Попробуй ещё раз.':'Сейчас не могу ответить. Попробуй ещё раз.');
     } finally {
+      finishUsage('cancelled'); // Only unfinished/aborted attempts; the first terminal outcome wins.
+      if(sendUsageRef.current===finishUsage)sendUsageRef.current=null;
       lease?.signal.removeEventListener('abort',revoke);
       if (epoch === generationEpochRef.current) {
         setQueued(false);
@@ -2069,7 +2079,7 @@ ${built.message}` : built.message));
                     className={`chat-compose-input min-w-0 flex-1 bg-transparent px-1 py-2 outline-none resize-none font-light text-[15px] leading-relaxed ${theme.inputText} ${theme.inputPlaceholder}`}
                   />
                   {!sending && (
-                    <button data-usage-id="ChatScreen.button.16"
+                    <button data-usage-id="voice.dictation.click"
                       type="button"
                       onClick={() => (has('voiceInput') ? handleVoicePress() : openPaywall())}
                       disabled={fileReading || imagePreparing || voiceConsentOpen || !canStartVoiceDictation({
@@ -2097,7 +2107,7 @@ ${built.message}` : built.message));
                     // reply has come, a press leads to the tariffs.
                     <button
                       type="button"
-                      onClick={() => { if (!sending) navigateTo('tariffs'); }}
+                      onClick={() => { if (!sending) { trackUsage({screen:'chat',action:'chat.send.blocked',outcome:'click'}); navigateTo('tariffs'); } }}
                       aria-label="Отправить"
                       aria-disabled="true"
                       data-closed-send
@@ -2113,7 +2123,7 @@ ${built.message}` : built.message));
                     <button
                       type="button"
                       onClick={handleStop}
-                      data-usage-id="ChatScreen.button.18"
+                      data-usage-id="chat.answer.stop"
                       aria-label="Остановить ответ"
                       className={`flex h-10 w-8 shrink-0 items-center justify-center rounded-lg transition-all duration-200 border border-[#c9a96e]/25 bg-[#c9a96e]/8 hover:bg-[#c9a96e]/14`}
                     >
@@ -2129,13 +2139,13 @@ ${built.message}` : built.message));
                       disabled
                       aria-label="Стейси отвечает"
                       data-waiting
-                      data-usage-id="ChatScreen.button.19"
+                      data-usage-id="chat.answer.pending"
                       className={`flex h-10 w-8 shrink-0 items-center justify-center rounded-lg ${theme.surface}`}
                     >
                       <span className={`h-3.5 w-3.5 animate-spin rounded-full border ${theme.spinnerBorder} ${theme.spinnerTop}`} />
                     </button>
                   ) : (
-                    <button data-usage-id="ChatScreen.button.20"
+                    <button data-usage-id="chat.send.click"
                       type="button"
                       onClick={() => void handleSend()}
                       disabled={(!inputValue.trim() && attachedImages.length === 0) || lengthState.tooLong || fileReading || imagePreparing}
@@ -2264,7 +2274,7 @@ function MessageRow({
           ))}
         </div>
         <div className="mt-1 flex items-center gap-2">
-          <CopyMessageButton text={msg.content} mutedClass={theme.textMuted} />
+          <CopyMessageButton kind="user" text={msg.content} mutedClass={theme.textMuted} />
           {timestamp && <span className={`text-[10px] font-light tabular-nums opacity-45 ${theme.textMuted}`}>{timestamp}</span>}
         </div>
       </div>
@@ -2273,7 +2283,7 @@ function MessageRow({
 
   const messageActions = <>
     {listen && <ListenButton {...listen} mutedClass={theme.textMuted} />}
-    <CopyMessageButton text={prepareAiDisplayText(msg.content)} mutedClass={theme.textMuted} />
+    <CopyMessageButton kind="assistant" text={prepareAiDisplayText(msg.content)} mutedClass={theme.textMuted} />
     {timestamp && <span className={`text-[10px] font-light tabular-nums whitespace-nowrap opacity-45 ${theme.textMuted}`}>{timestamp}</span>}
   </>;
 
