@@ -20,7 +20,11 @@ const DATASET_PATH = new URL('./memory-v3-synthetic-lifecycle.v1.json', import.m
 const CLI_PATH = new URL('./lifecycle-model-benchmark-cli.ts', import.meta.url);
 const profile = getLifecycleModelBenchmarkProfile(LIFECYCLE_MODEL_BENCHMARK_PROFILE_ID);
 const API_KEY = 'test-key-lifecycle-cli';
-const ENV_PATH = 'C:\\synthetic\\lifecycle.env';
+// Absolute paths valid on this machine: C:\safe\... on Windows, /safe/... elsewhere (these checks also run on Linux).
+function winOrPosix(dir: string, name: string): string {
+  return process.platform === 'win32' ? `C:\\${dir}\\${name}` : `/${dir}/${name}`;
+}
+const ENV_PATH = winOrPosix('synthetic', 'lifecycle.env');
 const RAW_SENTINEL = 'RAW_LIFECYCLE_CLI_SECRET_SENTINEL';
 
 function loadDataset(): unknown {

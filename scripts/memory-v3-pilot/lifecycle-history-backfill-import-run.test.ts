@@ -14,8 +14,12 @@ import type { MemoryV3LifecycleReconcileRequest } from '../../supabase/functions
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const IMPORT_ID = '99999999-9999-4999-8999-999999999999';
-const ARTIFACT_PATH = 'C:\\safe\\history-backfill.json';
-const REVIEW_PATH = 'C:\\safe\\history-backfill-review.json';
+// Absolute paths valid on this machine: C:\safe\... on Windows, /safe/... elsewhere (these checks also run on Linux).
+function winOrPosix(dir: string, name: string): string {
+  return process.platform === 'win32' ? `C:\\${dir}\\${name}` : `/${dir}/${name}`;
+}
+const ARTIFACT_PATH = winOrPosix('safe', 'history-backfill.json');
+const REVIEW_PATH = winOrPosix('safe', 'history-backfill-review.json');
 const ARGV = [
   '--import-reviewed-history',
   '--artifact-file', ARTIFACT_PATH,
@@ -181,7 +185,7 @@ describe('lifecycle history import-only runner', () => {
     for (const argv of [
       [], [...ARGV, '--extra'], ARGV.slice(0, -1),
       ARGV.map((value) => value === ARTIFACT_PATH ? 'relative.json' : value),
-      ARGV.map((value) => value === REVIEW_PATH ? 'C:\\safe\\review.txt' : value),
+      ARGV.map((value) => value === REVIEW_PATH ? winOrPosix('safe', 'review.txt') : value),
       [...ARGV, '--artifact-file', ARTIFACT_PATH],
     ]) {
       const h = await harness(argv);

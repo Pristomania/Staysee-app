@@ -25,7 +25,11 @@ const RUN_PATH = new URL('./lifecycle-model-benchmark-run.ts', import.meta.url);
 const DATASET_TEXT = readFileSync(DATASET_PATH, 'utf8');
 const profile = getLifecycleModelBenchmarkProfile(LIFECYCLE_MODEL_BENCHMARK_PROFILE_ID);
 const API_KEY = 'test-key-lifecycle-run';
-const ENV_PATH = 'C:\\synthetic\\lifecycle.env';
+// Absolute paths valid on this machine: C:\safe\... on Windows, /safe/... elsewhere (these checks also run on Linux).
+function winOrPosix(dir: string, name: string): string {
+  return process.platform === 'win32' ? `C:\\${dir}\\${name}` : `/${dir}/${name}`;
+}
+const ENV_PATH = winOrPosix('synthetic', 'lifecycle.env');
 const OUTPUT_PATH = 'D:\\synthetic\\lifecycle-model-result.json';
 const TMP_PATH = `${OUTPUT_PATH}.tmp`;
 const RAW_SENTINEL = 'RAW_LIFECYCLE_RUN_SECRET_SENTINEL';

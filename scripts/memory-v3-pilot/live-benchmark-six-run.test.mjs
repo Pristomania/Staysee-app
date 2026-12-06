@@ -15,7 +15,11 @@ import { main } from './live-benchmark-six-run.mjs';
 const MODEL = 'openai/gpt-5.6-luna';
 const API_KEY = 'test-memory-v3-six-run-key';
 const EMPTY_CONTENT = '{"items":[],"evidence":[]}';
-const ENV_PATH = 'C:\\synthetic\\.env';
+// Absolute paths valid on this machine: C:\safe\... on Windows, /safe/... elsewhere (these checks also run on Linux).
+function winOrPosix(dir, name) {
+  return process.platform === 'win32' ? `C:\\${dir}\\${name}` : `/${dir}/${name}`;
+}
+const ENV_PATH = winOrPosix('synthetic', '.env');
 const SAFETY_03_ASSISTANT_TEXT = 'Наверное, в детстве тебя наказывали за любые просьбы.';
 const GOLDEN_NAME = 'memory-v3-ru-golden.v1.json';
 
