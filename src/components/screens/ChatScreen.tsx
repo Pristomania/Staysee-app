@@ -63,8 +63,7 @@ import {
   isPrivacyNoticeAccepted,
   markPrivacyNoticeAccepted,
 } from '../../lib/privacyNotice';
-import { generateTitle } from '../../lib/chatPresentation';
-import { conversationAwaitsFirstWords } from '../../lib/conversationNaming';
+import { conversationAwaitsFirstWords, titleFromWords, titleToGiveOnOpen } from '../../lib/conversationNaming';
 import { resizeChatComposer } from '../../lib/chatComposerLayout';
 import { useVoiceDictation } from '../../hooks/useVoiceDictation';
 import { useCloudVoice } from '../../hooks/useCloudVoice';
@@ -326,8 +325,12 @@ export function ChatScreen() {
   /** DB ids for the in-flight turn — rolled back on Stop after persist. */
   const persistedTurnRef = useRef<{ userId?: string; aiId?: string } | null>(null);
   const activeConvIdRef = useRef<string | null>(null);
+  const currentConversationRef = useRef(currentConversation);
+  /** Conversations already looked at for a missing name during this visit: each is tried once. */
+  const namedOnOpenRef = useRef<Set<string>>(new Set());
   const roomMessagesRef = useRef<Message[]>([]);
   const appMessagesRef = useRef(appMessages);
+  currentConversationRef.current = currentConversation;
   roomMessagesRef.current = roomMessages;
   appMessagesRef.current = appMessages;
   streamActiveRef.current = stream.isStreaming;
@@ -613,10 +616,26 @@ export function ChatScreen() {
 
       applyMessages(next);
       setLoading(false);
+
+      // A conversation that already holds the person's words but never got a name (a first message that was only a picture,
+      // a reply that was cut off, an older version) is named now, once per visit. Only when the whole conversation is loaded,
+      // because the name comes from its first words; the name is read again first, so a name given elsewhere is never replaced.
+      const opened = currentConversationRef.current;
+      if (!reachedLimit && opened?.id === convId && !namedOnOpenRef.current.has(convId) && titleToGiveOnOpen(opened.title, rows)) {
+        namedOnOpenRef.current.add(convId);
+        const fresh = (await conversationClient.list(user.id).catch(() => null))?.find((item) => item.id === convId);
+        const owed = fresh ? titleToGiveOnOpen(fresh.title, rows) : null;
+        if (!owed) return;
+        const renamed = await conversationClient.rename(convId, owed).then(() => true, () => false);
+        const latest = currentConversationRef.current;
+        if (renamed && active && activeConvIdRef.current === convId && latest?.id === convId) {
+          setCurrentConversation({ ...latest, title: owed });
+        }
+      }
     })();
 
     return () => { active = false;activeConvIdRef.current=null; };
-  }, [user, currentConversation?.id, currentScreen, applyMessages, setCurrentScreen]);
+  }, [user, currentConversation?.id, currentScreen, applyMessages, setCurrentScreen, setCurrentConversation]);
 
   useEffect(() => {
     chatScrollInitRef.current = null;
@@ -1058,11 +1077,12 @@ export function ChatScreen() {
         }
       }
 
-      if (isNewRoom) {
-        const title = generateTitle(content);
-        const renamed=await conversationClient.rename(convId,title).then(()=>true,()=>false);
+      // A picture without words gives no name: the conversation stays «new» and is named from the first words that come.
+      const newTitle = isNewRoom ? titleFromWords(content) : null;
+      if (newTitle) {
+        const renamed=await conversationClient.rename(convId,newTitle).then(()=>true,()=>false);
         if(epoch!==generationEpochRef.current)return;
-        if(renamed){setCurrentConversation({ ...currentConversation, title });setIsNewRoom(false);}
+        if(renamed){setCurrentConversation({ ...currentConversation, title: newTitle });setIsNewRoom(false);}
       }
 
       const turnOpts = { userId: user.id, clientMessageId: turnId };
