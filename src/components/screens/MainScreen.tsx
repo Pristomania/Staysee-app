@@ -273,11 +273,13 @@ export function ConversationListScreen({userId,tier,planLoaded,maxConversations,
           <div className={`${interfaceSize === 100 ? 'order-2 col-span-1' : 'order-3 col-span-2'} sm:order-2 sm:col-span-1`}><ThemePicker compact inline dense={interfaceSize === 100} /></div>
           <button data-usage-id="MainScreen.button.1"
             onClick={() => navigateTo('profile')}
-            aria-label="Контекст"
+            aria-label="Личный кабинет"
+            title="Личный кабинет"
             data-tour="cabinet"
-            className={`${interfaceSize === 100 ? 'order-3 p-2 min-[380px]:p-2.5' : 'order-2 p-2.5'} sm:order-3 sm:p-2.5 rounded-lg ${theme.surface} ${theme.surfaceHover} transition-colors duration-200`}
+            className={`${interfaceSize === 100 ? 'order-3 p-2 min-[380px]:p-2.5' : 'order-2 p-2.5'} sm:order-3 sm:p-2.5 rounded-lg flex items-center gap-2 ${theme.surface} ${theme.surfaceHover} transition-colors duration-200`}
           >
-            <User className={`${interfaceSize === 100 ? 'w-5 h-5' : 'w-4 h-4'} ${theme.textSecondary}`} strokeWidth={1.5} />
+            <User className={`${interfaceSize === 100 ? 'w-5 h-5' : 'w-4 h-4'} shrink-0 ${theme.textSecondary}`} strokeWidth={1.5} />
+            <span className={`hidden sm:inline whitespace-nowrap text-sm font-light ${theme.textSecondary}`}>Личный кабинет</span>
           </button>
         </div>
 

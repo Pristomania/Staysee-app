@@ -40,6 +40,8 @@ interface AppContextType {
   setCurrentScreen: (screen: Screen) => void;
   navigateTo: (screen: Screen, options?: NavigateOptions) => void;
   navigateBack: () => void;
+  /** The screen the person was on when they opened «Тарифы»: the arrow there says where it leads (null until they open it). */
+  tariffsCameFrom: Screen | null;
   /** Auth / guard redirects — replaceState, never push. */
   replaceNavigation: (screen: Screen, options?: Omit<NavigateOptions, 'replace'>) => void;
   applyHistoryState: (state: AppHistoryState) => void;
@@ -84,6 +86,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [notesReturnScreen, setNotesReturnScreen] = useState<'chat' | 'profile'>('chat');
   const [dynamicsReturnScreen, setDynamicsReturnScreen] = useState<'chat' | 'profile'>('chat');
   const [legalReturnScreen, setLegalReturnScreen] = useState<Screen>('profile');
+  const [tariffsCameFrom, setTariffsCameFrom] = useState<Screen | null>(null);
   const [currentConversation, setCurrentConversation] = useState<Conversation | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -176,6 +179,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCurrentConversation(null);
       }
 
+      if (screen === 'tariffs') setTariffsCameFrom(currentScreenRef.current);
       setCurrentScreen(screen);
     },
     [],
@@ -306,6 +310,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCurrentScreen,
         navigateTo,
         navigateBack,
+        tariffsCameFrom,
         replaceNavigation,
         applyHistoryState,
         popNavigationRef,

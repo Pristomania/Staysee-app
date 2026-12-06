@@ -41,3 +41,24 @@ describe('the way back from the payment page (06.12.2026)', () => {
     assert.ok(mark > 0 && submit > mark, 'the mark is written before the form is submitted');
   });
 });
+
+describe('the name and the way back (06.12.2026)', () => {
+  const main = read('src/components/screens/MainScreen.tsx');
+  it('the cabinet button on the list says «Личный кабинет», with words on a wide screen', () => {
+    assert.match(main, /aria-label="Личный кабинет"/);
+    assert.doesNotMatch(main, /aria-label="Контекст"/);
+    assert.match(main, /title="Личный кабинет"/);
+    assert.match(main, /<span className=\{`hidden sm:inline[^`]*`\}>Личный кабинет<\/span>/);
+  });
+  it('the cabinet arrow says where it leads, from one place', () => {
+    assert.match(profile, /backText=\{CABINET_BACK_TEXT\}/);
+    assert.doesNotMatch(profile, /backText="К беседам"/);
+  });
+  it('the arrow of «Тарифы» tells where the person came from', () => {
+    const tariffs = read('src/components/screens/TariffsScreen.tsx');
+    assert.match(tariffs, /backText=\{product \? undefined : tariffsBackText\(tariffsCameFrom\)\}/);
+    const context = read('src/context/AppContext.tsx');
+    assert.match(context, /tariffsCameFrom: Screen \| null;/);
+    assert.match(context, /if \(screen === 'tariffs'\) setTariffsCameFrom\(currentScreenRef\.current\);/);
+  });
+});

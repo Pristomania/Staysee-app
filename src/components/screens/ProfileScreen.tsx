@@ -29,6 +29,7 @@ import { AndroidAppDownload } from '../AndroidAppDownload';
 import { LeaveRoomSection } from '../LeaveRoomSection';
 import { EmailMarketingPreferences } from '../marketing/EmailMarketingPreferences';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
+import { CABINET_BACK_TEXT } from '../../lib/backLabels';
 
 export function ProfileScreen() {
   const { signOut, user } = useAuth();
@@ -66,7 +67,7 @@ export function ProfileScreen() {
           title={ROOM_COPY.contextTitle}
           subtitle={ROOM_COPY.contextSubtitle}
           backLabel="К беседам"
-          backText="К беседам"
+          backText={CABINET_BACK_TEXT}
           backTour="cabinet-back"
         />
       )}
