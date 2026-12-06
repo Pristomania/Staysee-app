@@ -7,7 +7,7 @@ export function createCheckoutExpiryPoller(options:Options){
  let disposed=false,requested=false,timer:unknown=null;
  const clear=()=>{if(timer!==null){options.cancel(timer);timer=null;}};
  const next=()=>options.orders.filter(o=>['resumable','checking'].includes(o.disposition))
-  .map(o=>{const b=options.budget.get(o.orderId);return{id:o.orderId,used:b?.used??0,at:Math.max(Date.parse(o.expiresAt),b?b.last+15000:-Infinity)};})
+  .map(o=>{const b=options.budget.get(o.orderId),expiry=Date.parse(o.expiresAt);return{id:o.orderId,used:b?.used??0,at:b?Math.max(expiry+120000,b.last+60000):expiry};})
   .filter(o=>Number.isFinite(o.at)&&o.used<6).sort((a,b)=>a.at-b.at)[0];
  const schedule=()=>{
   clear();if(disposed||requested||!options.isVisible())return;const candidate=next();if(!candidate)return;

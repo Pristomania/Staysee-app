@@ -25,3 +25,9 @@ test('one expiry read waits for owner refresh/remount rather than overlapping in
  const f=fixture();const p=f.start();p.start();f.fire();assert.equal(f.count,1);
  f.clock(20000);p.start();p.visibilityChanged();assert.equal(f.at,undefined);assert.equal(f.count,1);p.dispose();
 });
+
+test('expiry refresh leaves a read at two-minute provider grace rather than spending all reads before it',()=>{
+ const f=fixture();let p=f.start();p.start();f.fire();p.dispose();
+ p=f.start();p.start();assert.equal(f.at,121000);f.fire();assert.equal(f.count,2);p.dispose();
+ p=f.start();p.start();assert.equal(f.at,181000);p.dispose();
+});

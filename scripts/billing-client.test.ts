@@ -5,6 +5,11 @@ const path=new URL('../src/lib/billingClient.ts',import.meta.url);
 const lib=existsSync(path)?await import(path.href):null;
 const user='11111111-1111-4111-8111-111111111111',order='22222222-2222-4222-8222-222222222222';
 const cart={productId:'basic',addVoice:false,offerHash:'a'.repeat(64),recurringText:'Explicit monthly consent',fiscalText:'Explicit receipt terms'};
+
+test('unresolved earlier checkout is an explicit precreation refusal, not an ambiguous new payment',async()=>{
+ const api=lib.createBillingApi({baseUrl:'https://app.example.invalid',anonKey:'public',enabled:true,userId:user,session:async()=>({userId:user,token:'fictional'}),fetch:async()=>Response.json({error:'checkout_pending'},{status:409})});
+ await assert.rejects(api.create(cart,order,new AbortController().signal),e=>e instanceof lib.BillingPrecreationError&&e.message==='checkout_pending');
+});
 test('subscription read retries once with the refreshed token only for the same current user',async()=>{
  let sessions=0,calls=0;const tokens:string[]=[];
  const api=lib.createBillingApi({baseUrl:'https://app.example.invalid',anonKey:'public',enabled:true,userId:user,session:async()=>({userId:user,token:++sessions===1?'old-token':'new-token'}),fetch:async(_url:RequestInfo|URL,init?:RequestInit)=>{calls++;tokens.push(new Headers(init?.headers).get('authorization')!);return Response.json(null);}});
