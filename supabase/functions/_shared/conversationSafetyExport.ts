@@ -14,9 +14,3 @@ export async function readSafetyExport(call:()=>PromiseLike<{data:unknown;error:
  if(!data||typeof data!=='object'||!('conversationSafetyVersion' in data)||data.conversationSafetyVersion!==1||!('conversationSafety' in data))throw Error('safety_export_invalid');
  const rows=parseSafetyExportRows(data.conversationSafety);if(!rows)throw Error('safety_export_invalid');return rows;
 }
-export function safetyExportLines(rows:SafetyExportRow[]):string[]{
- return ['Продолжение бесед — не медицинская оценка.',
-  ...rows.flatMap(r=>['Беседа: '+(r.conversationTitle?.trim()||'Без названия'),
-   r.status==='open'?'Прежний сигнал требует уточнения по словам пользователя.':'Открытого уточнения в этой беседе нет.',
-   'Обновлено: '+new Date(r.updatedAt).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})])];
-}
