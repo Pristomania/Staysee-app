@@ -5,6 +5,23 @@ const path=new URL('../src/lib/billingAttempt.ts',import.meta.url),lib=existsSyn
 const uid='11111111-1111-4111-8111-111111111111',key='22222222-2222-4222-8222-222222222222';
 const cart={productId:'pack100',addVoice:false,offerHash:'a'.repeat(64),recurringText:'',fiscalText:'Explicit receipt terms'};
 const storage=()=>{const map=new Map<string,string>();return {getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v);},removeItem:(k:string)=>{map.delete(k);},map};};
+
+test('refused new checkout leaves no phantom persisted attempt and the existing invoice can be recovered',async()=>{
+ const {createBillingApi}=await import('../src/lib/billingClient');const s=storage();
+ const api=createBillingApi({baseUrl:'https://app.example.invalid',anonKey:'public',enabled:true,userId:uid,session:async()=>({userId:uid,token:'fictional'}),fetch:async()=>Response.json({error:'checkout_pending'},{status:409})});
+ const c=new lib.BillingAttemptController(uid,api,s,()=>key,true);await c.init();assert.equal(await c.start(cart),null);
+ assert.equal(c.state.phase,'ready');assert.equal(c.state.error,'checkout_pending');assert.equal(s.getItem('staysee:billing:'+uid),null);
+});
+
+test('lost creation response then nonresumable replay attaches the existing invoice so closure releases the attempt',async()=>{
+ const {createBillingApi}=await import('../src/lib/billingClient');const s=storage();let calls=0;
+ const api=createBillingApi({baseUrl:'https://app.example.invalid',anonKey:'public',enabled:true,userId:uid,session:async()=>({userId:uid,token:'fictional'}),fetch:async()=>{
+  if(++calls===1)throw Error('response_lost');return Response.json({error:'checkout_not_resumable',orderId:key},{status:409});
+ }});
+ const c=new lib.BillingAttemptController(uid,api,s,()=>key,true);await c.init();await c.start(cart);assert.equal(c.state.attempt?.orderId,undefined);
+ await c.retry();assert.equal(c.state.attempt?.orderId,key);assert.equal(c.state.attempt?.idempotencyKey,key);
+ c.forgetClosedOrder(key);assert.equal(c.state.phase,'ready');assert.equal(s.getItem('staysee:billing:'+uid),null);
+});
 test('unknown outcome keeps one persisted attempt; retry and reload never replace its idempotency key',async()=>{
  assert.ok(lib,'missing attempt controller');const s=storage();const seen:string[]=[];
  const api={create:async(_cart:unknown,k:string)=>{assert.ok(s.getItem('staysee:billing:'+uid));seen.push(k);throw Error('network');},status:async()=>{throw Error('unused');}};

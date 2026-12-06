@@ -5,7 +5,8 @@ export type BillingHttpDeps={config:LiveCheckoutConfig & {password2?:string;resu
  create:(userId:string,body:Record<string,unknown>,signal:AbortSignal)=>Promise<Record<string,unknown>>;
  manage:(request:Request,subscriptionId:string|null,signal:AbortSignal)=>Promise<unknown>;now?:()=>number;
  referralsEnabled?:boolean;createReferral?:(userId:string,body:Record<string,unknown>,signal:AbortSignal)=>Promise<Record<string,unknown>>;
- recovery?:(userId:string,orderId:string|null,resume:boolean,signal:AbortSignal)=>Promise<unknown>};
+ recovery?:(userId:string,orderId:string|null,resume:boolean,signal:AbortSignal)=>Promise<unknown>;
+ reconcile?:(userId:string,preferredOrder:string|null,signal:AbortSignal)=>Promise<void>};
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 class BadInput extends Error{constructor(readonly status:number){super('invalid_request');}}
 async function smallBody(req:Request,signal:AbortSignal):Promise<Record<string,unknown>>{
@@ -36,7 +37,7 @@ export function createBillingHttp(deps:BillingHttpDeps,route:'create'|'subscript
   if(route==='create'&&(!c.enabled||c.merchantLogin!=='StaySee_AI'||!c.password1?.trim()||c.password1.length>256||/[\r\n:]/.test(c.password1)
    ||(c.testPasswords??[]).includes(c.password1)||c.password1===c.password2||!validLiveResultConfig({enabled:c.resultEnabled===true,merchantLogin:c.merchantLogin,password2:c.password2??'',testPasswords:c.testPasswords})))return respond(503,{error:'payments_disabled'});
   if(req.method!=='POST'&&!(route==='subscription'&&req.method==='GET'))return respond(405,{error:'method_not_allowed'});
-  const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;
+  const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;let knownOrderId:string|undefined;
   try{
    const deadline=new Promise<never>((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('timeout'));},12000);});
    return await Promise.race([deadline,(async()=>{
@@ -74,14 +75,20 @@ export function createBillingHttp(deps:BillingHttpDeps,route:'create'|'subscript
     const returnVersion=req.headers.get('x-staysee-return-version');
     if(returnVersion!==null&&returnVersion!=='1')throw new BadInput(400);
     if(version2&&(!deps.referralsEnabled||!deps.createReferral))return respond(503,{error:'referrals_disabled'});
+    await deps.reconcile?.(user.id,null,controller.signal);controller.signal.throwIfAborted();
     const order=await (version2?deps.createReferral!(user.id,body,controller.signal):deps.create(user.id,body,controller.signal));controller.signal.throwIfAborted();
+    if(uuid(order.id))knownOrderId=order.id;
+    // Frozen idempotency replay must not re-sign a money-seen or closed form.
+    if(order.phase==='initial'&&deps.recovery)await deps.recovery(user.id,String(order.id),true,controller.signal);
+    controller.signal.throwIfAborted();
     const checkout=await buildLiveCheckout(order,{...deps.config,returnOrigin:returnVersion==='1'?(origin??'https://app.stayseeai.online'):undefined},user.email,deps.now?.());
     return respond(200,{orderId:order.id,checkout,...(version2?{pricing:order.referral_pricing}:{})});
    })()]);
   }catch(error){
    if(error instanceof BadInput)return respond(error.status,{error:'invalid_request'});
    const reason=error instanceof Error?error.message:'';
-   if(['test_promo_unavailable','idempotency_conflict','monthly_order_pending','consent_mismatch','monthly_plan_not_purchasable','terms_not_effective','expired_order','subscription_not_found','voice_pack_needs_plan','renewal_not_resolved','referral_quote_changed','referral_quote_invalid','referral_first_order_pending','referral_client_update_required','referrals_disabled','referral_rules_not_ready'].includes(reason))return respond(409,{error:reason});
+   if(knownOrderId&&['checkout_not_resumable','expired_order'].includes(reason))return respond(409,{error:reason,orderId:knownOrderId});
+   if(['checkout_pending','test_promo_unavailable','idempotency_conflict','monthly_order_pending','consent_mismatch','monthly_plan_not_purchasable','terms_not_effective','expired_order','subscription_not_found','voice_pack_needs_plan','renewal_not_resolved','referral_quote_changed','referral_quote_invalid','referral_first_order_pending','referral_client_update_required','referrals_disabled','referral_rules_not_ready'].includes(reason))return respond(409,{error:reason});
    if(reason==='checkout_not_resumable')return respond(409,{error:reason});
    if(reason==='too_many_orders')return respond(429,{error:reason});
    return respond(503,{error:'temporarily_unavailable'});

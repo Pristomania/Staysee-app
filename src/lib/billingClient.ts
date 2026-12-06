@@ -76,7 +76,7 @@ export function parseSubscription(raw:unknown):SubscriptionState|null{
 }
 export class BillingClientError extends Error{constructor(message:string,readonly orderId?:string){super(message);}}
 /** Only explicit SQL refusals checked after lookup of an existing idempotency key and before insertion. */
-export class BillingPrecreationError extends Error{constructor(code:'test_promo_unavailable'|'terms_not_effective'|'consent_mismatch'|'monthly_plan_not_purchasable'|'referral_quote_invalid'|'referral_quote_changed'|'referral_first_order_pending'|'referral_client_update_required'|'referrals_disabled'|'referral_rules_not_ready'){super(code);}}
+export class BillingPrecreationError extends Error{constructor(code:'checkout_pending'|'test_promo_unavailable'|'terms_not_effective'|'consent_mismatch'|'monthly_plan_not_purchasable'|'referral_quote_invalid'|'referral_quote_changed'|'referral_first_order_pending'|'referral_client_update_required'|'referrals_disabled'|'referral_rules_not_ready'){super(code);}}
 export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:string;session:()=>Promise<BillingSession>;enabled:boolean;fetch?:typeof fetch;timeoutMs?:number}){
  const base=new URL(options.baseUrl);if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash||!isBillingUuid(options.userId))throw Error('invalid_api_config');
  const fetcher=options.fetch??fetch;
@@ -100,7 +100,8 @@ export function createBillingApi(options:{baseUrl:string;anonKey:string;userId:s
     throw Error('session_changed');
    }
    if(!res.ok){const code=object(value)?value.error:null;
-    if(route==='robokassa-live-create'&&res.status===409&&(code==='test_promo_unavailable'||code==='terms_not_effective'||code==='consent_mismatch'||code==='monthly_plan_not_purchasable'||code==='referral_quote_invalid'||code==='referral_quote_changed'||code==='referral_first_order_pending'||code==='referral_client_update_required'||code==='referrals_disabled'||code==='referral_rules_not_ready'))throw new BillingPrecreationError(code);
+    if(route==='robokassa-live-create'&&res.status===409&&['checkout_not_resumable','expired_order'].includes(String(code))&&object(value)&&exact(value,['error','orderId'])&&isBillingUuid(value.orderId))throw new BillingClientError(String(code),value.orderId);
+    if(route==='robokassa-live-create'&&res.status===409&&(code==='checkout_pending'||code==='test_promo_unavailable'||code==='terms_not_effective'||code==='consent_mismatch'||code==='monthly_plan_not_purchasable'||code==='referral_quote_invalid'||code==='referral_quote_changed'||code==='referral_first_order_pending'||code==='referral_client_update_required'||code==='referrals_disabled'||code==='referral_rules_not_ready'))throw new BillingPrecreationError(code);
     throw Error(typeof code==='string'&&['payments_disabled','terms_not_effective','consent_mismatch','monthly_plan_not_purchasable','monthly_order_pending','voice_pack_needs_plan','renewal_not_resolved','too_many_orders','subscription_not_found','authentication_required'].includes(code)?code:'billing_unavailable');}
    return value;
   };
