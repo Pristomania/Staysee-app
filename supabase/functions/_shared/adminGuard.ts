@@ -149,9 +149,10 @@ export function parseAdminRequest(body: unknown, nowMs: number = Date.now()): Ad
       if (raw.tier && !['visitor', 'free', 'basic', 'premium', 'unknown'].includes(raw.tier as string)) return BAD;
       if (raw.device && !['phone', 'computer', 'unknown'].includes(raw.device as string)) return BAD;
       if (raw.include_technical !== undefined && typeof raw.include_technical !== 'boolean') return BAD;
+      if (action === 'product_usage_v2' && raw.audience !== undefined && (typeof raw.audience !== 'string' || !['users','guests','technical','all'].includes(raw.audience))) return BAD;
       if (raw.granularity !== undefined && !['day', 'week', 'month'].includes(String(raw.granularity))) return BAD;
       return { ok: true, action, params: { since: range.since, until: range.until, screen: raw.screen ?? '', action: raw.action ?? '', tier: raw.tier ?? '',
-        device: raw.device ?? '', include_technical: raw.include_technical ?? false, granularity: raw.granularity ?? 'day', ...(action === 'product_usage_v2' ? {view:raw.view ?? 'overview'} : {}) } };
+        device: raw.device ?? '', include_technical: raw.include_technical ?? false, granularity: raw.granularity ?? 'day', ...(action === 'product_usage_v2' ? {view:raw.view ?? 'overview',audience:raw.audience ?? (raw.include_technical === true ? 'all' : raw.tier === 'visitor' ? 'guests' : 'users')} : {}) } };
     }
     case "billing_orders": {
       const limit=intIn(raw.limit,50,1,100),offset=intIn(raw.offset,0,0,100000);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 import {createServer} from 'vite';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.STAYSEE_PLAYWRIGHT_MODULE||'playwright');
@@ -15,9 +15,26 @@ try{
   const page=await browser.newPage({viewport:{width,height:844}}),errors=[],events=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{if(route.request().url().includes('/functions/v1/product-usage')){events.push(...route.request().postDataJSON().events);await route.fulfill({status:204});}else if(route.request().url().startsWith('http://127.0.0.1:5227/'))await route.continue();else await route.abort();});
-  await page.goto('http://127.0.0.1:5227/tests/browser/product-usage-v2.html');
+  await page.goto('http://127.0.0.1:5227/tests/browser/product-usage-v2.html',{waitUntil:'domcontentloaded',timeout:60000});
   await page.getByRole('heading',{name:'Использование приложения'}).waitFor();
   await page.getByText('1,50 мин',{exact:true}).first().waitFor();
+  const audience=page.getByRole('combobox',{name:'Кого учитывать',exact:true});
+  assert.equal(await audience.inputValue(),'users');
+  await page.evaluate(()=>{window.__usageRequests=[];document.addEventListener('usage-fixture-request',e=>window.__usageRequests.push(e.detail));});
+  for(const selected of ['guests','technical','all']){
+   await audience.selectOption(selected);
+   await page.waitForFunction(value=>window.__usageRequests.at(-1)?.audience===value,selected);
+  }
+  await audience.selectOption('technical');
+  await page.getByRole('combobox',{name:'Тариф',exact:true}).selectOption('basic');
+  await page.getByRole('button',{name:'30 дней',exact:true}).click();
+  await page.waitForFunction(()=>window.__usageRequests.at(-1)?.audience==='technical'&&window.__usageRequests.at(-1)?.tier==='basic');
+  await page.getByRole('tab',{name:'Разделы и кнопки'}).click();
+  await page.getByRole('button',{name:'Скачать CSV'}).waitFor();
+  const audienceDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Скачать CSV'}).click();
+  const audiencePath=`output/product-usage-v2/audience-${width}.csv`;await(await audienceDownload).saveAs(audiencePath);
+  const audienceCsv=await readFile(audiencePath,'utf8');assert.match(audienceCsv,/"audience";"technical"/);assert.match(audienceCsv,/"Выборка";"Тесты и служебные"/);
+  await audience.selectOption('users');assert.equal(await page.getByRole('combobox',{name:'Тариф',exact:true}).inputValue(),'');
   await page.getByRole('tab',{name:'Покупка и ограничения',exact:true}).click();
   await page.getByRole('button',{name:'К платежам и возвратам',exact:true}).click({timeout:2000});
   await page.getByRole('heading',{name:'Платежи: тестовый журнал',exact:true}).waitFor();

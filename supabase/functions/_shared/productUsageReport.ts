@@ -29,7 +29,7 @@ export function usageRange(since: unknown, until: unknown) {
 }
 export interface UsageParams {
   since: string; until: string; screen?: string; action?: string; tier?: string; device?: string;
-  include_technical?: boolean; granularity?: 'day' | 'week' | 'month';
+  include_technical?: boolean; audience?: 'users' | 'guests' | 'technical' | 'all'; granularity?: 'day' | 'week' | 'month';
 }
 export interface UsageMetric {
   key: string; screen: string; action: string; topic: string; example: string; period: string;
