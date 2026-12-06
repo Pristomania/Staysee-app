@@ -33,3 +33,26 @@ test('voice analytics wrapper freezes server supplied tier and is unavailable to
   for(const role of ['anon','authenticated'])assert.equal((await db.query(`SELECT has_function_privilege('${role}','${signature}','EXECUTE') allowed`)).rows[0].allowed,false);
  }finally{await db.close();}
 });
+test('bounded report groups tariff totals in SQL and never returns private detail or raw daily rows',async()=>{
+ const db=await usageDatabase();try{
+  assert.ok((await db.query("SELECT to_regprocedure('public.admin_product_usage_v2(date,date,jsonb)') f")).rows[0].f,'missing bounded report');
+  await db.exec(`INSERT INTO product_usage_daily(day,screen,action,outcome,topic,example,tier,device,technical,amount,users) VALUES
+  (current_date,'conversation-guide','guide.copy','click','tired','rest','basic','phone',false,2,'{"1":2}'),
+  (current_date,'conversation-guide','guide.copy','click','worries','sleep','premium','phone',false,3,'{"1":2}');`);
+  const raw=(await db.query("SELECT public.admin_product_usage_v2(current_date,current_date,'{}') r")).rows[0].r;
+  assert.equal(raw.rows.find(r=>r.axis==='total').clicks,5);
+  assert.deepEqual(raw.rows.find(r=>r.axis==='total').users,{'1':2},'people are unioned, not added by tariff');
+  assert.deepEqual(raw.rows.filter(r=>r.axis==='tiers').map(r=>[r.tier,r.clicks]).sort(),[['basic',2],['premium',3]]);
+  assert.doesNotMatch(JSON.stringify(raw),/tired|worries|rest|sleep/);
+  for(const role of ['anon','authenticated'])assert.equal((await db.query(`SELECT has_function_privilege('${role}','public.admin_product_usage_v2(date,date,jsonb)','EXECUTE') allowed`)).rows[0].allowed,false);
+  await assert.rejects(db.query("SELECT public.admin_product_usage_v2(current_date-90,current_date,'{}')"),/invalid_usage_range/);
+  await assert.rejects(db.query("SELECT public.admin_product_usage_v2(current_date,current_date,'{\"arbitrary\":true}')"),/invalid_usage_filters/);
+ }finally{await db.close();}
+});
+test('high-cardinality report fails explicitly rather than returning truncated success',async()=>{
+ const db=await usageDatabase();try{
+  await db.exec(`INSERT INTO product_usage_daily(day,screen,action,outcome,tier,device,technical,amount)
+    SELECT current_date,'chat','synthetic.'||i,'click','basic','phone',false,1 FROM generate_series(1,5001) i;`);
+  await assert.rejects(db.query("SELECT public.admin_product_usage_v2(current_date,current_date,'{}')"),/usage_report_too_large/);
+ }finally{await db.close();}
+});

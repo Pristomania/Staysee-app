@@ -18,6 +18,8 @@ export async function usageDatabase(){
  INSERT INTO public.ai_usage_logs(user_id,call_kind,audio_seconds) VALUES($1,$3,$6); RETURN '{}'::jsonb; END$$;`);
  await db.exec(readFileSync(new URL('../../supabase/migrations/20261130180000_128_product_usage.sql',import.meta.url),'utf8'));
  if(existsSync(usageV2Migration))await db.exec(readFileSync(usageV2Migration,'utf8'));
+ const reportMigration=new URL('../../supabase/migrations/20261206040000_186_product_usage_report_v2.sql',import.meta.url);
+ if(existsSync(reportMigration))await db.exec(readFileSync(reportMigration,'utf8'));
  await db.exec(`INSERT INTO auth.users(id) VALUES('${uid}'); INSERT INTO public.user_usage_tiers VALUES('${uid}','basic','purchase',now()+interval '30 days');
  INSERT INTO public.profiles(id) VALUES('${uid}'); INSERT INTO public.conversations VALUES('${conv}','${uid}');
  UPDATE product_usage_meta SET enabled=true;`);

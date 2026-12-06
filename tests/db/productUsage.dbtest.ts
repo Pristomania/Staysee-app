@@ -10,5 +10,7 @@ describe('product usage aggregates (local database only via run-db-tests)', () =
     assert.ok((await visitor.from('product_usage_daily').select('*')).error);
     assert.ok((await visitor.rpc('product_usage_context', { p_user_id: crypto.randomUUID() })).error);
     assert.ok((await visitor.rpc('admin_product_usage', { p_since: '2026-11-01', p_until: '2026-11-30' })).error);
+    assert.ok((await visitor.rpc('admin_product_usage_v2', {p_since:'2026-12-01',p_until:'2026-12-06',p_filters:{}})).error);
+    assert.ok((await visitor.rpc('record_product_usage_quantity',{p_user:crypto.randomUUID(),p_action:'server.message.saved',p_quantity:1,p_tier:'premium'})).error);
   });
 });
