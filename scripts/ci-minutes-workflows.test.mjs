@@ -1,5 +1,6 @@
 // Decisions of 06.12.2026 that keep a closed repository within the free 2000 CI minutes a month (the repository is private
-// once closed; a Windows minute counts twice). See knowledge/claude-ci-minutes-report-2026-12-06.md.
+// once closed; a Windows minute counts twice). The numbers behind them are in the owner's agent folder:
+// knowledge/claude-ci-minutes-report-2026-12-06.md (not in this repository).
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
