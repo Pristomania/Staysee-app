@@ -85,7 +85,7 @@ describe("user consents on the real database", () => {
       ["array", { consents: [] }],
     ];
     for (const [label, metadata] of bad) {
-      await assert.rejects(newUser(`bad-${label}`, metadata), /Database error saving new user|signup_consents_invalid/i, label);
+      await assert.rejects(newUser(`bad-${label}`, metadata), /Database error (saving|creating) new user|signup_consents_invalid/i, label);
     }
     const { userId } = await newUser("none");
     assert.deepEqual(await rows(userId), [], "no agreements, no rows");
