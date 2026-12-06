@@ -14,6 +14,7 @@ import { planCard, VOLUME_TITLE } from '../../lib/planCards';
 import { PLANS } from '../../lib/plans';
 import { tariffSectionOrder } from '../../lib/paymentPresentation';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
+import { tariffsBackText } from '../../lib/backLabels';
 import { PaymentTestEntry } from '../payments/PaymentTestEntry';
 import { BillingCheckNotice } from '../payments/BillingCheckNotice';
 import { UsageSummary } from '../UsageSummary';
@@ -24,7 +25,7 @@ import { useAuth } from '../../context/AuthContext';
  * thing stays on the card, shown as closed, so the person sees what opens with a plan.
  */
 export function TariffsScreen() {
-  const { navigateBack } = useApp();
+  const { navigateBack, tariffsCameFrom } = useApp();
   const [product,setProduct]=useState<BillingProduct|null>(()=>readCheckoutEntry(window.location.search));
   useEffect(()=>{if(product)clearCheckoutEntryUrl();},[product]);
   const { user } = useAuth();
@@ -48,6 +49,7 @@ export function TariffsScreen() {
           title="Тарифы"
           subtitle="Что входит в каждый"
           backLabel="Назад"
+          backText={product ? undefined : tariffsBackText(tariffsCameFrom)}
         />
       )}
     >

@@ -10,6 +10,7 @@ import {
   placeCard,
   readTourState,
   spotlightBox,
+  walkLeftBehind,
   type Box,
   type Size,
   type TourAccess,
@@ -140,6 +141,15 @@ export function FirstVisitTour({ userId, screen, access, ready, goBack }: {
   useEffect(() => {
     if (!userId) setRun(null);
   }, [userId]);
+
+  // A walk is over when the person goes to a screen none of its steps is on (pressed «Начать беседу», or went to the cabinet by
+  // themselves): the part of the new screen can then begin. Each part counts as seen from its start, so nothing comes back.
+  useEffect(() => {
+    if (!run || !walkLeftBehind(run.stops, screen)) return;
+    hitRef.current = null;
+    showView(null);
+    setRun(null);
+  }, [run, screen, showView]);
 
   // Begin: on the screen where a part begins, once the first button is really there, if this account has not seen the part.
   useEffect(() => {

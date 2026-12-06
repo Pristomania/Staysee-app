@@ -35,7 +35,7 @@ export function usageActionScreens(action: string): string[] {
 export const USAGE_VARIANTS: Record<string, Record<string, string>> = {
   'TariffsScreen.button.3': {basic:'Стэйси тебя помнит',premium:'Стэйси тебя знает'},
   'BillingPackCard.button.2': {pack100:'100 сообщений',voice60:'60 минут голоса'},
-  'CabinetRow.button.1': { dynamics:'Динамика бесед',notes:'Записки',memory:'Память бесед',guide:'Как начать беседу',documents:'Документы',terms:'Оферта',privacy:'Конфиденциальность',policy:'Политика данных',consent:'Согласие',disclaimer:'Дисклеймер' },
+  'CabinetRow.button.1': { tariffs:'Тарифы и лимиты',dynamics:'Динамика бесед',notes:'Записки',memory:'Память бесед',guide:'Как начать беседу',documents:'Документы',terms:'Оферта',privacy:'Конфиденциальность',policy:'Политика данных',consent:'Согласие',disclaimer:'Дисклеймер' },
   'ConversationHubNav.button.1': { chat: 'Беседа', memory: 'Память', dynamics: 'Динамика', notes: 'Заметки' },
   'PublicLegalLinks.a.1': { terms: 'Оферта', policy: 'Политика данных', consent: 'Согласие', pricing: 'Тарифы', contacts: 'Контакты', referralRules:'Правила реферальной программы' },
   'ThemePicker.button.1': { deep: 'Ночь', light: 'Тишина', mist: 'Туман' },

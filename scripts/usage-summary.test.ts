@@ -40,10 +40,13 @@ test('the voice comes before the date the plan is paid to, and every line, the v
  const sizes=lines.map(p=>p.cls.match(/text-(?:xs|sm|base|lg)/)?.[0]);
  assert.ok(sizes.every(size=>size==='text-sm'),`sizes: ${sizes.join(',')}`);
 });
-test('the cabinet and the tariffs screen use the one block and no longer join the tariff and the counter',()=>{
+// 06.12.2026: the card with the limits is no longer at the top of the cabinet (a row «Тарифы и лимиты» opens the screen «Тарифы»), so the one
+// block of the counter lives on the tariffs screen only; the cabinet must not bring back a counter of its own.
+test('the tariffs screen uses the one block, the cabinet has none of its own, and nobody joins the tariff and the counter',()=>{
  for(const name of ['ProfileScreen','TariffsScreen']){
   const source=readFileSync(new URL(`../src/components/screens/${name}.tsx`,import.meta.url),'utf8');
-  assert.match(source,/<UsageSummary/,`${name} uses UsageSummary`);
+  if(name==='TariffsScreen')assert.match(source,/<UsageSummary/,`${name} uses UsageSummary`);
+  else assert.doesNotMatch(source,/<UsageSummary/,`${name} leaves the counter to the tariffs screen`);
   assert.doesNotMatch(source,/\.label\} · \{counterLine/,`${name} does not join the tariff and the counter`);
   assert.doesNotMatch(source,/<VoiceMinutesLine/,`${name} leaves the voice line to the shared block`);
  }

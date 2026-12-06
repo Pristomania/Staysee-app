@@ -16,7 +16,7 @@ import { supabase } from '../../lib/supabase';
 import { getImagesCapability, isAiRequestAborted, isAiSendSuccess, reportSpendLimit, cancelAiTurn, sendAiMessage } from '../../lib/ai/client';
 import { QUEUE_NOTICE, resolveTurnId, standingOfTurn, waitForSavedTurn, watchQueue, type PendingTurn } from '../../lib/chatTurn';
 import { buildClientTimeGap } from '../../lib/timeGap';
-import { Send, Square, X, Brain, Feather, Activity, Search, ChevronUp, ChevronDown, Shield, Mic, Plus, Lock, Volume2, Image as ImageIcon } from 'lucide-react';
+import { Send, Square, X, Brain, Feather, Activity, Search, ChevronUp, ChevronDown, Shield, Mic, Plus, Lock, Volume2, User, Image as ImageIcon } from 'lucide-react';
 import { formatMessageTime } from '../../lib/formatMessageTime';
 import { findMatchingMessageIds } from '../../lib/chatInDialogSearch';
 import { REFLECTION_COPY } from '../../lib/reflectionCopy';
@@ -354,7 +354,7 @@ export function ChatScreen() {
   }, [applyMessages]);
 
   const leaveChatFor = useCallback(
-    (screen: 'conversation-notes' | 'memory' | 'conversation-dynamics') => {
+    (screen: 'conversation-notes' | 'memory' | 'conversation-dynamics' | 'profile') => {
       if(lease?.isCurrent()!==false)syncMessagesToApp();
       navigateTo(screen, {
         notesReturnScreen: 'chat',
@@ -1534,6 +1534,7 @@ ${built.message}` : built.message));
           <MobileChatActions conversationId={currentConversation?.id} ready={dynamicsReady} searchOpen={searchOpen}
             onSearch={() => (searchOpen ? closeSearch() : openSearch())}
             onMemory={() => leaveChatFor('memory')}
+            onCabinet={() => leaveChatFor('profile')}
             onDynamics={() => leaveChatFor('conversation-dynamics')}
             onNotes={() => {
               if (captureNudge?.kind === 'notes') { openNotesFromNudge(captureNudge.snippet); return; }
@@ -1566,6 +1567,15 @@ ${built.message}` : built.message));
               }`}
               strokeWidth={1.5}
             />
+          </button>
+          <button data-usage-id="ChatScreen.button.cabinet"
+            type="button"
+            onClick={() => leaveChatFor('profile')}
+            className={`shrink-0 p-2 rounded-lg transition-opacity duration-300 opacity-70 hover:opacity-100 ${theme.surfaceHover}`}
+            aria-label="Личный кабинет"
+            title="Личный кабинет"
+          >
+            <User className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
           </button>
           <button data-usage-id="ChatScreen.button.4"
             type="button"
