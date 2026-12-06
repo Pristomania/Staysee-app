@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 
 const HOSTS = new Set(['staysee.ru', 'www.staysee.ru', 'app.stayseeai.online']);
 const GUARDED = new Set(['/signup', '/recover', '/resend', '/otp', '/magiclink']);
+const CREATES_ACCOUNT = new Set(['/signup', '/otp', '/magiclink']);
 const MAX_BODY = 64 * 1024;
 
 // Guessing passwords (02.12.2026, the owner's rule): after 3 wrong passwords for one e-mail the next try needs the check
@@ -45,9 +46,10 @@ async function validateWithYandex({ secret, token, ip }) {
   return response.json();
 }
 
-export function createGateway({ upstream = 'http://auth:9999', secret, validate = validateWithYandex, now = () => Date.now() } = {}) {
+export function createGateway({ upstream = 'http://auth:9999', secret, validate = validateWithYandex, now = () => Date.now(), signupMode = 'closed', signupEmail = '' } = {}) {
   const target = new URL(upstream);
   const attempts = createAttemptGuard({ now });
+  const allowedEmail = typeof signupEmail === 'string' && /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[A-Za-z]{2,24}$/.test(signupEmail.trim()) ? signupEmail.trim().toLowerCase() : '';
   if (target.protocol !== 'http:') throw new Error('Private HTTP upstream required');
   const agent = new http.Agent({ keepAlive: true, maxSockets: 256 });
   const server = http.createServer(async (req, res) => {
@@ -87,6 +89,11 @@ export function createGateway({ upstream = 'http://auth:9999', secret, validate 
           json = false; body = raw; // not a sign-in this gateway can read: the service answers it as before
         }
       } catch { reject(400, 'invalid_json'); return; }
+      // OTP/magiclink may otherwise create accounts too. Only an explicit boolean false is login-only.
+      const createsAccount = CREATES_ACCOUNT.has(path) && (path === '/signup' || body.create_user !== false);
+      if (createsAccount && signupMode !== 'open' && !(signupMode === 'restricted' && allowedEmail && typeof body.email === 'string' && body.email.trim().toLowerCase() === allowedEmail)) {
+        reject(403, 'signup_disabled'); return;
+      }
       if (passwordGrant && json && typeof body.email === 'string' && body.email.trim()) {
         guessedEmail = body.email;
         const standing = attempts.check(guessedEmail);
@@ -146,5 +153,5 @@ export function createGateway({ upstream = 'http://auth:9999', secret, validate 
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!process.env.SMARTCAPTCHA_SERVER_KEY) throw new Error('SMARTCAPTCHA_SERVER_KEY is required');
-  createGateway({ secret: process.env.SMARTCAPTCHA_SERVER_KEY }).listen(9998, '0.0.0.0');
+  createGateway({ secret: process.env.SMARTCAPTCHA_SERVER_KEY, signupMode: process.env.STAYSEE_SIGNUP_MODE, signupEmail: process.env.STAYSEE_SIGNUP_EMAIL }).listen(9998, '0.0.0.0');
 }
