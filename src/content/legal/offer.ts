@@ -9,9 +9,9 @@ export interface LegalSection {
 export const OFFER_META = {
   "title": "Пользовательское соглашение (Публичная оферта)",
   "subtitle": "Сервис StaySee AI",
-  "version": "1.17",
-  "effectiveDate": "4 декабря 2026 г.",
-  "sha256": "3a5a378252d787b69d60f589e91abcca9303686b28e7f7c7678a5056232dcbd0"
+  "version": "1.18",
+  "effectiveDate": "6 декабря 2026 г.",
+  "sha256": "beda17040a49f03c2eb906c40fece948e158cb9fc3194d37d26fae4833222a65"
 };
 
 export const OFFER_SECTIONS: LegalSection[] = [
@@ -65,6 +65,6 @@ export const OFFER_SECTIONS: LegalSection[] = [
   },
   {
     "title": "Реквизиты Исполнителя",
-    "body": "• Наименование — ИНДИВИДУАЛЬНЫЙ ПРЕДПРИНИМАТЕЛЬ УСПЕНСКАЯ АНАСТАСИЯ СЕРГЕЕВНА\n• ИНН — 332709365323\n• ОГРНИП — 321332800043821\n• E-mail — Staysee_ai@mail.ru\n• ВКонтакте — https://vk.com/staysee_ai\n• Telegram — https://t.me/StaySee_AI\n• Сайт — https://stayseeai.online\n• Приложение — https://app.stayseeai.online\n• Расчётный счёт — 40802810800002550379\n• Банк — АО «Тинькофф Банк»\n• БИК — 044525974\n• Корр. счёт — 30101810145250000974"
+    "body": "• Наименование — ИНДИВИДУАЛЬНЫЙ ПРЕДПРИНИМАТЕЛЬ УСПЕНСКАЯ АНАСТАСИЯ СЕРГЕЕВНА\n• ИНН — 332709365323\n• ОГРНИП — 321332800043821\n• E-mail — Staysee_ai@mail.ru\n• Telegram — https://t.me/StaySee_AI\n• Сайт — https://stayseeai.online\n• Приложение — https://app.stayseeai.online\n• Расчётный счёт — 40802810800002550379\n• Банк — АО «Тинькофф Банк»\n• БИК — 044525974\n• Корр. счёт — 30101810145250000974"
   }
 ];
