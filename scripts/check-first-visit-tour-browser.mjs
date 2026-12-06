@@ -71,7 +71,7 @@ try {
   await mkdir(OUT, { recursive: true });
   browser = await chromium.launch({ headless: true, ...(process.env.STAYSEE_BROWSER_PATH ? { executablePath: process.env.STAYSEE_BROWSER_PATH } : {}) });
 
-  // ── The list, pressing the real «Контекст» button instead of «Далее»: the walk follows into the cabinet.
+  // ── The list on a computer: theme, size, «Начать беседу», «Личный кабинет»; it never takes the person anywhere. The cabinet has a part of its own.
   {
     const { page, errors, context } = await open(DESKTOP, 'plan=premium');
     await waitStep(page, '1 из 4');
@@ -87,22 +87,38 @@ try {
     }
     await next(page);
     await waitStep(page, '3 из 4');
-    await assertLit(page, 'cabinet', 'cabinet');
-    await page.locator('[data-tour="cabinet"]').click(); // the real button, not «Далее»
+    await assertLit(page, 'start', 'start');
+    assert.match(await captionText(page), /Начать беседу/);
+    await next(page);
     await waitStep(page, '4 из 4');
-    await assertLit(page, 'cabinet-sections', 'cabinet sections');
-    assert.match(await captionText(page), /Как начать беседу/);
+    await assertLit(page, 'cabinet', 'cabinet button');
+    assert.match(await captionText(page), /Личный кабинет/);
     assert.equal(await card(page).locator('button').last().textContent(), 'Готово');
     await snap(page, 'list-4-cabinet');
     await next(page);
     await tour(page).waitFor({ state: 'detached', timeout: 3000 });
-    assert.deepEqual(await state(page), { list: true, chat: false });
+    assert.equal(await page.locator('[data-tour="cabinet-sections"]').count(), 0, 'the list part did not take the person into the cabinet');
+    assert.deepEqual(await state(page), { list: true, chat: false, cabinet: false });
+    // The person goes to the cabinet by themselves: only then the part of the cabinet begins.
+    await page.locator('[data-tour="cabinet"]').click();
+    await waitStep(page, '1 из 2');
+    await assertLit(page, 'cabinet-sections', 'cabinet sections');
+    assert.match(await captionText(page), /Здесь всё, что может понадобиться/);
+    await snap(page, 'cabinet-1-sections');
+    await next(page);
+    await waitStep(page, '2 из 2');
+    await assertLit(page, 'cabinet-back', 'cabinet back arrow');
+    assert.match(await captionText(page), /вернуться к беседам/);
+    assert.equal(await card(page).locator('button').last().textContent(), 'Готово');
+    await next(page);
+    await tour(page).waitFor({ state: 'detached', timeout: 3000 });
+    assert.deepEqual(await state(page), { list: true, chat: false, cabinet: true });
     assert.deepEqual(errors, []);
     await context.close();
-    ok('list: theme, size (the frame follows at every size), then the real «Контекст» press carries the walk into the cabinet');
+    ok('list: theme, size (the frame follows at every size), «Начать беседу», the cabinet button — and no walk into the cabinet until the person goes there');
   }
 
-  // ── «Далее» on «Контекст» presses it for the person; the walk is there, and it is not shown a second time.
+  // ── The same on a phone, free plan; the part is not shown a second time.
   {
     const { page, context } = await open(PHONE, 'plan=free&empty=1');
     await waitStep(page, '1 из 4');
@@ -110,17 +126,37 @@ try {
     await waitStep(page, '2 из 4');
     await next(page);
     await waitStep(page, '3 из 4');
-    await assertLit(page, 'cabinet', 'cabinet on a phone');
+    await assertLit(page, 'start', 'start on a phone');
     await next(page);
     await waitStep(page, '4 из 4');
-    await assertLit(page, 'cabinet-sections', 'cabinet sections on a phone');
+    await assertLit(page, 'cabinet', 'cabinet button on a phone');
     await next(page);
     await tour(page).waitFor({ state: 'detached', timeout: 3000 });
     await page.reload();
     await page.waitForTimeout(2200);
     assert.equal(await tour(page).count(), 0, 'the list tour came back after a reload');
     await context.close();
-    ok('«Далее» on «Контекст» leads into the cabinet by itself; once only');
+    ok('list on a phone: four steps, once only');
+  }
+
+  // ── A page nobody looks at begins nothing (the tab that stays behind when the link of the e-mail opens in another tab).
+  {
+    const context = await browser.newContext({ viewport: PHONE });
+    await context.addInitScript(() => {
+      window.__hidden = true;
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (window.__hidden ? 'hidden' : 'visible') });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__hidden });
+    });
+    const page = await context.newPage();
+    await page.goto(`${BASE}?plan=free&empty=1`);
+    await page.waitForTimeout(6500);
+    assert.equal(await tour(page).count(), 0, 'a hidden page began the walk');
+    assert.equal(await state(page), null, 'a hidden page used the part up');
+    await page.evaluate(() => { window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); });
+    await waitStep(page, '1 из 4');
+    assert.deepEqual(await state(page), { list: true, chat: false, cabinet: false });
+    await context.close();
+    ok('a hidden page does not use up the walk; it begins when the page is shown');
   }
 
   // ── The conversation on a computer, premium: every step, the walk goes into the notes and the dynamics and comes back.
@@ -171,6 +207,7 @@ try {
     await waitStep(page, '3 из 7');
     await page.locator('[data-tour-panel]').waitFor({ state: 'visible', timeout: 4000 }); // opened by the walk
     await assertLit(page, 'voice-choice', 'voice choice row');
+    assert.match(await captionText(page), /В меню «⋯»/, 'the step names the menu');
     const panel = await box(page.locator('[data-tour-panel]'));
     const c = await box(card(page));
     assert.ok(c.top >= panel.top + panel.height - 1 || c.top + c.height <= panel.top + 1, `the card covers the menu: card ${JSON.stringify(c)} menu ${JSON.stringify(panel)}`);
@@ -179,6 +216,7 @@ try {
     await waitStep(page, '4 из 7');
     assert.equal(await page.locator('[data-tour-panel]').isVisible(), true, 'pressing «Далее» closed the menu');
     await assertLit(page, 'notes', 'notes row');
+    assert.match(await captionText(page), /В меню «⋯»: записки/, 'the step says that the notes are in the menu');
     await page.locator('[data-tour-panel] [data-tour="notes"]').click(); // the real row
     await waitStep(page, '5 из 7');
     await assertLit(page, 'notes-add', 'notes-add on a phone');
@@ -186,6 +224,7 @@ try {
     await waitStep(page, '6 из 7');
     await page.locator('[data-tour-panel]').waitFor({ state: 'visible', timeout: 4000 });
     await assertLit(page, 'dynamics', 'dynamics row');
+    assert.match(await captionText(page), /В меню «⋯»: динамика/, 'the step says that the dynamics are in the menu');
     await next(page);
     await waitStep(page, '7 из 7');
     await assertLit(page, 'dynamics-create', 'dynamics-create on a phone');
@@ -194,6 +233,22 @@ try {
     assert.deepEqual(errors, []);
     await context.close();
     ok('conversation on a phone, premium: the walk opens the «⋯» menu, lights the rows, keeps the menu open and uncovered');
+  }
+
+  // ── The conversation on a phone, free plan (no voice, no dynamics): the notes, and the words say that they are in the «⋯» menu.
+  {
+    const { page, errors, context } = await open(PHONE, 'start=chat&plan=free');
+    await waitStep(page, '1 из 2');
+    assert.match(await captionText(page), /В меню «⋯»: записки/);
+    assert.equal(await page.locator('[data-tour-panel]').isVisible(), true, 'the menu is open under the words');
+    await assertLit(page, 'notes', 'notes row on a free phone');
+    await snap(page, 'chat-phone-free-1-notes');
+    await next(page);
+    await waitStep(page, '2 из 2');
+    await assertLit(page, 'notes-add', 'notes-add on a free phone');
+    assert.deepEqual(errors, []);
+    await context.close();
+    ok('conversation on a phone, free plan: the notes step names the «⋯» menu');
   }
 
   // ── The steps follow the plan.
@@ -229,7 +284,7 @@ try {
     await assertLit(page, 'theme', 'theme after changing the theme');
     await card(page).getByRole('button', { name: 'Закрыть' }).click();
     await tour(page).waitFor({ state: 'detached', timeout: 3000 });
-    assert.deepEqual(await state(page), { list: true, chat: true });
+    assert.deepEqual(await state(page), { list: true, chat: true, cabinet: true });
     await context.close();
     ok('«Закрыть» ends both parts; real buttons work under the dim layer and the frame stays put');
   }

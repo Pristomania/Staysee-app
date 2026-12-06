@@ -43,6 +43,8 @@ export interface TourStop {
   /** The screen on which the button is. */
   screen: TourScreen;
   text: string;
+  /** The words when the real button is a row of the «⋯» menu of a narrow screen: they name the menu, so the person knows where to look later. */
+  menuText?: string;
   /** The button leads to another screen: pressing it works as «Далее», and «Далее» presses it for the person. */
   go?: boolean;
   /** «Далее» takes the person back to the screen they came from. */
@@ -62,13 +64,18 @@ const STOP = {
   cabinetBack: { target: 'cabinet-back', screen: 'profile', text: 'Отсюда можно вернуться к беседам' },
   dictation: { target: 'dictation', screen: 'chat', text: 'Голос: говорите, а текст появится сам.' },
   listen: { target: 'listen', screen: 'chat', text: '«Слушать»: Стейси прочитает ответ вслух.' },
-  voiceChoice: { target: 'voice-choice', screen: 'chat', text: 'Голос: выберите, как Стейси читает ответы.' },
-  notes: { target: 'notes', screen: 'chat', text: 'Записки: ваши личные заметки. Нажмите.', go: true },
+  voiceChoice: { target: 'voice-choice', screen: 'chat', text: 'Голос: выберите, как Стейси читает ответы.', menuText: 'В меню «⋯»: голос — как Стейси читает ответы.' },
+  notes: { target: 'notes', screen: 'chat', text: 'Записки: ваши личные заметки. Нажмите.', menuText: 'В меню «⋯»: записки — ваши личные заметки. Нажмите.', go: true },
   notesAdd: { target: 'notes-add', screen: 'conversation-notes', text: 'Здесь вы записываете мысль.', back: true },
-  dynamicsWeek: { target: 'dynamics', screen: 'chat', text: 'Динамика: что меняется за неделю. Нажмите.', go: true },
-  dynamicsMonth: { target: 'dynamics', screen: 'chat', text: 'Динамика: что меняется за неделю и за месяц. Нажмите.', go: true },
+  dynamicsWeek: { target: 'dynamics', screen: 'chat', text: 'Динамика: что меняется за неделю. Нажмите.', menuText: 'В меню «⋯»: динамика — что меняется за неделю. Нажмите.', go: true },
+  dynamicsMonth: { target: 'dynamics', screen: 'chat', text: 'Динамика: что меняется за неделю и за месяц. Нажмите.', menuText: 'В меню «⋯»: динамика — за неделю и за месяц. Нажмите.', go: true },
   dynamicsCreate: { target: 'dynamics-create', screen: 'conversation-dynamics', text: 'Здесь создаётся динамика недели.' },
 } as const satisfies Record<string, TourStop>;
+
+/** The words of a step as the person sees them: a row of the «⋯» menu says where it is. */
+export function tourText(stop: TourStop, inMenu: boolean): string {
+  return inMenu && stop.menuText ? stop.menuText : stop.text;
+}
 
 /** The steps of one part for one plan, in the order of the walk: first what stays in the conversation, then what leads away. */
 export function journeyFor(part: TourPart, access: TourAccess): TourStop[] {
@@ -143,6 +150,15 @@ export function partToStart(screen: string, state: TourState): TourPart | null {
   if (screen === 'chat' && !state.chat) return 'chat';
   if (screen === 'profile' && !state.cabinet) return 'cabinet';
   return null;
+}
+
+/**
+ * The part to begin now, or null. A page that nobody looks at (the registration tab that stays behind when the link of the e-mail opens
+ * in another one, a phone that dropped the page to the background) begins nothing: a part counts as seen from its start, so it would use
+ * up the walk before the person is there to see it (owner, 06.12.2026: «куда делась обучалка»).
+ */
+export function canBeginPart(screen: string, state: TourState, pageShown: boolean): TourPart | null {
+  return pageShown ? partToStart(screen, state) : null;
 }
 
 /**
