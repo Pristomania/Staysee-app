@@ -166,12 +166,12 @@ export function AppLockGate(props: {
           </p>
           <CodePad onCode={(code) => void enter(code)} busy={busy} />
           {touchable && (
-            <button data-usage-id="AppLockGate.button.1" type="button" disabled={busy} onClick={() => void withFingerprint()} className={`mt-6 flex items-center gap-2 text-sm font-light ${theme.btnText}`}>
+            <button data-usage-id="app.lock.biometric" type="button" disabled={busy} onClick={() => void withFingerprint()} className={`mt-6 flex items-center gap-2 text-sm font-light ${theme.btnText}`}>
               <Fingerprint className="w-5 h-5 shrink-0" strokeWidth={1.5} />
               Открыть отпечатком
             </button>
           )}
-          <button data-usage-id="AppLockGate.button.2" type="button" disabled={busy} onClick={() => void withPassword()} className={`mt-7 text-xs font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}>
+          <button data-usage-id="app.lock.password" type="button" disabled={busy} onClick={() => void withPassword()} className={`mt-7 text-xs font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}>
             Забыли код? Войти с паролем
           </button>
         </div>

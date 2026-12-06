@@ -83,7 +83,7 @@ export interface VoiceDeps {
   saveVoiceChoice(userId: string, conversationId: string, voice: string): Promise<"saved" | "not_found" | "failed">;
   /** The reserve on Yandex answered in place of Cloud.ru: the owner is told (once in half an hour). */
   reserveUsed(kind: "dictation" | "speech"): Promise<void>;
-  writeCost(cost: VoiceCost): Promise<void>;
+  writeCost(cost: VoiceCost, analyticsTier?: string): Promise<void>;
   /** Cloud.ru refused the key or has no money: the owner is told. */
   refused(status: number): Promise<void>;
   /** Lets the work go on after the response has left. */
@@ -155,7 +155,7 @@ async function transcribe(req: Request, deps: VoiceDeps, userId: string, allowan
     userId, conversationId: UUID.test(conversation) ? conversation : null, callKind: "voice_dictation",
     model: reserve ? YANDEX_DICTATION_MODEL : DICTATION_MODEL,
     costUsd: reserve ? yandexDictationCostUsd(seconds) : dictationCostUsd(seconds), audioSeconds: seconds, latencyMs: Date.now() - started,
-  });
+  }, allowance.tier);
   deps.keepAlive(turn.written);
   if (reserve) deps.keepAlive(deps.reserveUsed("dictation"));
   return json(200, { text: recognised.text, remainingSeconds: left === null ? null : Math.max(0, left - Math.ceil(seconds)) });
@@ -240,7 +240,7 @@ async function speak(req: Request, deps: VoiceDeps, person: { userId: string; to
           model: host === "yandex" ? YANDEX_SPEECH_MODEL : SPEECH_MODEL,
           costUsd: host === "yandex" ? yandexSpeechCostUsd(done.parts) : speechCostUsd(done.characters),
           audioSeconds: done.bytes / SPEECH_BYTES_PER_SECOND, latencyMs: Date.now() - started,
-        });
+        }, allowance.tier);
       }
       if (made.yandex.characters > 0) deps.keepAlive(deps.reserveUsed("speech"));
     }

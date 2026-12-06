@@ -6,6 +6,7 @@ import {
   type VoiceDictationSnapshot,
   type VoiceDictationSession,
 } from './voiceDictationContract';
+import { beginOptionalOperation, type BeginUsageOperation } from './productUsage/operations';
 
 interface VoiceDictationClock {
   now(): number;
@@ -33,6 +34,7 @@ const defaultClock: VoiceDictationClock = {
 export function createVoiceDictationController(options: {
   adapter: VoiceDictationAdapter;
   clock?: VoiceDictationClock;
+  beginOperation?: BeginUsageOperation;
 }): VoiceDictationController {
   const { adapter, clock = defaultClock } = options;
   const listeners = new Set<() => void>();
@@ -55,6 +57,7 @@ export function createVoiceDictationController(options: {
   let sessionToken = 0;
   let stopRequested = false;
   let disposed = false;
+  let finishUsage: ReturnType<BeginUsageOperation> = () => undefined;
 
   const publish = (patch: Partial<VoiceDictationSnapshot>) => {
     snapshot = { ...snapshot, ...patch };
@@ -69,6 +72,7 @@ export function createVoiceDictationController(options: {
 
   const finish = (token: number) => {
     if (disposed || token !== sessionToken) return;
+    finishUsage('success');
     sessionToken += 1;
     clearTimer();
     session = null;
@@ -79,6 +83,7 @@ export function createVoiceDictationController(options: {
 
   const fail = (token: number, errorCode: VoiceDictationSnapshot['errorCode']) => {
     if (disposed || token !== sessionToken || errorCode === null) return;
+    finishUsage('error');
     sessionToken += 1;
     clearTimer();
     session?.dispose();
@@ -106,7 +111,9 @@ export function createVoiceDictationController(options: {
       }
 
       baseDraft = nextBaseDraft;
+      finishUsage = beginOptionalOperation(options.beginOperation);
       if (!adapter.supported) {
+        finishUsage('error');
         publish({
           phase: 'error',
           previewDraft: baseDraft,
@@ -214,6 +221,7 @@ export function createVoiceDictationController(options: {
     },
     cancel() {
       if (disposed || snapshot.phase === 'idle') return;
+      finishUsage('cancelled');
       sessionToken += 1;
       clearTimer();
       session?.dispose();
@@ -228,6 +236,7 @@ export function createVoiceDictationController(options: {
     },
     dispose() {
       if (disposed) return;
+      finishUsage('cancelled');
       disposed = true;
       sessionToken += 1;
       clearTimer();

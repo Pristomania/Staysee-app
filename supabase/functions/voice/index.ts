@@ -192,8 +192,9 @@ const deps: VoiceDeps = {
     await sendProviderAlertSafely("voice_switched");
   },
   // The database writes the cost and takes the seconds above the plan's minutes from the bought ones (migration 117).
-  async writeCost(cost) {
-    const { error } = await makeServiceClient().rpc("record_voice_usage", {
+  async writeCost(cost, analyticsTier) {
+    const { error } = await makeServiceClient().rpc("record_voice_usage_with_analytics", {
+      p_tier: analyticsTier ?? 'unknown',
       p_user_id: cost.userId,
       p_conversation_id: cost.conversationId,
       p_call_kind: cost.callKind,

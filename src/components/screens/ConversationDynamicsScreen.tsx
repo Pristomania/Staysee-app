@@ -95,7 +95,7 @@ function WeeklyEntryCard({
             className={`flex-1 rounded-lg border px-3 py-2 text-sm font-light resize-none ${theme.border} ${theme.surface} ${theme.textPrimary} bg-transparent leading-relaxed`}
           />
           <div className="flex flex-col gap-1 shrink-0">
-            <button data-usage-id="ConversationDynamicsScreen.button.1"
+            <button data-usage-id="dynamics.entry.save"
               type="button"
               aria-label="Сохранить обзор"
               onClick={() => {
@@ -106,7 +106,7 @@ function WeeklyEntryCard({
             >
               <Check className={`w-4 h-4 ${theme.textSecondary}`} strokeWidth={1.5} />
             </button>
-            <button data-usage-id="ConversationDynamicsScreen.button.2"
+            <button data-usage-id="dynamics.entry.cancel"
               type="button"
               aria-label="Отменить редактирование"
               onClick={() => {

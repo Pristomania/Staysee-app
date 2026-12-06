@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createSpeechPlayer, type PlayerAudioContext } from '../lib/voice/speechPlayer';
+import { startUsageOperation } from '../lib/productUsage/runtime';
 import { VoiceError, type VoiceStatus } from '../lib/voice/voiceClient';
 import { voiceChoiceView, voiceNeedsChoice } from '../lib/voice/voiceChoiceView';
 import { afterDictation, voicePaused } from '../lib/voice/voiceMinutes';
@@ -73,6 +74,7 @@ export function useCloudVoice(userId: string | null, conversationId: string | nu
   }), [client, dictationReady, refresh]);
 
   const [player] = useState(() => createSpeechPlayer({
+    beginOperation: () => startUsageOperation('voice.listen.operation'),
     speak: (messageId, signal) => client.speak(messageId, signal),
     createContext: () => new AudioContext() as unknown as PlayerAudioContext,
   }));
