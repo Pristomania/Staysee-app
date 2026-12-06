@@ -4,6 +4,7 @@
  */
 
 const RATE = 24000;
+import { beginOptionalOperation, type BeginUsageOperation } from '../productUsage/operations';
 /** Half a second: short enough to start at once, long enough to join without gaps. */
 const PIECE_BYTES = RATE;
 const LEAD_SECONDS = 0.1;
@@ -45,10 +46,12 @@ export interface SpeechPlayer {
 export function createSpeechPlayer(deps: {
   speak(messageId: string, signal: AbortSignal): Promise<Response>;
   createContext(): PlayerAudioContext;
+  beginOperation?: BeginUsageOperation;
 }): SpeechPlayer {
   const listeners = new Set<() => void>();
   let state: SpeechState = { messageId: null, phase: 'idle', failedMessageId: null };
   let current: { abort: AbortController; context: PlayerAudioContext; sources: PlayerSource[] } | null = null;
+  let finishUsage: ReturnType<BeginUsageOperation> = () => undefined;
 
   const publish = (next: SpeechState) => {
     state = next;
@@ -70,6 +73,7 @@ export function createSpeechPlayer(deps: {
     void playing.context.close().catch(() => undefined);
   };
   const stop = () => {
+    finishUsage('cancelled');
     release();
     publish({ messageId: null, phase: 'idle', failedMessageId: null });
   };
@@ -81,6 +85,7 @@ export function createSpeechPlayer(deps: {
     const mine = () => current === playing;
     const done = () => {
       if (!mine()) return;
+      finishUsage('success');
       release();
       publish({ messageId: null, phase: 'idle', failedMessageId: null });
     };
@@ -125,6 +130,7 @@ export function createSpeechPlayer(deps: {
       streamEnded = true;
     } catch (error) {
       if (!mine()) return;
+      finishUsage('error');
       release();
       const code = (error as { code?: unknown } | null)?.code;
       publish({
@@ -146,11 +152,14 @@ export function createSpeechPlayer(deps: {
         stop();
         return;
       }
+      finishUsage('cancelled');
       release();
+      finishUsage = beginOptionalOperation(deps.beginOperation);
       let context: PlayerAudioContext;
       try {
         context = deps.createContext();
       } catch {
+        finishUsage('error');
         publish({ messageId: null, phase: 'idle', failedMessageId: messageId });
         return;
       }

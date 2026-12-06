@@ -62,7 +62,7 @@ export const USAGE_ACTIONS: Record<string, string> = {
   'guide.topic': 'Открыть тему', 'guide.example': 'Открыть пример',
   'guide.topic.close': 'Свернуть тему',
 };
-export type UsageOutcome = 'view' | 'click' | 'success' | 'error';
+export type UsageOutcome = 'view' | 'click' | 'success' | 'error' | 'cancelled';
 export interface ProductUsageEvent {
   screen: string; action: string; outcome: UsageOutcome; topic?: string; example?: string;
 }
@@ -72,10 +72,11 @@ export function parseUsageEvent(input: unknown): ProductUsageEvent | null {
   const e = input as Record<string, unknown>;
   if (Object.keys(e).some(k => !['screen', 'action', 'outcome', 'topic', 'example'].includes(k))) return null;
   if (typeof e.screen !== 'string' || !OWN(USAGE_SCREENS, e.screen) || typeof e.action !== 'string' || !OWN(USAGE_ACTIONS, e.action)) return null;
-  if (typeof e.outcome !== 'string' || !['view', 'click', 'success', 'error'].includes(e.outcome)) return null;
+  if (typeof e.outcome !== 'string' || !['view', 'click', 'success', 'error', 'cancelled'].includes(e.outcome)) return null;
   if ((e.action === 'screen.view') !== (e.outcome === 'view')) return null;
   if (!usageActionScreens(e.action).includes(e.screen)) return null;
-  if (e.action !== 'screen.view' && e.action !== 'guide.copy' && e.outcome !== 'click') return null;
+  const definition = SEMANTIC_USAGE_DEFINITIONS[e.action];
+  if (definition ? !definition.outcomes.includes(e.outcome) : e.action !== 'screen.view' && e.action !== 'guide.copy' && e.outcome !== 'click') return null;
   const guide = e.action.startsWith('guide.');
   if (guide && e.screen !== 'conversation-guide') return null;
   if (e.topic !== undefined && (!guide || typeof e.topic !== 'string' || !OWN(GUIDE_USAGE, e.topic))) return null;

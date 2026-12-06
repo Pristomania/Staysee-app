@@ -1,6 +1,7 @@
 import { useTheme } from '../../context/ThemeContext';
 import { useEffect, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { startUsageOperation } from '../../lib/productUsage/runtime';
 
 export function CopyMessageButton({ text, mutedClass }: { text: string; mutedClass: string }) {
   const { themeName } = useTheme();
@@ -11,10 +12,13 @@ export function CopyMessageButton({ text, mutedClass }: { text: string; mutedCla
     return () => window.clearTimeout(timer);
   }, [status]);
   async function copy() {
+    const finish = startUsageOperation('chat.copy');
     try {
       await navigator.clipboard.writeText(text);
+      finish('success');
       setStatus('copied');
     } catch {
+      finish('error');
       setStatus('failed');
     }
   }

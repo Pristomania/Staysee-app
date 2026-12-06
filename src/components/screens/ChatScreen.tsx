@@ -68,6 +68,7 @@ import { resizeChatComposer } from '../../lib/chatComposerLayout';
 import { useVoiceDictation } from '../../hooks/useVoiceDictation';
 import { useCloudVoice } from '../../hooks/useCloudVoice';
 import { ListenButton } from '../chat/ListenButton';
+import { trackUsage } from '../../lib/productUsage/runtime';
 import { VoiceDictationBar } from '../chat/VoiceDictationBar';
 import { VoiceDownloadConsent } from '../chat/VoiceDownloadConsent';
 import { VoiceFirstListenCard } from '../chat/VoiceFirstListenCard';
@@ -922,6 +923,7 @@ export function ChatScreen() {
     }
     if (freeOver) return;
     if (shortGate.holds(confirmedShort)) return;
+    trackUsage({screen:'chat',action:'chat.send.attempt',outcome:'click'});
     const convId = currentConversation.id;
     if (isLastFreeMessage(tier, counter)) setLastFreeSent(convId);
     const content = inputValue.trim();
@@ -2087,7 +2089,7 @@ ${built.message}` : built.message));
                     // reply has come, a press leads to the tariffs.
                     <button
                       type="button"
-                      onClick={() => { if (!sending) navigateTo('tariffs'); }}
+                      onClick={() => { if (!sending) { trackUsage({screen:'chat',action:'chat.send.blocked',outcome:'click'}); navigateTo('tariffs'); } }}
                       aria-label="Отправить"
                       aria-disabled="true"
                       data-closed-send
