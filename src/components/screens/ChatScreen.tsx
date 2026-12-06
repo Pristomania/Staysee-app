@@ -64,6 +64,7 @@ import {
   markPrivacyNoticeAccepted,
 } from '../../lib/privacyNotice';
 import { generateTitle } from '../../lib/chatPresentation';
+import { conversationAwaitsFirstWords } from '../../lib/conversationNaming';
 import { resizeChatComposer } from '../../lib/chatComposerLayout';
 import { useVoiceDictation } from '../../hooks/useVoiceDictation';
 import { useCloudVoice } from '../../hooks/useCloudVoice';
@@ -600,7 +601,8 @@ export function ChatScreen() {
           ];
         }
       } else {
-        setIsNewRoom(false);
+        // The saved introduction of the first conversation is not the person's words: until she writes, the conversation still waits for its name.
+        setIsNewRoom(conversationAwaitsFirstWords(rows));
         const suppressAiId = streamActiveRef.current
           ? persistedTurnRef.current?.aiId ?? null
           : null;
