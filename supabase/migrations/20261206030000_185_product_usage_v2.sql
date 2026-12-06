@@ -2,7 +2,7 @@
 -- Recheck number 185 against current main immediately before release.
 ALTER TABLE public.product_usage_daily DROP CONSTRAINT product_usage_daily_outcome_check;
 ALTER TABLE public.product_usage_daily ADD CONSTRAINT product_usage_daily_outcome_check
- CHECK(outcome IN ('view','click','success','error','cancelled'));
+ CHECK(outcome IN ('view','click','success','error','cancelled','blocked'));
 ALTER TABLE public.product_usage_daily ADD COLUMN quantity numeric NOT NULL DEFAULT 0 CHECK(quantity>=0 AND quantity<1e18);
 ALTER TABLE public.product_usage_meta ADD COLUMN v2_started_at timestamptz;
 
@@ -10,6 +10,7 @@ ALTER TABLE public.product_usage_meta ADD COLUMN v2_started_at timestamptz;
 ALTER TABLE public.chat_turns ADD COLUMN analytics_tier text CHECK(analytics_tier IN ('free','basic','premium','unknown'));
 CREATE FUNCTION public.product_usage_turn_context() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
+ IF NEW.state<>'answering' THEN NEW.analytics_tier:=NULL; RETURN NEW; END IF;
  IF EXISTS(SELECT 1 FROM public.product_usage_meta WHERE id AND enabled) AND
    (TG_OP='INSERT' OR NEW.started_at IS DISTINCT FROM OLD.started_at) THEN
   NEW.analytics_tier:=coalesce(public.product_usage_context(NEW.user_id)->>'tier','unknown');
@@ -17,8 +18,19 @@ BEGIN
  RETURN NEW;
 EXCEPTION WHEN OTHERS THEN RETURN NEW;
 END$$;
-CREATE TRIGGER product_usage_turn_context BEFORE INSERT OR UPDATE OF started_at ON public.chat_turns
+CREATE TRIGGER product_usage_turn_context BEFORE INSERT OR UPDATE OF started_at,state ON public.chat_turns
  FOR EACH ROW EXECUTE FUNCTION public.product_usage_turn_context();
+CREATE INDEX chat_turns_analytics_expiry ON public.chat_turns(started_at) WHERE analytics_tier IS NOT NULL;
+-- The required independent minute cleanup timer must be verified before collection activation.
+-- Never wait for this account to return; retain the business turn itself unchanged.
+CREATE OR REPLACE FUNCTION public.cleanup_product_usage() RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
+ UPDATE public.chat_turns SET analytics_tier=NULL WHERE ctid IN (
+  SELECT ctid FROM public.chat_turns WHERE analytics_tier IS NOT NULL
+   AND (state<>'answering' OR started_at<=clock_timestamp()-interval '8 minutes') ORDER BY started_at LIMIT 1000);
+ DELETE FROM public.product_usage_batches WHERE expires_at<=clock_timestamp();
+ DELETE FROM public.product_usage_rate WHERE window_start<clock_timestamp()-interval '9 minutes';
+ DELETE FROM public.product_usage_daily WHERE day<=(clock_timestamp() AT TIME ZONE 'Europe/Moscow')::date-365;
+$$;
 
 CREATE FUNCTION public.record_product_usage_quantity(p_user uuid,p_action text,p_quantity numeric,p_tier text DEFAULT NULL)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
@@ -28,7 +40,7 @@ BEGIN
  IF p_action NOT IN ('server.message.saved','server.voice.dictation.seconds','server.voice.speech.seconds')
    OR p_quantity IS NULL OR p_quantity<0 OR p_quantity>=1e12 THEN RETURN; END IF;
  c:=public.product_usage_context(p_user);
- t:=coalesce(p_tier,c->>'tier','unknown');
+ t:=coalesce(p_tier,'unknown'); -- Missing operation snapshot is not the person's current tier.
  IF t NOT IN ('free','basic','premium','unknown') THEN t:='unknown'; END IF;
  INSERT INTO public.product_usage_daily AS d(day,screen,action,outcome,tier,device,technical,version,amount,quantity)
  VALUES((clock_timestamp() AT TIME ZONE 'Europe/Moscow')::date,'chat',p_action,'success',t,'unknown',coalesce((c->>'technical')::boolean,false),'v2',

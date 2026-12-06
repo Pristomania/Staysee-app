@@ -22,6 +22,7 @@ test('voice records exact settled resource seconds without treating chunks as us
   await db.exec(`INSERT INTO ai_usage_logs(user_id,call_kind,audio_seconds) VALUES('${uid}','voice_speech',1.25),('${uid}','voice_speech',2.75),('${uid}','voice_dictation',4.5),('${uid}','chat',99);`);
   assert.deepEqual((await db.query("SELECT action,quantity::float8,amount::int FROM product_usage_daily WHERE action LIKE 'server.voice.%' ORDER BY action")).rows,
    [{action:'server.voice.dictation.seconds',quantity:4.5,amount:0},{action:'server.voice.speech.seconds',quantity:4,amount:0}]);
+  assert.deepEqual((await db.query("SELECT DISTINCT tier FROM product_usage_daily WHERE action LIKE 'server.voice.%'")).rows,[{tier:'unknown'}],'no frozen tier is unknown, not current tariff');
  }finally{await db.close();}
 });
 test('voice analytics wrapper freezes server supplied tier and is unavailable to public roles',async()=>{
@@ -53,6 +54,32 @@ test('high-cardinality report fails explicitly rather than returning truncated s
  const db=await usageDatabase();try{
   await db.exec(`INSERT INTO product_usage_daily(day,screen,action,outcome,tier,device,technical,amount)
     SELECT current_date,'chat','synthetic.'||i,'click','basic','phone',false,1 FROM generate_series(1,5001) i;`);
+  await assert.rejects(db.query("SELECT public.admin_product_usage_v2(current_date,current_date,'{}')"),/usage_report_too_large/);
+ }finally{await db.close();}
+});
+test('analytics tier snapshots are erased at terminal states and abandoned snapshots expire independently',async()=>{
+ const db=await usageDatabase();try{
+  await db.exec(`INSERT INTO chat_turns(user_id,request_id,conversation_id,state) VALUES('${uid}','cancel-before-start','${conv}','cancelled');`);
+  assert.equal((await db.query("SELECT analytics_tier FROM chat_turns WHERE request_id='cancel-before-start'")).rows[0].analytics_tier,null);
+  for(const state of ['answered','failed','cancelled']){
+   await db.query('INSERT INTO chat_turns(user_id,request_id,conversation_id) VALUES($1,$2,$3)',[uid,state,conv]);
+   await db.query('UPDATE chat_turns SET state=$1 WHERE request_id=$1',[state]);
+   assert.equal((await db.query('SELECT analytics_tier FROM chat_turns WHERE request_id=$1',[state])).rows[0].analytics_tier,null,state);
+  }
+  await db.exec("UPDATE chat_turns SET state='answering',started_at=clock_timestamp() WHERE request_id='failed'");
+  assert.equal((await db.query("SELECT analytics_tier FROM chat_turns WHERE request_id='failed'")).rows[0].analytics_tier,'basic','a real retry captures its new operation context');
+  await db.exec(`INSERT INTO chat_turns(user_id,request_id,conversation_id,started_at) VALUES('${uid}','abandoned','${conv}',clock_timestamp()-interval '10 minutes');
+   UPDATE product_usage_meta SET enabled=false; SELECT public.cleanup_product_usage();`);
+  assert.equal((await db.query("SELECT analytics_tier FROM chat_turns WHERE request_id='abandoned'")).rows[0].analytics_tier,null);
+ }finally{await db.close();}
+});
+test('packed report budget is checked before constructing a multi-megabyte JSON result',async()=>{
+ const db=await usageDatabase();try{
+  assert.ok((await db.query("SELECT to_regprocedure('public.product_usage_report_budget(bigint,bigint)') f")).rows[0].f,'missing pre-allocation budget');
+  assert.deepEqual((await db.query('SELECT public.product_usage_report_budget(500,8388609) oversized,public.product_usage_report_budget(10001,1) many,public.product_usage_report_budget(1,100) small')).rows,[{oversized:false,many:false,small:true}]);
+  await db.exec(`WITH sketch AS (SELECT jsonb_object_agg(i::text,1) s FROM generate_series(0,4095) i)
+    INSERT INTO product_usage_daily(day,screen,action,outcome,tier,device,technical,amount,users)
+    SELECT current_date,'chat','dense.'||i,'click','basic','phone',false,1,s FROM sketch CROSS JOIN generate_series(1,150) i;`);
   await assert.rejects(db.query("SELECT public.admin_product_usage_v2(current_date,current_date,'{}')"),/usage_report_too_large/);
  }finally{await db.close();}
 });

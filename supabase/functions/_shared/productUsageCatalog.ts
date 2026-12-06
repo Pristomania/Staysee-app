@@ -37,7 +37,7 @@ export const USAGE_VARIANTS: Record<string, Record<string, string>> = {
   'BillingPackCard.button.2': {pack100:'100 сообщений',voice60:'60 минут голоса'},
   'CabinetRow.button.1': { dynamics:'Динамика бесед',notes:'Записки',memory:'Память бесед',guide:'Как начать беседу',documents:'Документы',terms:'Оферта',privacy:'Конфиденциальность',policy:'Политика данных',consent:'Согласие',disclaimer:'Дисклеймер' },
   'ConversationHubNav.button.1': { chat: 'Беседа', memory: 'Память', dynamics: 'Динамика', notes: 'Заметки' },
-  'PublicLegalLinks.a.1': { terms: 'Оферта', policy: 'Политика данных', consent: 'Согласие', pricing: 'Тарифы', contacts: 'Контакты' },
+  'PublicLegalLinks.a.1': { terms: 'Оферта', policy: 'Политика данных', consent: 'Согласие', pricing: 'Тарифы', contacts: 'Контакты', referralRules:'Правила реферальной программы' },
   'ThemePicker.button.1': { deep: 'Ночь', light: 'Тишина', mist: 'Туман' },
   'ProfileScreen.button.1': { dynamics: 'Динамика бесед', notes: 'Записки', memory: 'Память бесед', guide: 'Как начать беседу', documents: 'Документы', terms: 'Оферта', privacy: 'Конфиденциальность', policy: 'Политика данных', consent: 'Согласие', disclaimer: 'Дисклеймер' },
   'PrivacyScreen.button.4': { terms: 'Оферта', policy: 'Политика данных', consent: 'Согласие', disclaimer: 'Дисклеймер' },
@@ -62,7 +62,7 @@ export const USAGE_ACTIONS: Record<string, string> = {
   'guide.topic': 'Открыть тему', 'guide.example': 'Открыть пример',
   'guide.topic.close': 'Свернуть тему',
 };
-export type UsageOutcome = 'view' | 'click' | 'success' | 'error' | 'cancelled';
+export type UsageOutcome = 'view' | 'click' | 'success' | 'error' | 'cancelled' | 'blocked';
 export interface ProductUsageEvent {
   screen: string; action: string; outcome: UsageOutcome; topic?: string; example?: string;
 }
@@ -72,11 +72,12 @@ export function parseUsageEvent(input: unknown): ProductUsageEvent | null {
   const e = input as Record<string, unknown>;
   if (Object.keys(e).some(k => !['screen', 'action', 'outcome', 'topic', 'example'].includes(k))) return null;
   if (typeof e.screen !== 'string' || !OWN(USAGE_SCREENS, e.screen) || typeof e.action !== 'string' || !OWN(USAGE_ACTIONS, e.action)) return null;
-  if (typeof e.outcome !== 'string' || !['view', 'click', 'success', 'error', 'cancelled'].includes(e.outcome)) return null;
+  if (typeof e.outcome !== 'string' || !['view', 'click', 'success', 'error', 'cancelled','blocked'].includes(e.outcome)) return null;
   if ((e.action === 'screen.view') !== (e.outcome === 'view')) return null;
   if (!usageActionScreens(e.action).includes(e.screen)) return null;
   const definition = SEMANTIC_USAGE_DEFINITIONS[e.action];
-  if (definition ? !definition.outcomes.includes(e.outcome) : e.action !== 'screen.view' && e.action !== 'guide.copy' && e.outcome !== 'click') return null;
+  const allowed=definition?.outcomes??(e.action==='guide.copy'?['click','success','error']:e.action==='screen.view'?['view']:['click']);
+  if (!allowed.includes(e.outcome)) return null;
   const guide = e.action.startsWith('guide.');
   if (guide && e.screen !== 'conversation-guide') return null;
   if (e.topic !== undefined && (!guide || typeof e.topic !== 'string' || !OWN(GUIDE_USAGE, e.topic))) return null;

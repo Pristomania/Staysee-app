@@ -130,9 +130,9 @@ export function createSpeechPlayer(deps: {
       streamEnded = true;
     } catch (error) {
       if (!mine()) return;
-      finishUsage('error');
       release();
       const code = (error as { code?: unknown } | null)?.code;
+      finishUsage(code==='minutes_used'||code==='voice_cost_cap'||code==='not_in_plan'?'blocked':'error');
       publish({
         messageId: null, phase: 'idle', failedMessageId: messageId,
         ...(code === 'minutes_used' ? { notEnoughMinutes: true } : {}),

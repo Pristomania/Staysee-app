@@ -40,7 +40,7 @@ export function UsageHarness() {
     return () => { clearInterval(timer); clearUsage(); };
   }, []);
   return <><div className="p-3 flex flex-wrap gap-3 border-b">{(['normal', 'empty', 'error', 'guide', 'app', 'stale', 'blocked', 'covered'] as const).map(m => <button key={m} onClick={() => setMode(m)}>{m}</button>)}</div>
-    {mode === 'covered' ? <CoveredView /> : mode === 'blocked' ? <ConversationAccessGate identityKey="usage-denied-fixture" verified conversationId={null} requirePaid readAccess={denyAccess} onInvalidate={() => {}} onBack={() => setMode('normal')} onPlans={() => setMode('normal')}><ProductUsageScreenView screen="memory" /><p>СЕКРЕТ ВНУТРИ ЗАКРЫТОГО ЭКРАНА</p></ConversationAccessGate>
+    {mode === 'covered' ? <CoveredView /> : mode === 'blocked' ? <ThemeProvider><ConversationAccessGate identityKey="usage-denied-fixture" verified conversationId={null} requirePaid readAccess={denyAccess} onInvalidate={() => {}} onBack={() => setMode('normal')} onPlans={() => setMode('normal')}><ProductUsageScreenView screen="memory" /><p>СЕКРЕТ ВНУТРИ ЗАКРЫТОГО ЭКРАНА</p></ConversationAccessGate></ThemeProvider>
       : mode === 'app' ? <App /> : mode === 'guide' ? <ThemeProvider><ConversationGuideContent onBack={() => setMode('normal')} onConversations={() => { document.title = 'Переход к беседам'; }} /></ThemeProvider>
       : <AdminContext.Provider value={context}><main className="p-4"><UsageSection /></main></AdminContext.Provider>}
   </>;

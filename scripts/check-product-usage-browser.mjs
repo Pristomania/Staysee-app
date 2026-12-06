@@ -70,7 +70,8 @@ try {
     assert.equal(events.filter(e => e.action === 'guide.conversations').length, 1);
     assert.ok(!JSON.stringify(events).includes('СЕКРЕТНЫЙ'));
     await page.getByRole('button', { name: 'blocked', exact: true }).click();
-    await page.getByText('Ваши данные сохранены. Беседа будет доступна после оплаты.', { exact: true }).waitFor();
+    await page.getByRole('heading', {name:'Ваши данные сохранены',exact:true}).waitFor();
+    await page.getByText('Раздел будет доступен после оплаты.', {exact:true}).waitFor();
     await page.waitForTimeout(700);
     assert.equal(events.filter(e => e.action === 'screen.view' && e.screen === 'memory').length, 0);
     assert.equal(events.filter(e => e.action === 'screen.view' && e.screen === 'access-gate').length, 1);

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { startUsageOperation } from '../../lib/productUsage/runtime';
 
-export function CopyMessageButton({ text, mutedClass }: { text: string; mutedClass: string }) {
+export function CopyMessageButton({ text, mutedClass, kind }: { text: string; mutedClass: string; kind:'user'|'assistant' }) {
   const { themeName } = useTheme();
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   useEffect(() => {
@@ -12,7 +12,7 @@ export function CopyMessageButton({ text, mutedClass }: { text: string; mutedCla
     return () => window.clearTimeout(timer);
   }, [status]);
   async function copy() {
-    const finish = startUsageOperation('chat.copy');
+    const finish = startUsageOperation(kind==='assistant'?'chat.copy.assistant':'chat.copy.user');
     try {
       await navigator.clipboard.writeText(text);
       finish('success');

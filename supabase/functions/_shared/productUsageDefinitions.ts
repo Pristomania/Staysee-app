@@ -10,9 +10,10 @@ export interface UsageDefinition {
   screens?: readonly string[];
 }
 const operation = (label: string, group: string): UsageDefinition => ({label, group, source:'client',
-  outcomes:['click','success','error','cancelled'], unit:'count', semanticVersion:'2'});
+  outcomes:['click','success','error','cancelled','blocked'], unit:'count', semanticVersion:'2'});
 const click=(label:string,group:string,screen='chat'):UsageDefinition=>({...operation(label,group),outcomes:['click'],screens:[screen]});
 export const SEMANTIC_USAGE_DEFINITIONS: Record<string, UsageDefinition> = {
+  'access.back':click('Закрытый раздел · Назад','access','access-gate'),
   'app.lock.biometric':click('Блокировка · Открыть отпечатком','security','app-lock'),
   'app.lock.password':click('Блокировка · Войти с паролем','security','app-lock'),
   'voice.dictation.click':click('Чат · Начать голосовой ввод','voice'),
@@ -23,9 +24,14 @@ export const SEMANTIC_USAGE_DEFINITIONS: Record<string, UsageDefinition> = {
   'memory.legacy.chat.expand':click('Память · Старая память беседы','memory','memory'),
   'memory.scope.expand':click('Память · Где использовать память','memory','memory'),
   'chat.send.click': {...operation('Чат · Нажать «Отправить»','chat'), outcomes:['click']},
-  'chat.send.attempt': {...operation('Чат · Попытка отправки','chat'), outcomes:['click']},
+  'chat.send.attempt': operation('Чат · Запрос отправки (результат на устройстве)','chat'),
   'chat.send.blocked': {...operation('Чат · Перейти к тарифам из закрытой отправки','chat'), outcomes:['click']},
-  'chat.copy': operation('Чат · Копирование ответа','chat'),
+  'chat.copy': operation('Чат · Копирование сообщения (общая метка)','chat'),
+  'chat.copy.user':operation('Чат · Копирование своего сообщения','chat'),
+  'chat.copy.assistant':operation('Чат · Копирование ответа Стэйси','chat'),
+  'referral.copy.link':{...operation('Приглашение · Копирование ссылки','referral'),screens:['tariffs']},
+  'referral.copy.invitation':{...operation('Приглашение · Копирование текста приглашения','referral'),screens:['tariffs']},
+  'referral.share':{...operation('Приглашение · Передача системному меню','referral'),screens:['tariffs']},
   'voice.dictation.operation': operation('Голос · Диктовка','voice'),
   'voice.listen.operation': operation('Голос · Прослушивание','voice'),
 };

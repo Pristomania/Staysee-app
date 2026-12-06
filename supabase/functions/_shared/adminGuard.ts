@@ -142,7 +142,7 @@ export function parseAdminRequest(body: unknown, nowMs: number = Date.now()): Ad
       const today = new Date(nowMs + 3 * 3600_000).toISOString().slice(0, 10);
       const range = usageRange(raw.since ?? new Date(Date.parse(today) - 29 * DAY_MS).toISOString().slice(0, 10), raw.until ?? today);
       if (!range || range.until > today) return BAD;
-      if (action === 'product_usage_v2' && raw.view !== undefined && !['overview','actions','tiers','purchase','quality'].includes(String(raw.view))) return BAD;
+      if (action === 'product_usage_v2' && raw.view !== undefined && (typeof raw.view!=='string'||!['overview','actions','tiers','purchase','quality'].includes(raw.view))) return BAD;
       for (const k of ['screen', 'action', 'tier', 'device']) if (raw[k] !== undefined && typeof raw[k] !== 'string') return BAD;
       if (raw.screen && !Object.prototype.hasOwnProperty.call(USAGE_SCREENS, raw.screen as string)) return BAD;
       if (raw.action && !Object.prototype.hasOwnProperty.call(USAGE_ACTIONS, raw.action as string) && !Object.prototype.hasOwnProperty.call(SERVER_USAGE_ACTIONS, raw.action as string) && !Object.prototype.hasOwnProperty.call(RESOURCE_USAGE_ACTIONS, raw.action as string)) return BAD;
