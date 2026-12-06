@@ -45,7 +45,7 @@ BEGIN
  WHERE o.user_id=p_user_id AND o.merchant_login='StaySee_AI' AND o.mode='live' AND o.status='pending' AND o.paid_at IS NULL
   AND d.phase='initial' AND d.dispatch_state IS DISTINCT FROM 'failed' AND o.expires_at+interval '2 minutes'<=clock_timestamp()
   AND (d.checkout_reconcile_until IS NULL OR d.checkout_reconcile_until<=clock_timestamp())
-  AND (d.reconcile_checked_at IS NULL OR d.reconcile_checked_at<=clock_timestamp()-interval '1 minute')
+  AND (d.reconcile_checked_at IS NULL OR d.reconcile_checked_at<o.expires_at+interval '2 minutes' OR d.reconcile_checked_at<=clock_timestamp()-interval '1 minute')
  -- Fairness first: a pinned processing invoice must not consume every read
  -- while another owned purpose has never been checked.
  ORDER BY d.reconcile_checked_at NULLS FIRST,(o.id=p_order_id) DESC NULLS LAST,o.expires_at
@@ -78,7 +78,8 @@ BEGIN
  RETURN public.billing_create_before_safe_resolution(p_user_id,p_product_id,p_idempotency_key,p_merchant_login);
 END$$;
 REVOKE ALL ON FUNCTION public.create_billing_live_order(uuid,text,uuid,text) FROM PUBLIC,anon,authenticated,service_role,staysee_billing_worker;
--- Internal only, called by SECURITY DEFINER checkout wrappers as owner.
+-- Preserve the existing legacy backend/service contract, never a browser RPC.
+GRANT EXECUTE ON FUNCTION public.create_billing_live_order(uuid,text,uuid,text) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.referral_first_order_lapsed(p_order uuid) RETURNS boolean
 LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$

@@ -145,3 +145,24 @@ test('a pinned processing invoice cannot repeatedly starve an unchecked second p
   const c=await scalar(db,'SELECT claim_expired_checkout_check($1,$2) AS value',[uid,a.id]);assert.equal(c?.orderId,b.id);
  }finally{await db.close();}
 });
+
+test('a pre-grace observation does not postpone the first authoritative lookup after grace',async()=>{
+ const db=await setup();try{
+  const o=await referralBuy(db,await referralQuote(db,'pack100'));await age(db,o.id,121);
+  await db.query("UPDATE billing_checkout_details SET provider_state=-3,reconcile_checked_at=clock_timestamp()-interval '30 seconds' WHERE order_id=$1",[o.id]);
+  const c=await scalar(db,'SELECT claim_expired_checkout_check($1,$2) AS value',[uid,o.id]);assert.equal(c?.orderId,o.id);
+ }finally{await db.close();}
+});
+
+test('existing service-only legacy constructor remains callable while ordinary clients cannot invoke it',async()=>{
+ const db=await setup();try{
+  for(const role of ['anon','authenticated']){
+   await db.exec('SET ROLE '+role);
+   await assert.rejects(scalar(db,"SELECT create_billing_live_order($1,'pack100',$2,'StaySee_AI') AS value",[uid,second]),/permission denied/);
+   await db.exec('RESET ROLE');
+  }
+  await db.exec('SET ROLE service_role');
+  const o=await scalar(db,"SELECT create_billing_live_order($1,'pack100',$2,'StaySee_AI') AS value",[uid,second]);
+  assert.equal(o.product_id,'pack100');await db.exec('RESET ROLE');
+ }finally{await db.close();}
+});
