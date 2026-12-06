@@ -17,6 +17,8 @@ const MARKS = {
   'cabinet-back': ['components/screens/ProfileScreen.tsx'],
   dictation: ['components/screens/ChatScreen.tsx'],
   listen: ['components/chat/ListenButton.tsx'],
+  // The «⋯» button itself: lit first on a narrow screen, before the rows of its menu.
+  'chat-menu': ['components/chat/MobileChatActions.tsx'],
   'voice-choice': ['components/screens/ChatScreen.tsx', 'components/chat/MobileChatActions.tsx'],
   notes: ['components/screens/ChatScreen.tsx', 'components/chat/MobileChatActions.tsx'],
   'notes-add': ['components/screens/ConversationNotesScreen.tsx'],
@@ -44,7 +46,7 @@ for (const [target, files] of Object.entries(MARKS)) {
 
 test('the «⋯» button of a narrow screen carries the actions folded into it and is marked as a menu, with its panel', () => {
   const source = read('components/chat/MobileChatActions.tsx');
-  assert.ok(source.includes('data-tour="dynamics notes voice-choice"') && /data-tour-menu/.test(source), 'the «⋯» button');
+  assert.ok(source.includes('data-tour="chat-menu dynamics notes voice-choice"') && /data-tour-menu/.test(source), 'the «⋯» button');
   assert.match(source, /data-tour-panel/, 'the panel of the menu');
 });
 
