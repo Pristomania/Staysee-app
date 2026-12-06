@@ -14,3 +14,11 @@ test('legacy positional send annotation is not presented as a verified note acti
   assert.match(USAGE_ACTIONS['ChatScreen.button.20'], /историческая/i);
   assert.doesNotMatch(USAGE_ACTIONS['ChatScreen.button.20'], /Записать заметку/);
 });
+test('biometrics, dictation and editing controls keep their own meaning after inserted buttons',()=>{
+ for(const [screen,id,label] of [['app-lock','app.lock.biometric','Открыть отпечатком'],['app-lock','app.lock.password','Войти с паролем'],
+ ['chat','voice.dictation.click','Начать голосовой ввод'],['chat','chat.answer.stop','Остановить ответ'],
+ ['conversation-dynamics','dynamics.entry.save','Сохранить обзор'],['conversation-dynamics','dynamics.entry.cancel','Отменить редактирование'],
+ ['memory','memory.legacy.chat.expand','Старая память беседы'],['memory','memory.scope.expand','Где использовать память']]){
+  assert.ok(usageControlEvent(screen,id,'click'),id); assert.ok(USAGE_ACTIONS[id].includes(label),id);
+ }
+});

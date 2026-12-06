@@ -7,10 +7,21 @@ export interface UsageDefinition {
   outcomes: readonly string[];
   unit: 'count' | 'seconds';
   semanticVersion: string;
+  screens?: readonly string[];
 }
 const operation = (label: string, group: string): UsageDefinition => ({label, group, source:'client',
   outcomes:['click','success','error','cancelled'], unit:'count', semanticVersion:'2'});
+const click=(label:string,group:string,screen='chat'):UsageDefinition=>({...operation(label,group),outcomes:['click'],screens:[screen]});
 export const SEMANTIC_USAGE_DEFINITIONS: Record<string, UsageDefinition> = {
+  'app.lock.biometric':click('Блокировка · Открыть отпечатком','security','app-lock'),
+  'app.lock.password':click('Блокировка · Войти с паролем','security','app-lock'),
+  'voice.dictation.click':click('Чат · Начать голосовой ввод','voice'),
+  'chat.answer.stop':click('Чат · Остановить ответ','chat'),
+  'chat.answer.pending':click('Чат · Индикатор «Стэйси отвечает» (отключён)','chat'),
+  'dynamics.entry.save':click('Динамика · Сохранить обзор','dynamics','conversation-dynamics'),
+  'dynamics.entry.cancel':click('Динамика · Отменить редактирование','dynamics','conversation-dynamics'),
+  'memory.legacy.chat.expand':click('Память · Старая память беседы','memory','memory'),
+  'memory.scope.expand':click('Память · Где использовать память','memory','memory'),
   'chat.send.click': {...operation('Чат · Нажать «Отправить»','chat'), outcomes:['click']},
   'chat.send.attempt': {...operation('Чат · Попытка отправки','chat'), outcomes:['click']},
   'chat.send.blocked': {...operation('Чат · Перейти к тарифам из закрытой отправки','chat'), outcomes:['click']},

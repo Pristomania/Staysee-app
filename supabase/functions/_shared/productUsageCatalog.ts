@@ -16,7 +16,7 @@ const DIRECT: Record<string, string> = { WelcomeScreen: 'welcome', GreetingScree
   ResetPasswordScreen: 'reset-password', MainScreen: 'main', ChatScreen: 'chat', ProfileScreen: 'profile', ConversationGuideScreen: 'conversation-guide',
   MemoryScreen: 'memory', ConversationDynamicsScreen: 'conversation-dynamics', ConversationNotesScreen: 'conversation-notes', TariffsScreen: 'tariffs', PrivacyScreen: 'privacy', ReferralRulesScreen: 'referral-rules' };
 export function usageActionScreens(action: string): string[] {
-  if (Object.prototype.hasOwnProperty.call(SEMANTIC_USAGE_DEFINITIONS, action)) return ['chat'];
+  if (Object.prototype.hasOwnProperty.call(SEMANTIC_USAGE_DEFINITIONS, action)) return [...(SEMANTIC_USAGE_DEFINITIONS[action].screens??['chat'])];
   if (action === 'screen.view' || action.startsWith('screen.')) return Object.keys(USAGE_SCREENS);
   if (action.startsWith('guide.')) return ['conversation-guide'];
   const component = action.split('.')[0];

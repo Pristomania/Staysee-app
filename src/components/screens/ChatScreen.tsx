@@ -2061,7 +2061,7 @@ ${built.message}` : built.message));
                     className={`chat-compose-input min-w-0 flex-1 bg-transparent px-1 py-2 outline-none resize-none font-light text-[15px] leading-relaxed ${theme.inputText} ${theme.inputPlaceholder}`}
                   />
                   {!sending && (
-                    <button data-usage-id="ChatScreen.button.16"
+                    <button data-usage-id="voice.dictation.click"
                       type="button"
                       onClick={() => (has('voiceInput') ? handleVoicePress() : openPaywall())}
                       disabled={fileReading || imagePreparing || voiceConsentOpen || !canStartVoiceDictation({
@@ -2105,7 +2105,7 @@ ${built.message}` : built.message));
                     <button
                       type="button"
                       onClick={handleStop}
-                      data-usage-id="ChatScreen.button.18"
+                      data-usage-id="chat.answer.stop"
                       aria-label="Остановить ответ"
                       className={`flex h-10 w-8 shrink-0 items-center justify-center rounded-lg transition-all duration-200 border border-[#c9a96e]/25 bg-[#c9a96e]/8 hover:bg-[#c9a96e]/14`}
                     >
@@ -2121,7 +2121,7 @@ ${built.message}` : built.message));
                       disabled
                       aria-label="Стейси отвечает"
                       data-waiting
-                      data-usage-id="ChatScreen.button.19"
+                      data-usage-id="chat.answer.pending"
                       className={`flex h-10 w-8 shrink-0 items-center justify-center rounded-lg ${theme.surface}`}
                     >
                       <span className={`h-3.5 w-3.5 animate-spin rounded-full border ${theme.spinnerBorder} ${theme.spinnerTop}`} />
