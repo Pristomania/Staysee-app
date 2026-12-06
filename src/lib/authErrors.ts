@@ -36,6 +36,11 @@ const MAIL_NOT_SENT_TEXT = 'Не получилось отправить пис�
 /** User-facing text for sign-up errors. */
 export function mapSignUpError(message: string): string {
   const m = message.toLowerCase();
+  if (m.includes('signup_consents_required') || m.includes('signup_consents_invalid')) {
+    return 'Обновите страницу и подтвердите обязательные согласия перед созданием комнаты.';
+  }
+  if (m.includes('signup_consents_unavailable')) return 'Регистрация временно недоступна. Попробуйте позже.';
+  if (m.includes('database error saving new user')) return 'Не удалось создать комнату. Попробуйте позже.';
 
   if (message === 'auth_timeout') {
     return 'Сервер не ответил вовремя. Проверьте интернет и попробуйте снова.';

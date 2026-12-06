@@ -5,6 +5,8 @@ set -euo pipefail
 cd /opt/staysee-selfhost/deploy/supabase-selfhost
 release=${1:?release directory required}
 test -f "$release/gateway.mjs"
+test -f "$release/signupConsentPolicy.json"
+test -f "$release/signupPolicy.mjs"
 test -f "$release/compose.override.yml"
 test ! -e docker-compose.override.yml || { echo 'Existing compose override: inspect before installing'; exit 1; }
 grep -q '^SMARTCAPTCHA_SERVER_KEY=.' .env || { echo 'Server key missing'; exit 1; }
@@ -14,6 +16,8 @@ backup="kong.yml.before-smartcaptcha-$stamp"
 cp -p kong.yml "$backup"
 mkdir -p smartcaptcha
 install -m 644 "$release/gateway.mjs" smartcaptcha/gateway.mjs
+install -m 644 "$release/signupConsentPolicy.json" smartcaptcha/signupConsentPolicy.json
+install -m 644 "$release/signupPolicy.mjs" smartcaptcha/signupPolicy.mjs
 install -m 644 "$release/compose.override.yml" docker-compose.override.yml
 docker compose up -d --no-deps captcha-gateway
 healthy=false
@@ -22,6 +26,9 @@ for i in $(seq 1 30); do
   sleep 1
 done
 $healthy || { echo 'Gateway failed health check; Auth routes unchanged'; exit 1; }
+policy_sha=$(sha256sum "$release/signupConsentPolicy.json" | awk '{print $1}')
+# Check the actual read-only mount as the non-root runtime user BEFORE routing.
+docker exec --user node staysee-smartcaptcha node /app/signupPolicy.mjs "$policy_sha"
 python3 - <<'PY'
 from pathlib import Path
 p = Path('kong.yml')

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import http from 'node:http';
 import {createGateway} from '../deploy/smartcaptcha/gateway.mjs';
+import {signupConsentData} from './lib/signup-consent-fixture.mjs';
 
 test('restricted registration guards all creation paths without blocking existing authentication',async t=>{
  const received=[];let captcha=0;
@@ -24,7 +25,7 @@ test('restricted registration guards all creation paths without blocking existin
  ])assert.equal((await post('/otp',{...b,...token})).status,400,'ambiguous Go-compatible field spelling must not reach Auth');
  assert.equal(received.length,0);
  assert.equal((await post('/signup',{email:'allowed@example.invalid'})).status,400);
- assert.equal((await post('/signup',{email:' ALLOWED@example.invalid ',...token})).status,200);
+ assert.equal((await post('/signup',{email:' ALLOWED@example.invalid ',data:signupConsentData(),...token})).status,200);
  for(const path of ['/recover','/resend'])assert.equal((await post(path,{email:'other@example.invalid',...token})).status,200);
  assert.equal((await post('/otp',{email:'other@example.invalid',create_user:false,...token})).status,200);
  assert.equal((await post('/magiclink',{email:'other@example.invalid',create_user:false,...token})).status,403,'legacy magiclink creation semantics are not trusted');
@@ -42,7 +43,7 @@ test('missing or malformed gate configuration closes creation; explicit open pre
   const gate=createGateway({upstream:`http://127.0.0.1:${upstream.address().port}`,secret:'fixture',validate:async()=>({status:'ok',host:'staysee.ru'}),...options});await new Promise(r=>gate.listen(0,'127.0.0.1',r));
   try{
    const base=`http://127.0.0.1:${gate.address().port}`,before=received;
-   const response=await fetch(base+'/signup',{method:'POST',body:JSON.stringify({email:'a@example.invalid',gotrue_meta_security:{captcha_token:'fixture'}})});
+   const response=await fetch(base+'/signup',{method:'POST',body:JSON.stringify({email:'a@example.invalid',data:signupConsentData(),gotrue_meta_security:{captcha_token:'fixture'}})});
    assert.equal(response.status,options.signupMode==='open'?200:403);
    assert.equal(received-before,options.signupMode==='open'?1:0);
    assert.equal((await fetch(base+'/token?grant_type=refresh_token',{method:'POST',body:'{}'})).status,200);

@@ -5,12 +5,14 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { adminClient, deleteUser, sha256hex } from "./helpers.ts";
 
-// What people agreed to: which text (version and hash) and when. Registration writes two rows from the new
+// What people agreed to: which text (version and hash) and when. Registration writes three rows from the new
 // account's metadata; later agreements (the pictures) are written by record_user_consent.
 
 const hasAnon = Boolean(process.env.SUPABASE_ANON_KEY);
 const HASH_TERMS = sha256hex("offer text");
 const HASH_PD = sha256hex("consent text");
+const HASH_AGE = sha256hex("age text");
+const proofs = () => ({terms:{version:'1.1',sha256:HASH_TERMS},pd_processing:{version:'1.2',sha256:HASH_PD},age_18:{version:'1',sha256:HASH_AGE}});
 
 describe("user consents on the real database", () => {
   let admin: SupabaseClient;
@@ -52,12 +54,13 @@ describe("user consents on the real database", () => {
     return client;
   }
 
-  it("writes the two agreements of a new account, with the server's time", async () => {
+  it("writes the three supplied agreements of a new account, with the server's time", async () => {
     const earliest = Date.now() - 5_000;
     const { userId } = await newUser("signup", {
       consents: {
         terms: { version: "1.1", sha256: HASH_TERMS },
         pd_processing: { version: "1.2", sha256: HASH_PD },
+        age_18: {version:'1',sha256:HASH_AGE},
         user_agent: "Mozilla/5.0 test",
       },
     });
@@ -65,6 +68,7 @@ describe("user consents on the real database", () => {
     assert.deepEqual(
       found.map(({ consent_type, document_version, document_sha256, user_agent }) => ({ consent_type, document_version, document_sha256, user_agent })),
       [
+        { consent_type: "age_18", document_version: "1", document_sha256: HASH_AGE, user_agent: "Mozilla/5.0 test" },
         { consent_type: "pd_processing", document_version: "1.2", document_sha256: HASH_PD, user_agent: "Mozilla/5.0 test" },
         { consent_type: "terms", document_version: "1.1", document_sha256: HASH_TERMS, user_agent: "Mozilla/5.0 test" },
       ],
@@ -72,7 +76,7 @@ describe("user consents on the real database", () => {
     for (const row of found) assert.ok(new Date(row.consented_at).getTime() >= earliest, "the time is the server's, now");
   });
 
-  it("never stops a person from registering because of bad agreement data, and writes nothing from it", async () => {
+  it("refuses malformed supplied agreements, while privileged omission invents no acceptance", async () => {
     const bad: Array<[string, Record<string, unknown>]> = [
       ["text", { consents: "yes" }],
       ["number", { consents: { terms: { version: 5, sha256: "zz" } } }],
@@ -81,8 +85,7 @@ describe("user consents on the real database", () => {
       ["array", { consents: [] }],
     ];
     for (const [label, metadata] of bad) {
-      const { userId } = await newUser(`bad-${label}`, metadata);
-      assert.deepEqual(await rows(userId), [], label);
+      await assert.rejects(newUser(`bad-${label}`, metadata), /Database error saving new user|signup_consents_invalid/i, label);
     }
     const { userId } = await newUser("none");
     assert.deepEqual(await rows(userId), [], "no agreements, no rows");
@@ -116,8 +119,8 @@ describe("user consents on the real database", () => {
   });
 
   it("shows a person their own rows only, and lets nobody but the database write or change them", { skip: !hasAnon }, async () => {
-    const a = await newUser("rls-a", { consents: { terms: { version: "1.1", sha256: HASH_TERMS } } });
-    const b = await newUser("rls-b", { consents: { terms: { version: "1.1", sha256: HASH_TERMS } } });
+    const a = await newUser("rls-a", { consents: proofs() });
+    const b = await newUser("rls-b", { consents: proofs() });
     const client = await signedIn(a.email, a.password);
 
     const own = await client.from("user_consents").select("user_id");
@@ -132,13 +135,13 @@ describe("user consents on the real database", () => {
     assert.deepEqual(update.data ?? [], [], "no update");
     const remove = await client.from("user_consents").delete().eq("user_id", a.userId).select();
     assert.deepEqual(remove.data ?? [], [], "no delete");
-    assert.equal((await rows(a.userId)).length, 1, "the row is still there");
-    assert.equal((await rows(b.userId)).length, 1, "the other person's row is untouched");
+    assert.equal((await rows(a.userId)).length, 3, "the rows are still there");
+    assert.equal((await rows(b.userId)).length, 3, "the other person's rows are untouched");
   });
 
   it("is removed with the account", async () => {
-    const { userId } = await newUser("cascade", { consents: { terms: { version: "1.1", sha256: HASH_TERMS } } });
-    assert.equal((await rows(userId)).length, 1);
+    const { userId } = await newUser("cascade", { consents: proofs() });
+    assert.equal((await rows(userId)).length, 3);
     await deleteUser(admin, userId);
     created.splice(created.indexOf(userId), 1);
     assert.deepEqual(await rows(userId), []);

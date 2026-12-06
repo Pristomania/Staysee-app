@@ -11,6 +11,8 @@ services:
     pids_limit: 64
     volumes:
       - ./smartcaptcha/gateway.mjs:/app/gateway.mjs:ro
+      - ./smartcaptcha/signupConsentPolicy.json:/app/signupConsentPolicy.json:ro
+      - ./smartcaptcha/signupPolicy.mjs:/app/signupPolicy.mjs:ro
     environment:
       SMARTCAPTCHA_SERVER_KEY: ${SMARTCAPTCHA_SERVER_KEY:?set server key first}
       STAYSEE_SIGNUP_MODE: ${STAYSEE_SIGNUP_MODE:-closed}

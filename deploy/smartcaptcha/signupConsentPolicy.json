@@ -1,0 +1,14 @@
+{
+  "terms": {
+    "version": "1.18",
+    "sha256": "beda17040a49f03c2eb906c40fece948e158cb9fc3194d37d26fae4833222a65"
+  },
+  "pd_processing": {
+    "version": "1.14",
+    "sha256": "67e46709d7b91b4b593387b9e530f735910f5769fd30dc7b9a9fe8687addc0a3"
+  },
+  "age_18": {
+    "version": "1",
+    "sha256": "cfb652c9624d0c7700943dcff4618267568054c14fdc1816ac9aed830e45c532"
+  }
+}
