@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the StaySee memory health check at minute 17 of every hour
+
+[Timer]
+OnCalendar=*-*-* *:17:00
+Persistent=true
+RandomizedDelaySec=20s
+Unit=staysee-memory-health.service
+
+[Install]
+WantedBy=timers.target

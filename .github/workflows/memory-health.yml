@@ -1,11 +1,13 @@
 name: Memory health check
 
-# Once an hour, asks the memory-health-check function to look at the last two
-# hours of Memory V3 runs in the production database (on the app's server in Russia) and to alert Telegram
-# (@error_stayseeai_bot) if runs fail too often or the memory has gone silent.
-# The check itself runs inside Supabase, where the database and Telegram keys
-# already live; this workflow holds only the shared secret that lets it call
-# the function. If the function cannot be reached, answers an error, or is not
+# The hourly memory check runs on the app's own server since 06.12.2026
+# (deploy/ru-server/memory-health/, a systemd timer): an hourly run here was billed as at
+# least a minute each, 720 minutes a month, a third of the free allowance of a closed repository.
+#
+# What stays here is one run a day, from OUTSIDE the server, in dry-run mode: it asks the
+# memory-health-check function for a report and sends nothing. It is the only watch that
+# still notices when the whole server, its address or the secret is gone (the timer on the
+# server cannot see that). If the function cannot be reached, answers an error, or is not
 # configured, this job FAILS and GitHub emails the repository owner -- a broken
 # monitor never looks like a healthy one.
 #
@@ -16,7 +18,7 @@ name: Memory health check
 
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '17 6 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -44,7 +46,7 @@ jobs:
       - name: Call the memory-health-check function
         env:
           HEALTH_SECRET: ${{ secrets.MEMORY_HEALTH_SECRET }}
-          MODE: ${{ inputs.mode }}
+          MODE: ${{ inputs.mode || 'dry-run' }}
         run: |
           set -euo pipefail
           if [ -z "${HEALTH_SECRET:-}" ]; then

@@ -21,9 +21,13 @@ const MESSAGE_ID = '33333333-3333-4333-8333-333333333333';
 const SECOND_CONVERSATION_ID = '44444444-4444-4444-8444-444444444444';
 const SECOND_MESSAGE_ID = '55555555-5555-4555-8555-555555555555';
 const NOW_MS = Date.parse('2026-09-22T12:00:00.000Z');
-const PRICE_PATH = 'C:\\safe\\price.json';
-const OUTPUT_PATH = 'C:\\safe\\history-backfill.json';
-const REPORT_PATH = 'C:\\safe\\history-backfill.txt';
+// Absolute paths valid on this machine: C:\safe\... on Windows, /safe/... elsewhere (these checks also run on Linux).
+function winOrPosix(dir: string, name: string): string {
+  return process.platform === 'win32' ? `C:\\${dir}\\${name}` : `/${dir}/${name}`;
+}
+const PRICE_PATH = winOrPosix('safe', 'price.json');
+const OUTPUT_PATH = winOrPosix('safe', 'history-backfill.json');
+const REPORT_PATH = winOrPosix('safe', 'history-backfill.txt');
 const PRICE = {
   route: [{
     model: LIFECYCLE_HISTORY_PRIMARY_MODEL,
@@ -664,7 +668,7 @@ describe('Memory V3 dialogue history backfill composition root', () => {
   });
 
   it('rejects relative and wrong-extension execute outputs before any I/O', async () => {
-    for (const output of ['history-backfill.json', 'C:\\safe\\history-backfill.txt']) {
+    for (const output of ['history-backfill.json', winOrPosix('safe', 'history-backfill.txt')]) {
       const argv = executeArgv('a'.repeat(64)).map((entry) => entry === OUTPUT_PATH ? output : entry);
       const h = harness(argv);
       assert.equal(await main(h.options), 1);

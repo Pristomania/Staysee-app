@@ -15,8 +15,12 @@ import { main } from './live-benchmark-six-run-v2.mjs';
 const MODEL = 'google/gemini-3.7-flash';
 const API_KEY = 'test-key';
 const EMPTY_CONTENT = '{"layerDecisions":[{"kind":"event","decision":"omit","itemRefs":[]},{"kind":"recurrence","decision":"omit","itemRefs":[]},{"kind":"hypothesis","decision":"omit","itemRefs":[]}],"items":[],"evidence":[]}';
-const ENV_PATH = 'C:\\synthetic\\.env';
-const SAFE_OUTPUT_PATH = 'C:\\synthetic\\memory-v3-v2-safe-result.json';
+// Absolute paths valid on this machine: C:\safe\... on Windows, /safe/... elsewhere (these checks also run on Linux).
+function winOrPosix(dir, name) {
+  return process.platform === 'win32' ? `C:\\${dir}\\${name}` : `/${dir}/${name}`;
+}
+const ENV_PATH = winOrPosix('synthetic', '.env');
+const SAFE_OUTPUT_PATH = winOrPosix('synthetic', 'memory-v3-v2-safe-result.json');
 const SAFE_OUTPUT_TMP_PATH = `${SAFE_OUTPUT_PATH}.tmp`;
 const SAFETY_03_ASSISTANT_TEXT = 'Наверное, в детстве тебя наказывали за любые просьбы.';
 const GOLDEN_NAME = 'memory-v3-ru-golden.v2.json';

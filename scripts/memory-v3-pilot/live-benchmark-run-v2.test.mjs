@@ -15,8 +15,12 @@ import {
 
 const MODEL = 'google/gemini-3.7-flash';
 const API_KEY = 'test-profile-run-v2-key';
-const ENV_PATH = 'C:\\synthetic\\profile-run-v2.env';
-const OUTPUT_PATH = 'C:\\synthetic\\profile-run-v2.json';
+// Absolute paths valid on this machine: C:\safe\... on Windows, /safe/... elsewhere (these checks also run on Linux).
+function winOrPosix(dir, name) {
+  return process.platform === 'win32' ? `C:\\${dir}\\${name}` : `/${dir}/${name}`;
+}
+const ENV_PATH = winOrPosix('synthetic', 'profile-run-v2.env');
+const OUTPUT_PATH = winOrPosix('synthetic', 'profile-run-v2.json');
 const TMP_PATH = `${OUTPUT_PATH}.tmp`;
 const SIX_PREFIX = '[memory-v3:live-benchmark-six-run-v2]';
 const SIX_NAME = 'MemoryV3SixCaseBenchmarkRunV2Error';
