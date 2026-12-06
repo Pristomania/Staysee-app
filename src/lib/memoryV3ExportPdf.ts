@@ -3,7 +3,6 @@ import {commitIfCurrent} from './accessGeneration';
 import ptSansFontUrl from '../assets/fonts/PTSans-Regular.ttf';
 import { formatMemoryRecordedOrUpdated } from './memoryV3Formatting';
 import type { MemoryV3ExportData, MemoryV3ExportItem } from './memoryV3Viewer';
-import {safetyExportLines} from './conversationSafetyExport';
 
 const PAGE_MARGIN = 15;
 const LINE_HEIGHT = 6;
@@ -126,9 +125,5 @@ export async function downloadMemoryV3ExportAsPdf(data: MemoryV3ExportData,canSa
     data.dialogueAvailable ? 'Пусто.' : 'Сейчас недоступно для выгрузки.',
   );
 
-  if(data.conversationSafety?.length){
-    cursor.y+=LINE_HEIGHT;doc.setFontSize(10);
-    for(const text of safetyExportLines(data.conversationSafety))for(const line of doc.splitTextToSize(text,WRAP_WIDTH) as string[])addLine(doc,cursor,line,PAGE_MARGIN);
-  }
   commitIfCurrent(doc,canSave,doc=>{void doc.save(`staysee-memory-export-${new Date().toISOString().slice(0, 10)}.pdf`);});
 }
