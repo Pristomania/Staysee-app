@@ -30,6 +30,10 @@ interface ScreenBackHeaderProps {
   title: string;
   subtitle?: string;
   backLabel?: string;
+  /** Visible words next to the arrow («К беседам»): where the arrow leads. Without it the arrow stays a bare arrow. */
+  backText?: string;
+  /** The mark of the first-visit walk for the arrow (written as `data-tour`). */
+  backTour?: string;
   /** В закреплённой шапке — без нижнего отступа. */
   pinned?: boolean;
   /** Кнопка справа (например «+») — в одной линии со стрелкой назад. */
@@ -41,6 +45,8 @@ export function ScreenBackHeader({
   title,
   subtitle,
   backLabel = 'Назад',
+  backText,
+  backTour,
   pinned = false,
   trailing,
 }: ScreenBackHeaderProps) {
@@ -53,14 +59,17 @@ export function ScreenBackHeader({
       <button data-usage-id="screenUi.button.1"
         type="button"
         onClick={onBack}
+        data-tour={backTour}
         className={`
-          shrink-0 w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl border
-          transition-all duration-300 opacity-75 hover:opacity-100
+          shrink-0 h-9 sm:h-10 flex items-center justify-center gap-2 rounded-xl border
+          transition-all duration-300
+          ${backText ? 'px-3 opacity-100' : 'w-9 sm:w-10 opacity-75 hover:opacity-100'}
           ${theme.surface} ${theme.border} ${theme.surfaceHover}
         `}
-        aria-label={backLabel}
+        aria-label={backText ?? backLabel}
       >
         <span className={`${theme.textSecondary} text-lg leading-none`}>←</span>
+        {backText && <span className={`${theme.textSecondary} whitespace-nowrap text-sm font-light`}>{backText}</span>}
       </button>
       <div className="min-w-0 flex-1">
         <h1 className={`${theme.textPrimary} text-xl sm:text-[22px] font-light tracking-tight`}>

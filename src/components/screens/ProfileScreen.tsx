@@ -15,8 +15,6 @@ import {
 } from 'lucide-react';
 import { ThemePicker } from '../ThemePicker';
 import { usePlan } from '../../context/PlanContext';
-import { renewalLine } from '../../lib/messageCounter';
-import { UsageSummary } from '../UsageSummary';
 import { BillingCheckNotice } from '../payments/BillingCheckNotice';
 import { ROOM_COPY } from '../../lib/roomCopy';
 import { documentsOpenOnReturn, setDocumentsOpenOnReturn } from '../../lib/cabinetDocuments';
@@ -29,6 +27,7 @@ import { AndroidAppDownload } from '../AndroidAppDownload';
 import { LeaveRoomSection } from '../LeaveRoomSection';
 import { EmailMarketingPreferences } from '../marketing/EmailMarketingPreferences';
 import { ScreenBackHeader, StickyScreenLayout } from '../layout';
+import { CABINET_BACK_TEXT } from '../../lib/backLabels';
 
 export function ProfileScreen() {
   const { signOut, user } = useAuth();
@@ -41,7 +40,7 @@ export function ProfileScreen() {
     setCurrentConversation,
   } = useApp();
   const { theme } = useTheme();
-  const { tier, plan: currentPlan, counter, loaded: planLoaded, checking, verificationError, refresh: refreshBilling } = usePlan();
+  const { tier, loaded: planLoaded, checking, verificationError, refresh: refreshBilling } = usePlan();
   const [legalOpen, setLegalOpen] = useState(() => documentsOpenOnReturn());
   // The list stays open on the way back from a document; leaving for anything else forgets it.
   const keepDocuments = useRef(false);
@@ -66,6 +65,8 @@ export function ProfileScreen() {
           title={ROOM_COPY.contextTitle}
           subtitle={ROOM_COPY.contextSubtitle}
           backLabel="К беседам"
+          backText={CABINET_BACK_TEXT}
+          backTour="cabinet-back"
         />
       )}
     >
@@ -75,25 +76,15 @@ export function ProfileScreen() {
         </p>
       )}
       {(!planLoaded || verificationError) && <BillingCheckNotice checking={checking} error={verificationError} onRetry={() => void refreshBilling()} />}
-      {counter && (
-        <div className={`${card} px-4 py-3 mb-6`}>
-          <div className="flex items-start gap-3">
-            <Gauge className={`mt-0.5 w-4 h-4 shrink-0 ${theme.textSecondary} opacity-75`} strokeWidth={1.5} />
-            <div className="min-w-0 flex-1">
-              <UsageSummary label={currentPlan.label} counter={counter} renewal={renewalLine(counter, tier)} userId={user?.id ?? null} />
-              <button data-usage-id="ProfileScreen.button.2"
-                type="button"
-                onClick={() => navigateTo('tariffs')}
-                className={`mt-1 inline-flex min-h-11 items-center text-sm font-light underline decoration-dotted underline-offset-4 ${theme.btnText}`}
-              >
-                Тарифы
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <section className="mb-6 space-y-1.5" aria-label="Разделы и настройки" data-tour="cabinet-sections">
+          {/* The limits are not a card on top any more (owner, 06.12.2026): a row like the others; it opens the screen «Тарифы», which shows the counter. */}
+          <CabinetRow
+            icon={Gauge}
+            title="Тарифы и лимиты"
+            theme={theme}
+            cardClass={card}
+            onClick={() => navigateTo('tariffs')}
+          />
           <CabinetRow
             icon={Activity}
             title="Динамика бесед"

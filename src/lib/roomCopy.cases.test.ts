@@ -61,4 +61,7 @@ assert(hint.includes('3 месяц') && !hint.includes('14 дней'), 'the hint
 assert(hint.includes('бесплатные сообщения'), 'it says why the record stays');
 assert(ROOM_COPY.deleteRoomDone.includes('3 месяц') && !ROOM_COPY.deleteRoomDone.includes('14'), 'the done text names 3 months');
 
+// The product word for the personal cabinet (owner, 06.12.2026): «Контекст» is gone from the screen.
+assert(ROOM_COPY.contextTitle === 'Личный кабинет', 'the cabinet is called «Личный кабинет»');
+
 console.log('All roomCopy cases passed.');

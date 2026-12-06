@@ -31,6 +31,8 @@ export const USAGE_CONTROLS: Record<string, string> = {
   "MobileChatActions.button.1": "Чат · Открыть или закрыть поиск",
   "MobileChatActions.button.2": "Другие действия беседы",
   "MobileChatActions.button.3": "Память беседы",
+  "MobileChatActions.button.cabinet": "Чат · Открыть личный кабинет",
+  "ChatScreen.button.cabinet": "Чат · Открыть личный кабинет",
   "MobileChatActions.button.4": "Чат · Открыть динамику",
   "MobileChatActions.button.5": "Чат · Открыть записки",
   "MobileChatActions.button.6": "Чат · Выбор голоса",

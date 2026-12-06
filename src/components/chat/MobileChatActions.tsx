@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Activity, Brain, Feather, Lock, MoreHorizontal, Search, Volume2 } from 'lucide-react';
+import { Activity, Brain, Feather, Lock, MoreHorizontal, Search, User, Volume2 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { DYNAMICS_COPY } from '../../lib/dynamicsCopy';
 import { REFLECTION_COPY } from '../../lib/reflectionCopy';
@@ -8,12 +8,14 @@ import { DynamicsReadyIndicator } from '../DynamicsReadyBell';
 import { EmergencyHelpButton } from '../EmergencyHelpButton';
 import { InterfaceSizePicker } from '../InterfaceSizePicker';
 
-export function MobileChatActions({ conversationId, ready, searchOpen, onSearch, onMemory, onDynamics, onNotes, memorySaved, notesNudge, voice }: {
+export function MobileChatActions({ conversationId, ready, searchOpen, onSearch, onMemory, onCabinet, onDynamics, onNotes, memorySaved, notesNudge, voice }: {
   conversationId?: string;
   ready: boolean;
   searchOpen: boolean;
   onSearch: () => void;
   onMemory: () => void;
+  /** «Личный кабинет»: the way into the cabinet from a conversation (owner, 06.12.2026). */
+  onCabinet: () => void;
   onDynamics: () => void;
   onNotes: () => void;
   memorySaved: boolean;
@@ -63,6 +65,9 @@ export function MobileChatActions({ conversationId, ready, searchOpen, onSearch,
         {ready && <DynamicsReadyIndicator quiet className={`pointer-events-none absolute -right-[4px] -top-[10px] rounded-sm p-0.5 ${theme.bg}`} />}
       </button>
       {open && <div id={panelId} aria-label="Действия беседы" data-tour-panel className={`absolute right-0 top-full z-30 mt-2 w-[240px] max-w-[calc(100vw-32px)] rounded-xl border p-1 shadow-lg ${theme.bg} ${theme.border}`}>
+        <button data-usage-id="MobileChatActions.button.cabinet" type="button" className={row} onClick={() => action(onCabinet)}>
+          <User className="h-4 w-4 shrink-0" strokeWidth={1.5} />Личный кабинет
+        </button>
         <button data-usage-id="MobileChatActions.button.3" type="button" className={row} onClick={() => action(onMemory)}>
           <Brain className={`h-4 w-4 shrink-0 ${memorySaved ? 'text-[#c9a96e]' : ''}`} strokeWidth={1.5} />Память беседы
         </button>

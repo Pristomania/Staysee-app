@@ -1,3 +1,4 @@
+import {markLeavingForPayment} from './bootScreen';
 import {supabase} from './supabase';
 import {resolveSupabasePublicConfig} from './supabaseEnv';
 import {createBillingApi,validateBillingCheckout,type BillingCart,type BillingCheckout} from './billingClient';
@@ -37,6 +38,6 @@ async function submitForm(userId:string,checkout:BillingCheckout,signal:AbortSig
   beforeSubmit?.();
   const form=document.createElement('form');form.method='POST';form.action=checkout.action;form.acceptCharset='utf-8';form.hidden=true;
   for(const [name,value] of Object.entries(checkout.fields)){const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;form.append(input);}
-  document.body.append(form);try{HTMLFormElement.prototype.submit.call(form);}finally{form.remove();}
+  document.body.append(form);markLeavingForPayment();try{HTMLFormElement.prototype.submit.call(form);}finally{form.remove();}
  }finally{clearTimeout(timer);signal.removeEventListener('abort',cancel);}
 }
