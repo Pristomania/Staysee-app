@@ -62,3 +62,27 @@ describe('the name and the way back (06.12.2026)', () => {
     assert.match(context, /if \(screen === 'tariffs'\) setTariffsCameFrom\(currentScreenRef\.current\);/);
   });
 });
+
+describe('a way into the cabinet from a conversation (06.12.2026)', () => {
+  const chat = read('src/components/screens/ChatScreen.tsx');
+  const menu = read('src/components/chat/MobileChatActions.tsx');
+  const controls = read('supabase/functions/_shared/productUsageControls.ts');
+  it('the header of a wide screen has a button «Личный кабинет», and the menu of a narrow one has a row', () => {
+    assert.match(chat, /aria-label="Личный кабинет"/);
+    assert.ok((chat.match(/leaveChatFor\('profile'\)/g) ?? []).length >= 2, 'the header button and the menu both open the cabinet');
+    assert.match(chat, /onCabinet=\{\(\) => leaveChatFor\('profile'\)\}/);
+    assert.match(menu, /onCabinet: \(\) => void;/);
+    assert.match(menu, /action\(onCabinet\)/);
+    assert.match(menu, /Личный кабинет/);
+  });
+  it('the cabinet row is the first row of the menu, before the memory of the conversation', () => {
+    const cabinetAt = menu.indexOf('action(onCabinet)');
+    assert.ok(cabinetAt >= 0 && cabinetAt < menu.indexOf('action(onMemory)'));
+  });
+  it('both new controls are in the register of the product statistics', () => {
+    for (const id of ['ChatScreen.button.cabinet', 'MobileChatActions.button.cabinet']) {
+      assert.ok(chat.includes(`data-usage-id="${id}"`) || menu.includes(`data-usage-id="${id}"`), `${id} is on the page`);
+      assert.ok(controls.includes(`"${id}"`), `${id} is in the register`);
+    }
+  });
+});
