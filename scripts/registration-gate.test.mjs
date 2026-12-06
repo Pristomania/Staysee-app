@@ -15,10 +15,19 @@ test('restricted registration guards all creation paths without blocking existin
  for(const path of ['/signup','/signup/','/otp','/magiclink'])assert.equal((await post(path,{email:'other@example.invalid',...token})).status,403,path);
  for(const create_user of [true,'false',null,0])assert.equal((await post('/otp',{email:'other@example.invalid',create_user,...token})).status,403);
  assert.equal(received.length,0);assert.equal(captcha,0);
+ for(const b of [
+  {email:'allowed@example.invalid',Email:'other@example.invalid'},
+  {EMAIL:'allowed@example.invalid'},
+  {email:'other@example.invalid',create_user:false,Create_User:true},
+  {email:'allowed@example.invalid',Phone:'+70000000000'},
+  {email:'other@example.invalid',create_user:false,'create_uſer':true},
+ ])assert.equal((await post('/otp',{...b,...token})).status,400,'ambiguous Go-compatible field spelling must not reach Auth');
+ assert.equal(received.length,0);
  assert.equal((await post('/signup',{email:'allowed@example.invalid'})).status,400);
  assert.equal((await post('/signup',{email:' ALLOWED@example.invalid ',...token})).status,200);
  for(const path of ['/recover','/resend'])assert.equal((await post(path,{email:'other@example.invalid',...token})).status,200);
- for(const path of ['/otp','/magiclink'])assert.equal((await post(path,{email:'other@example.invalid',create_user:false,...token})).status,200);
+ assert.equal((await post('/otp',{email:'other@example.invalid',create_user:false,...token})).status,200);
+ assert.equal((await post('/magiclink',{email:'other@example.invalid',create_user:false,...token})).status,403,'legacy magiclink creation semantics are not trusted');
  assert.equal((await post('/signup',{email:'other@example.invalid',create_user:false,...token})).status,403);
  assert.equal((await post('/token?grant_type=password',{email:'other@example.invalid',password:'fixture'})).status,200);
  assert.equal((await fetch(base+'/verify?token=fixture')).status,200);

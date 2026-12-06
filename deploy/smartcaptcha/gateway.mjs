@@ -89,8 +89,13 @@ export function createGateway({ upstream = 'http://auth:9999', secret, validate 
           json = false; body = raw; // not a sign-in this gateway can read: the service answers it as before
         }
       } catch { reject(400, 'invalid_json'); return; }
-      // OTP/magiclink may otherwise create accounts too. Only an explicit boolean false is login-only.
-      const createsAccount = CREATES_ACCOUNT.has(path) && (path === '/signup' || body.create_user !== false);
+      // Go's JSON struct binding also accepts case-insensitive field matches. Never forward aliases that could override the fields checked here.
+      if (json && Object.keys(body).some(key => /[^\x20-\x7e]/.test(key) || (['email', 'phone', 'create_user'].includes(key.toLowerCase()) && key !== key.toLowerCase()))) {
+        reject(400, 'invalid_json'); return;
+      }
+      // Only OTP's supported, explicit false is login-only. Do not trust legacy magiclink creation semantics.
+      const loginOnly = path === '/otp' && Object.hasOwn(body, 'create_user') && body.create_user === false;
+      const createsAccount = CREATES_ACCOUNT.has(path) && !loginOnly;
       if (createsAccount && signupMode !== 'open' && !(signupMode === 'restricted' && allowedEmail && typeof body.email === 'string' && body.email.trim().toLowerCase() === allowedEmail)) {
         reject(403, 'signup_disabled'); return;
       }
