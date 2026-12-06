@@ -30,7 +30,9 @@ function winOrPosix(dir: string, name: string): string {
   return process.platform === 'win32' ? `C:\\${dir}\\${name}` : `/${dir}/${name}`;
 }
 const ENV_PATH = winOrPosix('synthetic', 'lifecycle.env');
-const OUTPUT_PATH = 'D:\\synthetic\\lifecycle-model-result.json';
+const OUTPUT_PATH = process.platform === 'win32'
+  ? 'D:\\synthetic\\lifecycle-model-result.json'
+  : '/synthetic/lifecycle-model-result.json';
 const TMP_PATH = `${OUTPUT_PATH}.tmp`;
 const RAW_SENTINEL = 'RAW_LIFECYCLE_RUN_SECRET_SENTINEL';
 
