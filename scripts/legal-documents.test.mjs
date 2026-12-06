@@ -50,7 +50,7 @@ it('uses the actual feature flags and renewal limits instead of promising disabl
 it('the offer says what the owner decided on 30.11.2026', () => {
   const offer = loadLegalDocs().offer.replace(/ /g, ' ');
   // 1.8 was published on 01.12.2026 as the draft of the recurring-payments kit; this text is another one and has its own number (03.12.2026).
-  assert.match(offer, /\*\*Редакция:\*\* 1\.17/);
+  assert.match(offer, /\*\*Редакция:\*\* 1\.18/);
   assert.match(offer, /\| Стэйси тебя знает \| 700 \| 30 дней с подтверждения оплаты \| 6 бесед;/);
   // Owner, 30.11.2026: no prices and no daily limits in the offer; the prices change with ten days' notice.
   assert.doesNotMatch(offer, /₽|Стоимость \||За 24 часа|за сутки не более/);
@@ -92,8 +92,8 @@ it('the paid plans are a subscription with automatic charges, the packs are boug
     assert.match(doc, /согласии на автоматические списания|согласия на автоматические списания/);
     assert.match(doc, /банковской карты Оператор не получает/);
   }
-  assert.match(docs.consent, /\*\*Редакция:\*\* 1\.13/);
-  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.18/);
+  assert.match(docs.consent, /\*\*Редакция:\*\* 1\.14/);
+  assert.match(docs.privacy, /\*\*Редакция:\*\* 1\.19/);
 });
 
 it('the offer and the policy say «in Russia» and name no provider; the named list stays in the consent (owner, 02.12.2026)', () => {
@@ -117,10 +117,10 @@ it('the offer and the policy say «in Russia» and name no provider; the named l
   // Checked against the official pages on 02.12.2026: beget.com/ru/details, yandex.cloud/ru/about, the policy of Cloud.ru of 27.11.2026.
   assert.match(docs.consent, /ООО «Бегет»\*\* \(адрес: 195112, г\. Санкт-Петербург, пл\. Карла Фаберже, д\. 8Б, офис 726А\)/);
   assert.match(docs.consent, /ООО «Облачные технологии»\*\* \(Cloud\.ru, Foundation Models; адрес: 123100, г\. Москва, ул\. 2-я Звенигородская, д\. 28\)/);
-  // Support is Staysee_ai@mail.ru, VKontakte and Telegram (owner, 02.12.2026); the mailbox is run by ООО «ВК» (help.mail.ru user agreement of 02.07.2026).
+  // Owner06.12.2026: remove the unfinished VK social page; Mail.ru and its processor remain.
   assert.match(docs.consent, /ООО «ВК»\*\* \(адрес: 125167, г\. Москва, Ленинградский проспект, д\. 39, стр\. 79\)/);
   for (const doc of [docs.offer, docs.privacy, docs.consent]) assert.doesNotMatch(doc, /gmail/, 'no old support mailbox');
   assert.match(docs.privacy, /Staysee_ai@mail\.ru/);
-  assert.match(docs.privacy, /vk\.com\/staysee_ai/);
+  assert.doesNotMatch(docs.privacy, /vk\.com\/staysee_ai|ВКонтакте/);
   assert.match(docs.consent, /ООО «Яндекс\.Облако» \(адрес: 119021, г\. Москва, ул\. Льва Толстого, д\. 16, помещ\. 528\)/);
 });

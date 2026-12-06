@@ -14,7 +14,24 @@ const currentSeed=()=>readFileSync(new URL('../supabase/migrations/2026120415000
 const latestSeed=()=>readFileSync(new URL('../supabase/migrations/20261204160000_162_offer_publication.sql',import.meta.url),'utf8');
 const referralTermsSeed=()=>readFileSync(new URL('../supabase/migrations/20261204200000_165_offer_publication.sql',import.meta.url),'utf8');
 const refundTermsSeed=()=>readFileSync(new URL('../supabase/migrations/20261204220000_170_offer_publication.sql',import.meta.url),'utf8');
-const currentHash='3a5a378252d787b69d60f589e91abcca9303686b28e7f7c7678a5056232dcbd0';
+const contactTermsSeed=()=>readFileSync(new URL('../supabase/migrations/20261206020000_184_support_contacts_publication.sql',import.meta.url),'utf8');
+const currentHash='beda17040a49f03c2eb906c40fece948e158cb9fc3194d37d26fae4833222a65';
+
+test('contact publication refuses predecessor drift, unknown schedules and conflicting replacement without rewriting history',async()=>{
+ for(const [setup,error] of [
+  ["UPDATE billing_terms_versions SET offer_hash=repeat('a',64) WHERE version='1.17'",/offer_118_previous_version_drift/],
+  ["INSERT INTO billing_terms_versions VALUES('9.9',repeat('9',64),'2028-01-01','Other')",/offer_118_unreviewed_schedule/],
+  ["INSERT INTO billing_terms_versions VALUES('1.18',repeat('e',64),'2026-12-06','Fiscal')",/offer_118_conflict/],
+ ]){
+  const db=new PGlite();try{
+   await db.exec("CREATE TABLE billing_terms_versions(version text PRIMARY KEY,offer_hash text UNIQUE NOT NULL,effective_at timestamptz NOT NULL,fiscal_text text NOT NULL); INSERT INTO billing_terms_versions VALUES('1.17','3a5a378252d787b69d60f589e91abcca9303686b28e7f7c7678a5056232dcbd0','2026-12-04','Fiscal');");
+   await db.exec(setup);
+   const before=(await db.query('SELECT * FROM billing_terms_versions ORDER BY version')).rows;
+   await assert.rejects(db.exec(contactTermsSeed()),error);
+   assert.deepEqual((await db.query('SELECT * FROM billing_terms_versions ORDER BY version')).rows,before);
+  }finally{await db.close();}
+ }
+});
 
 test('refund terms refuse drift, conflicts and unknown schedules without rewriting prior consents',async()=>{
  for(const [setup,error] of [
@@ -53,11 +70,14 @@ test('checkout registry and generated app/static outputs identify the same publi
   const beforeRefundTerms=(await db.query('SELECT * FROM billing_terms_versions ORDER BY version')).rows;
   await db.exec(refundTermsSeed());await db.exec(refundTermsSeed());
   assert.deepEqual((await db.query("SELECT * FROM billing_terms_versions WHERE version<>'1.17' ORDER BY version")).rows,beforeRefundTerms);
+  const beforeContacts=(await db.query('SELECT * FROM billing_terms_versions ORDER BY version')).rows;
+  await db.exec(contactTermsSeed());await db.exec(contactTermsSeed());
+  assert.deepEqual((await db.query("SELECT * FROM billing_terms_versions WHERE version<>'1.18' ORDER BY version")).rows,beforeContacts);
   const docs=loadLegalDocs();const hash=createHash('sha256').update(docs.offer).digest('hex');
   const app=JSON.parse(/export const OFFER_META = (\{[\s\S]*?\});/.exec(buildLegalFiles()['src/content/legal/offer.ts'])[1]);
-  const registry=(await db.query("SELECT * FROM billing_terms_versions WHERE version='1.17'")).rows[0];
+  const registry=(await db.query("SELECT * FROM billing_terms_versions WHERE version='1.18'")).rows[0];
   assert.equal(hash,currentHash);assert.equal(app.sha256,hash);assert.equal(registry.offer_hash,hash);assert.equal(app.version,registry.version);
-  assert.equal(app.effectiveDate,'4 декабря 2026 г.');
+  assert.equal(app.effectiveDate,'6 декабря 2026 г.');
   const pages=buildAll(),pinned=buildVersionedPages();assert.equal(pages['offer.html'],pinned[`offer-v${app.version}-${hash.slice(0,12)}.html`]);
   assert.match(pages['offer.html'],/Дата публикации/);assert.doesNotMatch(pages['offer.html'],/Дата вступления/);
   const historical=(await db.query("SELECT * FROM billing_terms_versions WHERE version='1.8'")).rows[0];
@@ -66,7 +86,7 @@ test('checkout registry and generated app/static outputs identify the same publi
   assert.equal(registry.fiscal_text,'Existing fiscal consent');
   for(const date of ['2027-01-01 00:00+03','2027-12-11 00:00+03']){
    const active=(await db.query('SELECT version FROM billing_terms_versions WHERE effective_at<=$1 ORDER BY effective_at DESC,version DESC LIMIT 1',[date])).rows;
-   assert.equal(active[0].version,'1.17');
+   assert.equal(active[0].version,'1.18');
   }
  }finally{await db.close();}
 });
