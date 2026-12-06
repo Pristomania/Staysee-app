@@ -29,8 +29,11 @@ describe('production deployment gate', () => {
 
   it('runs every required offline gate in order', () => {
     assert.match(workflow, /node-version: 22/u);
-    assert.match(workflow, /verify:\s*\n\s*runs-on: windows-latest/u);
-    assert.match(workflow, /verify-linux-build:\s*\n\s*runs-on: ubuntu-latest/u);
+    // Since 06.12.2026 the one verify job runs on Linux (a Windows minute costs two in a closed repository); the separate
+    // Linux build job was folded into it. The Windows-only builder checks stay in functions-build-safety.yml.
+    assert.match(workflow, /verify:\s*\n\s*runs-on: ubuntu-latest/u);
+    assert.doesNotMatch(workflow, /windows-latest/u);
+    assert.doesNotMatch(workflow, /verify-linux-build/u);
     const commands = [
       'npm ci',
       'npm run typecheck',
@@ -44,11 +47,15 @@ describe('production deployment gate', () => {
     assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
   });
 
-  it('deploys only after both verification jobs pass, and checks production afterwards', () => {
+  it('deploys one at a time: a second push waits, and only the newest of several waiting pushes is kept', () => {
+    assert.match(workflow, /concurrency:\s*\n\s*group: deploy-staysee\s*\n\s*cancel-in-progress: false/u);
+  });
+
+  it('deploys only after the verification job passes, and checks production afterwards', () => {
     // No separate `if: github.event_name == 'push'` guard is needed any
     // more -- push is the workflow's only trigger now, so every run that
     // reaches this job already is one.
-    assert.match(workflow, /deploy:\s*\n\s*needs: \[verify, verify-linux-build\]/u);
+    assert.match(workflow, /deploy:\s*\n\s*needs: \[verify\]/u);
     assert.match(workflow, /curl[^\n]*https:\/\/staysee\.ru\//u);
   });
 
