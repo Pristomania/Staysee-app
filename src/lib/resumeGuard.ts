@@ -95,9 +95,19 @@ function nudgePaint(): void {
   window.dispatchEvent(new Event('resize'));
 }
 
+/**
+ * A window that a program drives (the test windows of the checks) says so in `navigator.webdriver`; a person's window never does.
+ * Such a window is open but often not shown: it has content and is never asked for a frame, which the guard would take for a blank screen
+ * and send the owner an alert «белый экран у людей» (06.12.2026, three alerts in a row from two test windows).
+ */
+export function isDrivenByProgram(nav: { webdriver?: boolean } | undefined): boolean {
+  return nav?.webdriver === true;
+}
+
 /** The one place that touches the page. */
 export function startResumeGuard(report: ResumeGuardDeps['report'], reload: () => void): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (isDrivenByProgram(typeof navigator === 'undefined' ? undefined : navigator)) return;
   const guard = createResumeGuard({
     now: () => Date.now(),
     isVisible: () => document.visibilityState === 'visible',

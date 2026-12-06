@@ -4,7 +4,7 @@
  * the app counted itself as ready). The guard looks, a moment after the page comes back or starts, that the page is drawn and has something in
  * it; if not it gives the drawing a push, tells the server, and as the last resort loads the page once (not again within two minutes).
  */
-import { CHECK_AFTER_MS, RELOAD_GAP_MS, STARTUP_CHECK_MS, createResumeGuard, type ResumeGuardDeps } from './resumeGuard.ts';
+import { CHECK_AFTER_MS, RELOAD_GAP_MS, STARTUP_CHECK_MS, createResumeGuard, isDrivenByProgram, type ResumeGuardDeps } from './resumeGuard.ts';
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -142,6 +142,12 @@ function world(opts: { draws?: boolean; content?: boolean; visible?: boolean } =
   flushFrames();
   w.advance(STARTUP_CHECK_MS + 10_000);
   assert(w.reports.length === 0 && w.reloads === 0, 'a page that starts well is left alone');
+}
+
+{
+  assert(isDrivenByProgram({ webdriver: true }), 'a window that a program drives says so, and is not watched for a blank screen');
+  assert(!isDrivenByProgram({ webdriver: false }), 'the window of a person is watched');
+  assert(!isDrivenByProgram({}) && !isDrivenByProgram(undefined), 'a browser that says nothing is the window of a person');
 }
 
 console.log('All resumeGuard cases passed.');
