@@ -72,9 +72,12 @@ describe("the sections", () => {
 });
 
 describe("the cabinet", () => {
-  it("shows the real counter and the way to the tariffs, not the old daily figure", () => {
-    assert.match(profile, /<UsageSummary[^>]*counter=\{counter\}/); // the counter is shown by the shared block, line by line
+  // 06.12.2026: the card with the limits at the top of the cabinet is gone; the row «Тарифы и лимиты» opens the screen «Тарифы»,
+  // which shows the real counter (the shared block, line by line). The old daily figure is still nowhere.
+  it("leads to the real counter on the tariffs screen, not the old daily figure", () => {
+    assert.match(src("components/screens/TariffsScreen.tsx"), /<UsageSummary[^>]*counter=\{counter\}/);
     assert.match(profile, /navigateTo\('tariffs'\)/);
+    assert.match(profile, /title="Тарифы и лимиты"/);
     assert.doesNotMatch(profile, /сегодня \$\{remaining\}/);
     assert.doesNotMatch(profile, /fetchUsageTier/);
   });
