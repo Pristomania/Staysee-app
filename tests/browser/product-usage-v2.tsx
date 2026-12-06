@@ -17,6 +17,7 @@ export function Fixture(){
  useEffect(()=>{bindUsageSession(null,true);const timer=setInterval(flushUsage,200);return()=>{clearInterval(timer);clearUsage();};},[]);
  const context=useMemo(()=>({labels:[],call:async<T,>(action:string,raw:Record<string,unknown>):Promise<AdminCallResult<T>>=>{
   if(action!=='product_usage_v2')throw Error('wrong action');
+  document.dispatchEvent(new CustomEvent('usage-fixture-request',{detail:raw}));
   if(mode==='error')return {ok:false,status:503,reason:'network'};
   const params=raw as unknown as UsageParams;
   const all=[base,{...base,action:'server.voice.dictation.seconds',successes:0,quantity:90},

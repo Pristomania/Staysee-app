@@ -9,12 +9,13 @@ import {minuteValue,usageCellsV2,usageCsvV2,tariffComparisonV2,TARIFF_LABELS,pri
 
 const INPUT='min-w-0 max-w-full rounded border border-neutral-300 bg-white px-2 py-1.5 text-sm';
 const VIEWS:[UsageViewV2,string][]=[['overview','Обзор'],['actions','Разделы и кнопки'],['tiers','По тарифам'],['purchase','Покупка и ограничения'],['quality','Качество данных']];
-const headers=['Открытия','Нажатия','Завершено','Ошибки','Отмены','Ресурс','Людей ≈','Запреты / лимиты'];
+const headers=['Открытия','Нажатия','Завершено','Ошибки','Отмены','Ресурс','Аккаунтов ≈','Запреты / лимиты'];
+const AUDIENCES:Record<NonNullable<UsageParams['audience']>,string>={users:'Пользователи',guests:'Гости',technical:'Тесты и служебные',all:'Все'};
 type Sort='clicks'|'successes'|'quantity'|'errors'|'users'|'views'|'cancelled'|'blocked';
 const quantity=(r:UsageMetricV2|undefined)=>!r?'Нет данных':r.unit==='seconds'?minuteValue(r.quantity):String(primaryUsageValueV2(r)??'Не измеряется');
 export function UsageDashboard({onOpenBilling}:{onOpenBilling?:()=>void}={}){
  const {call}=useAdmin();
- const [params,setParams]=useState<UsageParams>(()=>({...datePreset('30'),screen:'',tier:'',device:'',include_technical:false,granularity:'day'}));
+ const [params,setParams]=useState<UsageParams>(()=>({...datePreset('30'),screen:'',tier:'',device:'',audience:'users',granularity:'day'}));
  const [view,setView]=useState<UsageViewV2>('overview'),[search,setSearch]=useState(''),[sort,setSort]=useState<Sort>('clicks'),[ascending,setAscending]=useState(false),[page,setPage]=useState(0),[tick,setTick]=useState(0);
  const [dates,setDates]=useState(false);
  const [tariffMetric,setTariffMetric]=useState<TariffMetricV2>('primary');
@@ -43,7 +44,7 @@ export function UsageDashboard({onOpenBilling}:{onOpenBilling?:()=>void}={}){
  const exportCsv=()=>{
   if(!data)return;
   const exportRows=dates&&params.action?data.timeline:view==='tiers'?[...rows,...data.tiers.filter(r=>rows.some(o=>o.action===r.action&&o.screen===r.screen))]:rows;
-  const blob=new Blob([usageCsvV2(exportRows,{...params,view,enabled:data.meta.enabled,client_enabled:clientEnabled,complete:data.meta.complete,coverage_since:data.meta.coverage_since??'Нет данных',client_coverage:data.meta.client_v2_coverage_since??'Не подтверждено',server_coverage:data.meta.server_v2_coverage_since??'Не подтверждено',partial_today:data.meta.partial_today})],{type:'text/csv;charset=utf-8'});
+  const blob=new Blob([usageCsvV2(exportRows,{...params,'Выборка':AUDIENCES[params.audience??'users'],view,enabled:data.meta.enabled,client_enabled:clientEnabled,complete:data.meta.complete,coverage_since:data.meta.coverage_since??'Нет данных',client_coverage:data.meta.client_v2_coverage_since??'Не подтверждено',server_coverage:data.meta.server_v2_coverage_since??'Не подтверждено',partial_today:data.meta.partial_today})],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='staysee-usage.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),0);
  };
  return <section aria-label="Использование" className="space-y-4 min-w-0">
@@ -57,11 +58,12 @@ export function UsageDashboard({onOpenBilling}:{onOpenBilling?:()=>void}={}){
    <button className={INPUT} onClick={()=>setParams(p=>({...p,...datePreset('30')}))}>30 дней</button>
    <label>Раздел <select className={INPUT} value={params.screen} onChange={e=>setParams(p=>({...p,screen:e.target.value}))}><option value="">Все</option>{Object.entries(USAGE_SCREENS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
    <label>Действие <select className={`${INPUT} max-w-full sm:max-w-72`} value={params.action??''} onChange={e=>setParams(p=>({...p,action:e.target.value}))}><option value="">Все действия</option>{Object.entries(USAGE_V2_CATALOGUE).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-   <label>Тариф <select className={INPUT} value={params.tier} onChange={e=>setParams(p=>({...p,tier:e.target.value}))}><option value="">Все тарифы</option>{Object.entries(TARIFF_LABELS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+   <label>Кого учитывать <select className={INPUT} value={params.audience} onChange={e=>setParams(p=>({...p,audience:e.target.value as UsageParams['audience'],tier:''}))}>{Object.entries(AUDIENCES).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+   <label>Тариф <select className={INPUT} value={params.tier} onChange={e=>setParams(p=>({...p,tier:e.target.value}))}><option value="">Все тарифы</option>{Object.entries(TARIFF_LABELS).filter(([v])=>params.audience==='all'||params.audience==='technical'||(params.audience==='guests'?v==='visitor':v!=='visitor')).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
    <label>Устройство <select className={INPUT} value={params.device} onChange={e=>setParams(p=>({...p,device:e.target.value}))}><option value="">Все</option><option value="phone">Телефон</option><option value="computer">Компьютер</option><option value="unknown">Не определено</option></select></label>
-   <label><input type="checkbox" checked={params.include_technical} onChange={e=>setParams(p=>({...p,include_technical:e.target.checked}))}/> Технические аккаунты</label>
    <button className={INPUT} onClick={()=>setTick(n=>n+1)}>Обновить</button>
   </div>
+  <p className="text-sm text-neutral-600">Пользователи — вошедшие аккаунты без технических меток. Гости и известные тесты считаются отдельно. Это не проверка, что за каждым аккаунтом человек.</p>
   {!valid&&<Notice tone="error">Выбери корректный период до 90 дней, без будущих дат.</Notice>}
   {pending&&<p role="status">Загрузка статистики…</p>}
   {state.key===key&&state.error&&<Notice tone="error">{state.error}</Notice>}
@@ -95,7 +97,7 @@ function UsageOverview({data}:{data:UsageReportV2}){
  return <><div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
   {['server.message.saved','server.voice.dictation.seconds','server.voice.speech.seconds'].map(action=><div key={action} className="rounded border p-3"><div className="text-sm text-neutral-600">{usageLabelV2(action)}</div><div className="text-xl mt-1">{quantity(find(action))}</div></div>)}
   <div className="rounded border p-3"><div className="text-sm text-neutral-600">Вошедшие пользователи, чьи действия учтены</div><div className="text-xl mt-1">{data.total?.users===null||data.total?.users===undefined?'Нет оценки':`≈ ${data.total.users}`}</div></div>
- </div><p className="text-sm text-neutral-600">Минуты — обработанный или созданный голос, не время дослушивания. Люди оцениваются по учтённым клиентским событиям: их нельзя складывать по дням и тарифам.</p></>;
+ </div><p className="text-sm text-neutral-600">Минуты — обработанный или созданный голос, не время дослушивания. Аккаунты оцениваются по учтённым клиентским событиям: их нельзя складывать по дням и тарифам.</p></>;
 }
 function UsageQuality({data}:{data:UsageReportV2}){
  const date=(v:string|null)=>v?new Date(v).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК':'Нет данных';
