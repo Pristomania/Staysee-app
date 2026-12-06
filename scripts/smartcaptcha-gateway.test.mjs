@@ -12,7 +12,7 @@ test('Auth gateway fails closed and preserves ordinary authentication', async (t
   });
   await new Promise(r => upstream.listen(0, '127.0.0.1', r));
   const used = new Set();
-  const gate = createGateway({ upstream: `http://127.0.0.1:${upstream.address().port}`, secret: 'test-secret',
+  const gate = createGateway({ upstream: `http://127.0.0.1:${upstream.address().port}`, secret: 'test-secret', signupMode: 'open',
     validate: async ({ token }) => {
       if (token === 'outage') throw new Error('network');
       if (token === 'wrong-host') return { status: 'ok', host: 'attacker.example' };

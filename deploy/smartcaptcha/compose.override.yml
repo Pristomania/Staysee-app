@@ -13,6 +13,8 @@ services:
       - ./smartcaptcha/gateway.mjs:/app/gateway.mjs:ro
     environment:
       SMARTCAPTCHA_SERVER_KEY: ${SMARTCAPTCHA_SERVER_KEY:?set server key first}
+      STAYSEE_SIGNUP_MODE: ${STAYSEE_SIGNUP_MODE:-closed}
+      STAYSEE_SIGNUP_EMAIL: ${STAYSEE_SIGNUP_EMAIL:-}
     command: [node, /app/gateway.mjs]
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:9998/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
