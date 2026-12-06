@@ -196,67 +196,79 @@ try {
     ok('conversation on a computer, premium: seven steps, into the notes and the dynamics and home again, the frame stays on its button');
   }
 
-  // ── The conversation on a phone, premium: the walk opens the «⋯» menu itself and lights the rows; the menu stays open and clear.
+  // ── The conversation on a phone, premium: the «⋯» button is lit first (the menu still closed), then the walk opens the menu itself and
+  // lights the rows; the menu stays open and clear.
   {
     const { page, errors, context } = await open(PHONE, 'start=chat&plan=premium');
-    await waitStep(page, '1 из 7');
+    await waitStep(page, '1 из 8');
     await assertLit(page, 'dictation', 'dictation on a phone');
     await next(page);
-    await waitStep(page, '2 из 7');
+    await waitStep(page, '2 из 8');
     await next(page);
-    await waitStep(page, '3 из 7');
+    await waitStep(page, '3 из 8');
+    await assertLit(page, 'chat-menu', 'the «⋯» button on a phone');
+    assert.match(await captionText(page), /в меню «⋯», нужные разделы беседы/, 'the step says that the sections are in the «⋯» menu');
+    assert.equal(await page.locator('[data-tour-panel]').count(), 0, 'the menu is still closed while its button is lit');
+    await snap(page, 'chat-phone-3-menu-button');
+    await next(page);
+    await waitStep(page, '4 из 8');
     await page.locator('[data-tour-panel]').waitFor({ state: 'visible', timeout: 4000 }); // opened by the walk
     await assertLit(page, 'voice-choice', 'voice choice row');
     assert.match(await captionText(page), /В меню «⋯»/, 'the step names the menu');
     const panel = await box(page.locator('[data-tour-panel]'));
     const c = await box(card(page));
     assert.ok(c.top >= panel.top + panel.height - 1 || c.top + c.height <= panel.top + 1, `the card covers the menu: card ${JSON.stringify(c)} menu ${JSON.stringify(panel)}`);
-    await snap(page, 'chat-phone-3-voice-row');
+    await snap(page, 'chat-phone-4-voice-row');
     await next(page);
-    await waitStep(page, '4 из 7');
+    await waitStep(page, '5 из 8');
     assert.equal(await page.locator('[data-tour-panel]').isVisible(), true, 'pressing «Далее» closed the menu');
     await assertLit(page, 'notes', 'notes row');
     assert.match(await captionText(page), /В меню «⋯»: записки/, 'the step says that the notes are in the menu');
     await page.locator('[data-tour-panel] [data-tour="notes"]').click(); // the real row
-    await waitStep(page, '5 из 7');
+    await waitStep(page, '6 из 8');
     await assertLit(page, 'notes-add', 'notes-add on a phone');
     await next(page);
-    await waitStep(page, '6 из 7');
+    await waitStep(page, '7 из 8');
     await page.locator('[data-tour-panel]').waitFor({ state: 'visible', timeout: 4000 });
     await assertLit(page, 'dynamics', 'dynamics row');
     assert.match(await captionText(page), /В меню «⋯»: динамика/, 'the step says that the dynamics are in the menu');
     await next(page);
-    await waitStep(page, '7 из 7');
+    await waitStep(page, '8 из 8');
     await assertLit(page, 'dynamics-create', 'dynamics-create on a phone');
     await next(page);
     await tour(page).waitFor({ state: 'detached', timeout: 3000 });
     assert.deepEqual(errors, []);
     await context.close();
-    ok('conversation on a phone, premium: the walk opens the «⋯» menu, lights the rows, keeps the menu open and uncovered');
+    ok('conversation on a phone, premium: the «⋯» button is lit first, then the walk opens the menu, lights the rows, keeps the menu open and uncovered');
   }
 
-  // ── The conversation on a phone, free plan (no voice, no dynamics): the notes, and the words say that they are in the «⋯» menu.
+  // ── The conversation on a phone, free plan (no voice, no dynamics): the «⋯» button first, then the notes in the menu.
   {
     const { page, errors, context } = await open(PHONE, 'start=chat&plan=free');
-    await waitStep(page, '1 из 2');
+    await waitStep(page, '1 из 3');
+    await assertLit(page, 'chat-menu', 'the «⋯» button on a free phone');
+    assert.equal(await page.locator('[data-tour-panel]').count(), 0, 'the menu is closed while its button is lit');
+    await snap(page, 'chat-phone-free-1-menu-button');
+    await next(page);
+    await waitStep(page, '2 из 3');
     assert.match(await captionText(page), /В меню «⋯»: записки/);
     assert.equal(await page.locator('[data-tour-panel]').isVisible(), true, 'the menu is open under the words');
     await assertLit(page, 'notes', 'notes row on a free phone');
-    await snap(page, 'chat-phone-free-1-notes');
+    await snap(page, 'chat-phone-free-2-notes');
     await next(page);
-    await waitStep(page, '2 из 2');
+    await waitStep(page, '3 из 3');
     await assertLit(page, 'notes-add', 'notes-add on a free phone');
     assert.deepEqual(errors, []);
     await context.close();
-    ok('conversation on a phone, free plan: the notes step names the «⋯» menu');
+    ok('conversation on a phone, free plan: the «⋯» button is lit first, then the notes in the menu');
   }
 
   // ── The steps follow the plan.
   for (const [plan, viewport, count, name] of [
     ['basic', DESKTOP, 5, 'basic on a computer'],
     ['free', DESKTOP, 2, 'free on a computer'],
-    ['basic', PHONE, 5, 'basic on a phone'],
-    ['free', PHONE, 2, 'free on a phone'],
+    ['basic', PHONE, 6, 'basic on a phone'],
+    ['free', PHONE, 3, 'free on a phone'],
   ]) {
     const { page, errors, context } = await open(viewport, `start=chat&plan=${plan}`);
     await waitStep(page, `1 из ${count}`);

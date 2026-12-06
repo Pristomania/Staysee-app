@@ -22,7 +22,7 @@ export type TourScreen = 'main' | 'profile' | 'chat' | 'conversation-notes' | 'c
 /** The lit buttons. Each one has `data-tour="<target>"` on the real element (a test keeps the two in step). */
 export const TOUR_TARGETS = [
   'theme', 'size', 'start', 'cabinet', 'cabinet-sections', 'cabinet-back',
-  'dictation', 'listen', 'voice-choice', 'notes', 'notes-add', 'dynamics', 'dynamics-create',
+  'dictation', 'listen', 'chat-menu', 'voice-choice', 'notes', 'notes-add', 'dynamics', 'dynamics-create',
 ] as const;
 export type TourTarget = (typeof TOUR_TARGETS)[number];
 
@@ -52,7 +52,7 @@ export interface TourStop {
 }
 
 /** A part must stay short: at about six seconds a step it is well under a minute. */
-export const TOUR_MAX_STEPS = 7;
+export const TOUR_MAX_STEPS = 8;
 export const TOUR_TEXT_MAX_CHARS = 64;
 
 const STOP = {
@@ -64,6 +64,7 @@ const STOP = {
   cabinetBack: { target: 'cabinet-back', screen: 'profile', text: 'Отсюда можно вернуться к беседам' },
   dictation: { target: 'dictation', screen: 'chat', text: 'Голос: говорите, а текст появится сам.' },
   listen: { target: 'listen', screen: 'chat', text: '«Слушать»: Стейси прочитает ответ вслух.' },
+  chatMenu: { target: 'chat-menu', screen: 'chat', text: 'Здесь, в меню «⋯», нужные разделы беседы.' },
   voiceChoice: { target: 'voice-choice', screen: 'chat', text: 'Голос: выберите, как Стейси читает ответы.', menuText: 'В меню «⋯»: голос — как Стейси читает ответы.' },
   notes: { target: 'notes', screen: 'chat', text: 'Записки: ваши личные заметки. Нажмите.', menuText: 'В меню «⋯»: записки — ваши личные заметки. Нажмите.', go: true },
   notesAdd: { target: 'notes-add', screen: 'conversation-notes', text: 'Здесь вы записываете мысль.', back: true },
@@ -71,6 +72,19 @@ const STOP = {
   dynamicsMonth: { target: 'dynamics', screen: 'chat', text: 'Динамика: что меняется за неделю и за месяц. Нажмите.', menuText: 'В меню «⋯»: динамика — за неделю и за месяц. Нажмите.', go: true },
   dynamicsCreate: { target: 'dynamics-create', screen: 'conversation-dynamics', text: 'Здесь создаётся динамика недели.' },
 } as const satisfies Record<string, TourStop>;
+
+/** The targets that are rows of the «⋯» menu of a narrow screen: the walk opens the menu itself for them. */
+export const MENU_TARGETS: ReadonlySet<TourTarget> = new Set<TourTarget>(['notes', 'dynamics', 'voice-choice']);
+
+/**
+ * On a narrow screen the sections of the conversation are rows of the «⋯» menu, which the walk opens by itself: the person would see
+ * only an open menu and never learn which button holds it (owner, 06.12.2026). So the «⋯» button is lit first, right before the first
+ * row of the menu. On a wide screen the buttons stand in the header and there is no «⋯» to light.
+ */
+export function withMenuStep(stops: readonly TourStop[], menuShown: boolean): TourStop[] {
+  const first = menuShown ? stops.findIndex((stop) => stop.screen === 'chat' && MENU_TARGETS.has(stop.target)) : -1;
+  return first < 0 ? [...stops] : [...stops.slice(0, first), STOP.chatMenu, ...stops.slice(first)];
+}
 
 /** The words of a step as the person sees them: a row of the «⋯» menu says where it is. */
 export function tourText(stop: TourStop, inMenu: boolean): string {

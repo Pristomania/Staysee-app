@@ -4,6 +4,7 @@ import { useTheme } from '../context/ThemeContext';
 import {
   canBeginPart,
   journeyFor,
+  MENU_TARGETS,
   markTourClosed,
   markTourPartDone,
   pickTourElement,
@@ -12,6 +13,7 @@ import {
   spotlightBox,
   tourText,
   walkLeftBehind,
+  withMenuStep,
   type Box,
   type Size,
   type TourAccess,
@@ -32,8 +34,6 @@ const ARRIVAL_PATIENCE_MS = 2500;
 const LOST_PATIENCE_MS = 3000;
 const CARD_WIDTH = 300;
 const EDGE = 12;
-/** The steps whose button sits in the «⋯» menu of a narrow screen: the walk opens the menu itself. */
-const MENU_TARGETS: ReadonlySet<TourTarget> = new Set<TourTarget>(['notes', 'dynamics', 'voice-choice']);
 
 /** A device whose memory cannot be opened remembers nothing, and the tour then stays quiet. */
 const CLOSED_STORE: TourStore = {
@@ -163,7 +163,8 @@ export function FirstVisitTour({ userId, screen, access, ready, goBack }: {
       // Read again at the moment of beginning: another tab may have used the part up, or the page may have been hidden meanwhile.
       const part = canBeginPart(screen, readTourState(store, userId), document.visibilityState === 'visible');
       if (!part) return;
-      const stops = journeyFor(part, accessRef.current);
+      // On a narrow screen the «⋯» button that holds the sections is lit first.
+      const stops = withMenuStep(journeyFor(part, accessRef.current), part === 'chat' && findTarget('chat-menu') !== null);
       if (findTarget(stops[0].target)) {
         markTourPartDone(store, userId, part);
         setRun({ part, stops, index: 0 });

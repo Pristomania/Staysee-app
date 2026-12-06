@@ -13,6 +13,8 @@ import {
   tourStorageKey,
   tourText,
   walkLeftBehind,
+  withMenuStep,
+  MENU_TARGETS,
   type TourAccess,
   type TourStore,
 } from './firstVisitTour';
@@ -320,6 +322,24 @@ await runCase('a page nobody looks at does not begin a part (the other tab of th
   assertEqual(canBeginPart('chat', none, true), 'chat');
   assertEqual(canBeginPart('profile', none, false), null);
   assertEqual(canBeginPart('main', { ...none, list: true }, true), null, 'a part that is seen stays seen');
+});
+
+await runCase('on a narrow screen the walk lights the «⋯» button first, right before the first row of its menu', () => {
+  for (const access of PLANS) {
+    const wide = journeyFor('chat', access);
+    assertList(withMenuStep(wide, false).map((stop) => stop.target), wide.map((stop) => stop.target), 'a wide screen has no «⋯» button to light');
+    const narrow = withMenuStep(wide, true);
+    const at = narrow.findIndex((stop) => stop.target === 'chat-menu');
+    assert(at >= 0, 'the «⋯» step is there');
+    assert(MENU_TARGETS.has(narrow[at + 1].target), 'it comes right before the first row of the menu');
+    assert(narrow.slice(0, at).every((stop) => !MENU_TARGETS.has(stop.target)), 'and after nothing that sits in the menu');
+    assertList(narrow.filter((stop) => stop.target !== 'chat-menu').map((stop) => stop.target), wide.map((stop) => stop.target), 'no other step changes');
+    assert(narrow.length <= TOUR_MAX_STEPS, `${narrow.length} steps`);
+    const menu = narrow[at];
+    assert(menu.text.includes('⋯') && menu.text.length <= TOUR_TEXT_MAX_CHARS, `the words of the «⋯» step: ${menu.text}`);
+    assert(!menu.go && !menu.back, 'it only shows the button; «Далее» opens the menu by itself at the next step');
+  }
+  assertList(withMenuStep([], true), [], 'a walk with nothing in the menu gets no «⋯» step');
 });
 
 await runCase('on a narrow screen the steps of the «⋯» menu say that the row is in the menu', () => {
